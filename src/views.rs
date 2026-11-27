@@ -76,6 +76,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 let cur_target = app.settings.target(app.mode);
                 if ui.button(check(cur_target == Target::None, "なし(N)")).clicked() {
                     app.settings.set_target(app.mode, Target::None);
+                    app.reset_screen();
                     app.save_settings();
                     ui.close();
                 }
@@ -85,6 +86,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     let on = cur_target == t;
                     if ui.button(check(on, &format!("レベル - {name}"))).clicked() {
                         app.settings.set_target(app.mode, t);
+                        app.reset_screen();
                         app.save_settings();
                         ui.close();
                     }
@@ -123,6 +125,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     let on = cur_target == t;
                     if ui.add_enabled(best.is_some(), egui::Button::new(check(on, label))).clicked() {
                         app.settings.set_target(app.mode, t);
+                        app.reset_screen();
                         app.save_settings();
                         ui.close();
                     }
@@ -682,10 +685,10 @@ fn settings(app: &mut App, ctx: &egui::Context) {
             changed |= ui.radio_value(&mut r.ca, false, "ka").changed();
             changed |= ui.radio_value(&mut r.ca, true, "ca").changed();
             ui.end_row();
-            ui.label("ち・ちゃ");
-            changed |= ui.radio_value(&mut r.cha, 0, "ti / tya").changed();
-            changed |= ui.radio_value(&mut r.cha, 1, "chi / cha").changed();
-            changed |= ui.radio_value(&mut r.cha, 2, "chi / cya").changed();
+            ui.label("ちゃ行");
+            changed |= ui.radio_value(&mut r.cha, 0, "tya").changed();
+            changed |= ui.radio_value(&mut r.cha, 1, "cha").changed();
+            changed |= ui.radio_value(&mut r.cha, 2, "cya").changed();
             ui.end_row();
             ui.label("ウォ");
             changed |= ui.radio_value(&mut r.who, 0, "who").changed();
@@ -701,14 +704,14 @@ fn settings(app: &mut App, ctx: &egui::Context) {
         ui.separator();
         ui.label(RichText::new("ミス制限").strong());
         ui.horizontal(|ui| {
-            changed |= ui.add(egui::Slider::new(&mut s.miss_limit, 0..=99).text("回を超えたら中断 (99 = 制限なし)")).changed();
+            changed |= ui.add(egui::Slider::new(&mut s.miss_limit, 0..=99).text("回を超えたら中断 (99 = 100回目で中断)")).changed();
         });
         changed |= ui.checkbox(&mut s.backspace_mode, "ミスしたら BackSpace を押すまで進めない (記録に * が付きます)").changed();
         ui.separator();
         ui.horizontal(|ui| {
             ui.label("カウントダウン");
-            for n in 1..=4 {
-                changed |= ui.radio_value(&mut s.countdown, n, format!("{n} 秒")).changed();
+            for (n, label) in [(0, "すぐにスタート"), (1, "1 秒"), (2, "2 秒"), (3, "3 秒")] {
+                changed |= ui.radio_value(&mut s.countdown, n, label).changed();
             }
         });
         changed |= ui.checkbox(&mut s.save_aborted, "中断した記録も日別練習履歴に保存する").changed();

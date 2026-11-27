@@ -115,7 +115,7 @@ pub struct Settings {
     pub miss_limit: u32,
     /// g_6300C6: ミスしたら BackSpace を押すまで先に進めない
     pub backspace_mode: bool,
-    /// m540: カウントダウン秒数 (1〜4)
+    /// m540: カウントダウン秒数 (0〜3)
     pub countdown: u32,
     /// g_630092 = 0 でミス時にビープ
     pub miss_beep: bool,
@@ -183,6 +183,7 @@ impl Settings {
             }
         }
         self.legacy_target_label.clear();
+        self.countdown = self.countdown.min(3);
     }
 
     pub fn target(&self, mode: Mode) -> Target {
