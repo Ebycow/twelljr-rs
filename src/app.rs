@@ -165,7 +165,7 @@ impl App {
 
     /// トップ99 をテキストに書き出す
     pub fn export_top99(&mut self) {
-        self.view.info = Some(match self.store.export_top99(self.mode) {
+        self.view.info = Some(match self.store.export_top99(self.mode, self.settings.top99_by_date) {
             Ok(p) => format!("出力しました: {}", p.display()),
             Err(e) => format!("出力に失敗しました: {e}"),
         });

@@ -336,10 +336,15 @@ impl Store {
         v
     }
 
-    pub fn export_top99(&self, m: Mode) -> std::io::Result<PathBuf> {
+    pub fn export_top99(&self, m: Mode, by_date: bool) -> std::io::Result<PathBuf> {
         let dir = self.dir.join("JR TOP99");
         std::fs::create_dir_all(&dir)?;
-        let path = dir.join(format!("TOP99_{}.txt", m.file_key()));
+        let fname = if by_date {
+            format!("TOP99_{}_{}.txt", m.file_key(), Local::now().format("%y%m%d"))
+        } else {
+            format!("TOP99_{}.txt", m.file_key())
+        };
+        let path = dir.join(fname);
         let mut s = format!("国語Ｒ{} TOP99\r\n\r\n", m.name());
         s += " No.    Time  Lv   Miss  Lap1   Lap2   Lap3   Lap4   Lap5   Lap6   Lap7   Lap8   Date\r\n";
         let mut prev_ms = None;

@@ -185,6 +185,15 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     changed = true;
                     ui.close();
                 }
+                menu(ui, "    キーのガイド設定", |ui| {
+                    for (v, l) in [(false, "全部の文字をガイドする"), (true, "ミスした文字だけガイドする")] {
+                        if ui.button(check(s.key_guide_miss_only == v, l)).clicked() {
+                            s.key_guide_miss_only = v;
+                            changed = true;
+                            ui.close();
+                        }
+                    }
+                });
                 ui.separator();
                 menu(ui, "文字・画面サイズ設定(S)", |ui| {
                     for (z, l) in [(1.0, "通常 (100%)"), (1.25, "125%"), (1.5, "150%"), (2.0, "200%")] {
@@ -231,6 +240,15 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                         }
                     }
                 });
+                menu(ui, "TOP99出力設定(Q)", |ui| {
+                    for (v, l) in [(false, "常に上書き保存する"), (true, "日付単位で保存する")] {
+                        if ui.button(check(s.top99_by_date == v, l)).clicked() {
+                            s.top99_by_date = v;
+                            changed = true;
+                            ui.close();
+                        }
+                    }
+                });
                 ui.separator();
                 if ui.button("ローマ字表示設定(R)...").clicked() {
                     app.windows.settings = true;
@@ -262,7 +280,13 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     if app.settings.key_guide {
         let running = app.trial.as_ref().filter(|_| app.phase == Phase::Running);
         let need_bs = running.is_some_and(|t| t.waiting_backspace());
-        let next = if need_bs { None } else { running.and_then(|t| t.next_char()) };
+        let next = if need_bs {
+            None
+        } else if app.settings.key_guide_miss_only {
+            running.filter(|t| t.cur_missed).and_then(|t| t.next_char())
+        } else {
+            running.and_then(|t| t.next_char())
+        };
         let mut open = true;
         egui::Window::new("キーのガイド").open(&mut open).resizable(false).show(ctx, |ui| key_guide(ui, next, need_bs));
         if !open {
@@ -751,6 +775,29 @@ fn settings(app: &mut App, ctx: &egui::Context) {
         });
         changed |= ui.checkbox(&mut s.save_aborted, "中断した記録も日別練習履歴に保存する").changed();
         changed |= ui.checkbox(&mut s.key_guide, "キーのガイドを表示").changed();
+        changed |= ui.checkbox(&mut s.key_guide_miss_only, "ミスした文字だけキーガイドに表示する").changed();
+        ui.separator();
+        ui.label(RichText::new("目標インジケーター (1 マスあたりの秒数)").strong());
+        ui.horizontal(|ui| {
+            ui.label("先行 (青):");
+            if ui.add(egui::DragValue::new(&mut s.indicator_ahead_step).range(0.1..=2.0).speed(0.1).fixed_decimals(1).suffix(" 秒")).changed() {
+                s.indicator_ahead_step = (s.indicator_ahead_step * 10.0).round() / 10.0;
+                changed = true;
+            }
+            ui.label("遅れ (黄・赤):");
+            if ui.add(egui::DragValue::new(&mut s.indicator_behind_step).range(0.1..=2.0).speed(0.1).fixed_decimals(1).suffix(" 秒")).changed() {
+                s.indicator_behind_step = (s.indicator_behind_step * 10.0).round() / 10.0;
+                changed = true;
+            }
+        });
+        ui.separator();
+        ui.label(RichText::new("計測中の非表示設定").strong());
+        ui.horizontal(|ui| {
+            changed |= ui.checkbox(&mut s.hide_elapsed, "経過タイムを隠す").changed();
+            changed |= ui.checkbox(&mut s.hide_laps, "ラップを隠す").changed();
+            changed |= ui.checkbox(&mut s.hide_misses, "ミス数を隠す").changed();
+        });
+        changed |= ui.checkbox(&mut s.top99_by_date, "TOP99 を日付単位のファイル名で保存する").changed();
         ui.separator();
         ui.label(RichText::new(format!("データの保存先: {}", app.store.dir().display())).size(11.0).color(GRAY));
     });

@@ -179,9 +179,12 @@ impl App {
         // Time (Label2) と経過 (KeikaTime)
         g.text(g.r(7530.0, 375.0, 570.0, 240.0), "Time", GOTHIC, 12.0, Color32::BLACK, Al::L, true);
         let rk = g.r(8280.0, 315.0, 1155.0, 360.0);
-        g.sunken(rk, Color32::WHITE);
+        let hide_elapsed = running && self.settings.hide_elapsed;
+        g.sunken(rk, if hide_elapsed { FACE } else { Color32::WHITE });
         let elapsed = if running { self.elapsed_secs() } else { self.shown_time };
-        g.text(rk.shrink2(Vec2::new(4.0, 1.0)), &format!("{:.1} ", elapsed), PGOTHIC, 15.75, Color32::BLACK, Al::R, true);
+        if !hide_elapsed {
+            g.text(rk.shrink2(Vec2::new(4.0, 1.0)), &format!("{:.1} ", elapsed), PGOTHIC, 15.75, Color32::BLACK, Al::R, true);
+        }
 
         // かな欄 (Line / Shape / Label1)
         g.fill(g.r(270.0, 915.0, 9315.0, 1500.0), Color32::WHITE);
@@ -223,7 +226,9 @@ impl App {
         let lvl = self.result.as_ref().and_then(|r| r.time).map(|t| stats::level(stats::round_ms(t))).unwrap_or("-");
         g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, PGOTHIC, 11.25, Color32::BLACK, Al::C, false);
         let misses = t.map(|t| t.misses).unwrap_or(0);
-        g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);
+        if !(running && self.settings.hide_misses) {
+            g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);
+        }
         let tmsg = self.target_message();
         let wait_bs = t.is_some_and(|t| t.waiting_backspace());
         if let Some(msg) = &tmsg {
@@ -282,10 +287,13 @@ impl App {
                     g.text(r, &s, GOTHIC, 12.0, c, Al::C, bold);
                 }
                 // ラップ (LapTime)
+                let hide_laps = running && self.settings.hide_laps;
                 for i in 0..8 {
                     let r = g.r(8850.0, 2895.0 + 240.0 * i as f32, 735.0, 240.0);
-                    g.sunken(r, Color32::WHITE);
-                    if let Some(v) = t.laps[i] {
+                    g.sunken(r, if hide_laps { FACE } else { Color32::WHITE });
+                    if !hide_laps
+                        && let Some(v) = t.laps[i]
+                    {
                         g.text(r.shrink2(Vec2::new(3.0, 1.0)), &format!("{:.3} ", v), PGOTHIC, 9.0, Color32::BLACK, Al::R, false);
                     }
                 }
@@ -347,7 +355,13 @@ impl App {
         if self.phase != Phase::Running {
             return [FACE; 20];
         }
-        indicator_cells_for(target_secs, t.pos, self.elapsed_secs())
+        indicator_cells_for(
+            target_secs,
+            t.pos,
+            self.elapsed_secs(),
+            self.settings.indicator_ahead_step,
+            self.settings.indicator_behind_step,
+        )
     }
 
     fn target_message(&self) -> Option<(String, Color32)> {
@@ -360,18 +374,18 @@ impl App {
 
 /// Timer3_Timer 相当: 目標タイム (合計秒) と現在打数・経過秒から 20 マスの色を決める。
 /// 元ソフトは `For i = 0 To Int(diff / step)` で 0..=n を塗るため (diff / step).floor() + 1 マス点灯する。
-fn indicator_cells_for(target_secs: f64, pos: usize, elapsed: f64) -> [Color32; 20] {
+fn indicator_cells_for(target_secs: f64, pos: usize, elapsed: f64, ahead_step: f64, behind_step: f64) -> [Color32; 20] {
     let mut cells = [FACE; 20];
     let expect = target_secs / LEN as f64 * pos as f64;
     if expect - elapsed < 0.0 {
-        // 遅れ: 1 秒ごとに 1 マス (0〜1秒遅れで 1 マス)。10 マスまで黄色、それ以降は赤
-        let n = (((elapsed - expect) / 1.0) as usize + 1).min(20);
+        // 遅れ: behind_step 秒ごとに 1 マス。10 マスまで黄色、それ以降は赤
+        let n = (((elapsed - expect) / behind_step.max(0.1)) as usize + 1).min(20);
         for (i, c) in cells.iter_mut().enumerate().take(n) {
             *c = if i < 10 { Color32::from_rgb(255, 255, 0x0F) } else { RED };
         }
     } else {
-        // 先行: 0.5 秒ごとに 1 マス (0〜0.5秒先行で 1 マス)、青
-        let n = (((expect - elapsed) / 0.5) as usize + 1).min(20);
+        // 先行: ahead_step 秒ごとに 1 マス、青
+        let n = (((expect - elapsed) / ahead_step.max(0.1)) as usize + 1).min(20);
         for c in cells.iter_mut().take(n) {
             *c = Color32::from_rgb(0, 0, 255);
         }
@@ -455,16 +469,19 @@ mod tests {
 
         // 目標 40.0 秒、200 打時点の期待経過は 20.0 秒
         // 0.2 秒先行 -> 青 1 マス (0..=0)
-        let c = indicator_cells_for(40.0, 200, 19.8);
+        let c = indicator_cells_for(40.0, 200, 19.8, 0.5, 1.0);
         assert_eq!(c.iter().filter(|&&x| x == blue).count(), 1);
         // 2.0 秒先行 -> 青 5 マス (0..=4)
-        let c = indicator_cells_for(40.0, 200, 18.0);
+        let c = indicator_cells_for(40.0, 200, 18.0, 0.5, 1.0);
         assert_eq!(c.iter().filter(|&&x| x == blue).count(), 5);
+        // 刻み 1.0 秒なら 2.0 秒先行 -> 青 3 マス (0..=2)
+        let c = indicator_cells_for(40.0, 200, 18.0, 1.0, 1.0);
+        assert_eq!(c.iter().filter(|&&x| x == blue).count(), 3);
         // 0.3 秒遅れ -> 黄 1 マス (0..=0)
-        let c = indicator_cells_for(40.0, 200, 20.3);
+        let c = indicator_cells_for(40.0, 200, 20.3, 0.5, 1.0);
         assert_eq!(c.iter().filter(|&&x| x == yellow).count(), 1);
         // 10.5 秒遅れ -> 黄 10 マス + 赤 1 マス
-        let c = indicator_cells_for(40.0, 200, 30.5);
+        let c = indicator_cells_for(40.0, 200, 30.5, 0.5, 1.0);
         assert_eq!(c.iter().filter(|&&x| x == yellow).count(), 10);
         assert_eq!(c.iter().filter(|&&x| x == RED).count(), 1);
     }

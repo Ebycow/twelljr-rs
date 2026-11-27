@@ -124,8 +124,19 @@ pub struct Settings {
     /// 旧 settings.json からの移行用 (読み込み専用)
     #[serde(default, rename = "target_label", skip_serializing)]
     legacy_target_label: String,
+    /// 目標インジケーターの 1 マス秒数 (g_6300A4 / g_6300A8: 0.1〜2.0 秒)
+    pub indicator_ahead_step: f64,
+    pub indicator_behind_step: f64,
     /// キーのガイド表示 (g_63004C)
     pub key_guide: bool,
+    /// ミスした文字だけキーガイドに表示する (g_630090 = 255)
+    pub key_guide_miss_only: bool,
+    /// 計測中の非表示設定 (frmKeikaTime: g_6300D0(11..=13))
+    pub hide_elapsed: bool,
+    pub hide_laps: bool,
+    pub hide_misses: bool,
+    /// TOP99 出力を日付単位で保存する (g_6300C2 = 255)。false は常に上書き
+    pub top99_by_date: bool,
     /// 練習で中断した記録も履歴に残す
     pub save_aborted: bool,
     /// 苦手語句の判定: 最近の平均 (秒/打) がこの倍率 × 全体平均 を超える
@@ -158,7 +169,14 @@ impl Default for Settings {
             miss_beep: true,
             targets: BTreeMap::new(),
             legacy_target_label: String::new(),
+            indicator_ahead_step: 0.5,
+            indicator_behind_step: 1.0,
             key_guide: false,
+            key_guide_miss_only: false,
+            hide_elapsed: false,
+            hide_laps: false,
+            hide_misses: false,
+            top99_by_date: false,
             save_aborted: false,
             weak_ratio: 1.3,
             weak_miss: 3,
@@ -184,6 +202,8 @@ impl Settings {
         }
         self.legacy_target_label.clear();
         self.countdown = self.countdown.min(3);
+        self.indicator_ahead_step = self.indicator_ahead_step.clamp(0.1, 2.0);
+        self.indicator_behind_step = self.indicator_behind_step.clamp(0.1, 2.0);
     }
 
     pub fn target(&self, mode: Mode) -> Target {
