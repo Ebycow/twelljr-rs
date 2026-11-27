@@ -295,6 +295,10 @@ fn mode_tabs(ui: &mut egui::Ui, sel: &mut Mode) {
 }
 
 fn daily(app: &mut App, ctx: &egui::Context) {
+    if !app.windows.daily {
+        app.view.daily_mode = None;
+        return;
+    }
     let mut open = app.windows.daily;
     let mut mode = app.view.daily_mode.unwrap_or(app.mode);
     egui::Window::new("練習実績").open(&mut open).default_height(500.0).show(ctx, |ui| {
@@ -309,14 +313,14 @@ fn daily(app: &mut App, ctx: &egui::Context) {
                 }
                 ui.end_row();
                 for (d, b, n, rec) in days.iter().rev().take(360) {
-                    let color = match (rec, b) {
-                        (true, Some(t)) if Some(*t) == best => RED,
-                        (true, _) => BLUE,
+                    let color = match (rec, b, best) {
+                        (true, Some(t), Some(bt)) if stats::ms(*t) == stats::ms(bt) => RED,
+                        (true, _, _) => BLUE,
                         _ => Color32::BLACK,
                     };
                     ui.label(RichText::new(d.format("%Y/%m/%d").to_string()).color(color));
-                    ui.label(RichText::new(b.map(|t| format!("{:.3}", t)).unwrap_or("-".into())).color(color).monospace());
-                    ui.label(RichText::new(b.map(stats::level).unwrap_or("")).color(color));
+                    ui.label(RichText::new(b.map(|t| format!("{:.3}", stats::round_ms(t))).unwrap_or("-".into())).color(color).monospace());
+                    ui.label(RichText::new(b.map(|t| stats::level(stats::round_ms(t))).unwrap_or("")).color(color));
                     ui.label(format!("{}", n));
                     ui.end_row();
                 }
@@ -325,10 +329,14 @@ fn daily(app: &mut App, ctx: &egui::Context) {
         ui.label(RichText::new("赤: 現在の最高記録を出した日 / 青: 自己記録を更新した日").size(11.0).color(GRAY));
     });
     app.windows.daily = open;
-    app.view.daily_mode = Some(mode);
+    app.view.daily_mode = if open { Some(mode) } else { None };
 }
 
 fn history(app: &mut App, ctx: &egui::Context) {
+    if !app.windows.history {
+        app.view.history_day = None;
+        return;
+    }
     let mut open = app.windows.history;
     let mut days: Vec<NaiveDate> = Mode::ALL
         .iter()
@@ -419,7 +427,7 @@ fn history(app: &mut App, ctx: &egui::Context) {
         }
     });
     app.windows.history = open;
-    app.view.history_day = day;
+    app.view.history_day = if open { day } else { None };
     app.view.history_sort = sort;
     app.view.history_mode = mode;
 }
@@ -540,36 +548,52 @@ fn weak(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+/// カナ別成績の集計: 新しい打鍵から順に母音別 (最近200)・行別 (最近100)・カナ別 (最近50) を集める
+fn collect_kana_stats<'a>(
+    trials: impl Iterator<Item = &'a TrialRecord>,
+) -> (BTreeMap<char, Vec<f64>>, BTreeMap<String, Vec<f64>>, BTreeMap<String, Vec<f64>>) {
+    let mut vowel: BTreeMap<char, Vec<f64>> = BTreeMap::new();
+    let mut row: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    let mut by_syl: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    for r in trials {
+        let text: Vec<char> = r.text.chars().collect();
+        let d = r.durations();
+        for (s, a, b) in syllables(&text).into_iter().rev() {
+            let t: f64 = d[a..b.min(d.len())].iter().sum::<f64>() / (b - a) as f64;
+            let last = s.chars().last().unwrap();
+            if "aiueo".contains(last) {
+                let vv = vowel.entry(last).or_default();
+                if vv.len() < 200 {
+                    vv.push(t);
+                }
+                let cons: String = s.chars().take_while(|c| !"aiueo".contains(*c)).collect();
+                let rv = row.entry(if cons.is_empty() { "あ".into() } else { cons }).or_default();
+                if rv.len() < 100 {
+                    rv.push(t);
+                }
+            }
+            let sv = by_syl.entry(s).or_default();
+            if sv.len() < 50 {
+                sv.push(t);
+            }
+        }
+    }
+    (vowel, row, by_syl)
+}
+
 /// カナ別成績: 出題ローマ字を音節に分け、母音別 (最近200)・行別 (最近100)・カナ別 (最近50) の平均 秒/打
 fn kana(app: &mut App, ctx: &egui::Context) {
+    if !app.windows.kana {
+        app.view.kana_mode = None;
+        return;
+    }
     let mut open = app.windows.kana;
     let mut mode = app.view.kana_mode.unwrap_or(app.mode);
     egui::Window::new("カナ別成績").open(&mut open).default_width(640.0).show(ctx, |ui| {
         mode_tabs(ui, &mut mode);
         ui.separator();
-        let mut by_syl: BTreeMap<String, Vec<f64>> = BTreeMap::new();
-        for r in app.store.completed(mode).rev() {
-            let text: Vec<char> = r.text.chars().collect();
-            let d = r.durations();
-            for (s, a, b) in syllables(&text) {
-                let t: f64 = d[a..b.min(d.len())].iter().sum::<f64>() / (b - a) as f64;
-                by_syl.entry(s).or_default().push(t);
-            }
-        }
-        let avg = |v: &[f64], n: usize| -> (f64, usize) {
-            let v = &v[..v.len().min(n)];
-            (v.iter().sum::<f64>() / v.len() as f64, v.len())
-        };
-        let mut vowel: BTreeMap<char, Vec<f64>> = BTreeMap::new();
-        let mut row: BTreeMap<String, Vec<f64>> = BTreeMap::new();
-        for (s, v) in &by_syl {
-            let last = s.chars().last().unwrap();
-            if "aiueo".contains(last) {
-                vowel.entry(last).or_default().extend(v);
-                let cons: String = s.chars().take_while(|c| !"aiueo".contains(*c)).collect();
-                row.entry(if cons.is_empty() { "あ".into() } else { cons }).or_default().extend(v);
-            }
-        }
+        let (vowel, row, by_syl) = collect_kana_stats(app.store.completed(mode).rev());
+        let avg = |v: &[f64]| -> (f64, usize) { (v.iter().sum::<f64>() / v.len() as f64, v.len()) };
         let bar = |ui: &mut egui::Ui, label: &str, val: f64, n: usize, maxv: f64| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("{:<5}", label)).monospace());
@@ -589,13 +613,13 @@ fn kana(app: &mut App, ctx: &egui::Context) {
         }
         ui.columns(3, |cols| {
             cols[0].label(RichText::new("母音別 (最近200)").strong());
-            let vs: Vec<_> = vowel.iter().map(|(k, v)| (k.to_string(), avg(v, 200))).collect();
+            let vs: Vec<_> = vowel.iter().map(|(k, v)| (k.to_string(), avg(v))).collect();
             let m = vs.iter().map(|x| x.1.0).fold(0.0, f64::max);
             for (k, (a, n)) in vs {
                 bar(&mut cols[0], &k, a, n, m);
             }
             cols[1].label(RichText::new("行別 (最近100)").strong());
-            let rs: Vec<_> = row.iter().map(|(k, v)| (k.clone(), avg(v, 100))).collect();
+            let rs: Vec<_> = row.iter().map(|(k, v)| (k.clone(), avg(v))).collect();
             let m = rs.iter().map(|x| x.1.0).fold(0.0, f64::max);
             egui::ScrollArea::vertical().id_salt("row").max_height(380.0).show(&mut cols[1], |ui| {
                 for (k, (a, n)) in rs {
@@ -603,7 +627,7 @@ fn kana(app: &mut App, ctx: &egui::Context) {
                 }
             });
             cols[2].label(RichText::new("カナ別 (最近50)").strong());
-            let mut ks: Vec<_> = by_syl.iter().map(|(k, v)| (k.clone(), avg(v, 50))).collect();
+            let mut ks: Vec<_> = by_syl.iter().map(|(k, v)| (k.clone(), avg(v))).collect();
             ks.sort_by(|a, b| b.1.0.partial_cmp(&a.1.0).unwrap());
             let m = ks.iter().map(|x| x.1.0).fold(0.0, f64::max);
             egui::ScrollArea::vertical().id_salt("kana").max_height(380.0).show(&mut cols[2], |ui| {
@@ -615,7 +639,7 @@ fn kana(app: &mut App, ctx: &egui::Context) {
         ui.label(RichText::new("グラフは各欄で一番遅いタイムを 1 とした相対値です。").size(11.0).color(GRAY));
     });
     app.windows.kana = open;
-    app.view.kana_mode = Some(mode);
+    app.view.kana_mode = if open { Some(mode) } else { None };
 }
 
 /// ローマ字列を音節 (かな 1 文字相当) に分ける: (音節, 開始, 終了)
@@ -782,4 +806,43 @@ pub fn key_guide(ui: &mut egui::Ui, next: Option<char>) {
     }
     let sp = egui::Rect::from_min_size(rect.min + Vec2::new(3.0 * k, 4.0 * k), Vec2::new(6.0 * k, k - 3.0));
     p.rect_filled(sp, 3.0, if next == Some(' ') { RED } else { Color32::from_gray(230) });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn trial_with(text: &str, key_ms: Vec<u32>) -> TrialRecord {
+        TrialRecord {
+            mode: Mode::Kihon,
+            date: chrono::Local::now().naive_local(),
+            time: Some(10.0),
+            laps: vec![1.25; 8],
+            misses: 0,
+            backspace: false,
+            key_ms,
+            words: vec![],
+            miss_chars: vec![],
+            replay: vec![],
+            text: text.into(),
+            kana: vec![],
+            memo: String::new(),
+            pat: String::new(),
+            loss_ms: vec![],
+        }
+    }
+
+    #[test]
+    fn kana_stats_takes_recent_chronologically_not_alphabetically() {
+        // 古い記録: 'a' を 200 回 (遅い 500ms)
+        let old = trial_with(&"a".repeat(200), vec![500; 200]);
+        // 新しい記録: 'ka' を 200 回 (速い 100ms/打)
+        let recent = trial_with(&"ka".repeat(200), vec![100; 400]);
+        let list = [old, recent];
+        let (vowel, row, _) = collect_kana_stats(list.iter().rev());
+        // 最近 200 件はすべて新しい記録の 'ka' (0.1s) のみになる
+        assert_eq!(vowel[&'a'].len(), 200);
+        assert!((vowel[&'a'].iter().sum::<f64>() / 200.0 - 0.1).abs() < 1e-9);
+        assert_eq!(row["k"].len(), 100);
+    }
 }
