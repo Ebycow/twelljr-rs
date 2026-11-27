@@ -62,6 +62,8 @@ pub struct App {
     pub flow: FlowBox,
     /// 終了・中断後に Time 欄に残す値
     pub shown_time: f64,
+    /// 実行中・完了直後のトライアルに適用された目標タイム合計 (秒、m192 * 8 相当)
+    pub trial_target_secs: Option<f64>,
     pub view: crate::views::ViewState,
     applied_zoom: f32,
 }
@@ -81,10 +83,11 @@ impl App {
             }
             s.spacing.button_padding = egui::vec2(5.0, 1.0);
         });
-        let settings: Settings = std::fs::read_to_string(data_dir.join("settings.json"))
+        let mut settings: Settings = std::fs::read_to_string(data_dir.join("settings.json"))
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        settings.migrate();
         let store = Store::open(data_dir.clone());
         App {
             db: WordDb::load(),
@@ -107,6 +110,7 @@ impl App {
             data_dir,
             flow: FlowBox::default(),
             shown_time: 0.0,
+            trial_target_secs: None,
             view: Default::default(),
             applied_zoom: 0.0,
         }
@@ -167,12 +171,19 @@ impl App {
         });
     }
 
+    /// 現在モードの目標タイム合計 (秒、m196 * 8)。自己ベスト系は最新の 1 位記録から毎回算出する
+    pub fn current_target_secs(&self) -> Option<f64> {
+        let best = self.store.best(self.mode, crate::records::MissFilter::All);
+        self.settings.target(self.mode).target_secs(best)
+    }
+
     /// やり直し (Esc): 画面を READY に戻す
     pub fn reset_screen(&mut self) {
         self.phase = Phase::Idle;
         self.trial = None;
         self.result = None;
         self.shown_time = 0.0;
+        self.trial_target_secs = None;
     }
 
     pub fn start(&mut self) {
@@ -191,6 +202,7 @@ impl App {
         self.message = None;
         self.result = None;
         self.shown_time = 0.0;
+        self.trial_target_secs = self.current_target_secs();
         self.flow.reset();
     }
 

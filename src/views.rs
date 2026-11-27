@@ -72,19 +72,19 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
         });
         ui.add_enabled_ui(!busy, |ui| {
             menu(ui, "目標設定(M)", |ui| {
-                if ui.button(check(app.settings.target_lap.is_none(), "なし(N)")).clicked() {
-                    app.settings.target_lap = None;
-                    app.settings.target_label.clear();
+                use crate::settings::Target;
+                let cur_target = app.settings.target(app.mode);
+                if ui.button(check(cur_target == Target::None, "なし(N)")).clicked() {
+                    app.settings.set_target(app.mode, Target::None);
                     app.save_settings();
                     ui.close();
                 }
                 ui.separator();
                 let mut level_item = |ui: &mut egui::Ui, name: &str| {
-                    let lim = stats::LEVELS.iter().find(|(_, n)| *n == name).map(|x| x.0).unwrap();
-                    let on = app.settings.target_label == format!("レベル {name}");
+                    let t = Target::Level(name.to_string());
+                    let on = cur_target == t;
                     if ui.button(check(on, &format!("レベル - {name}"))).clicked() {
-                        app.settings.target_lap = Some((lim - 0.001) / 8.0);
-                        app.settings.target_label = format!("レベル {name}");
+                        app.settings.set_target(app.mode, t);
                         app.save_settings();
                         ui.close();
                     }
@@ -113,12 +113,16 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 }
                 ui.separator();
                 let best = app.store.best(app.mode, MissFilter::All);
-                for (i, d) in [0.0, 0.5, 1.0, 2.0].iter().enumerate() {
-                    let label = if i == 0 { "自己ベスト(K)".to_string() } else { format!("ベスト(-){d:.1}秒({i})") };
-                    let on = app.settings.target_label == label;
-                    if ui.add_enabled(best.is_some(), egui::Button::new(check(on, &label))).clicked() {
-                        app.settings.target_lap = Some((best.unwrap() - d) / 8.0);
-                        app.settings.target_label = label;
+                let best_items = [
+                    (Target::Best, "自己ベスト(K)"),
+                    (Target::BestMinus05, "ベスト(-)0.5秒(1)"),
+                    (Target::BestMinus10, "ベスト(-)1.0秒(2)"),
+                    (Target::BestMinus20, "ベスト(-)2.0秒(3)"),
+                ];
+                for (t, label) in best_items {
+                    let on = cur_target == t;
+                    if ui.add_enabled(best.is_some(), egui::Button::new(check(on, label))).clicked() {
+                        app.settings.set_target(app.mode, t);
                         app.save_settings();
                         ui.close();
                     }

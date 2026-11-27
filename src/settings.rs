@@ -1,6 +1,75 @@
 //! 設定。元ソフトのグローバル変数との対応をコメントに残す。
 
+use crate::stats;
+use crate::words::Mode;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// 目標設定 (元ソフトの m196 / m200 相当。モードごとに保持する)
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Target {
+    #[default]
+    None,
+    /// レベル目標 ("ZS"〜"J")
+    Level(String),
+    /// 自己ベスト (m200 = 1)
+    Best,
+    /// ベスト(-) 0.5秒 (m200 = 2)
+    BestMinus05,
+    /// ベスト(-) 1.0秒 (m200 = 3)
+    BestMinus10,
+    /// ベスト(-) 2.0秒 (m200 = 4)
+    BestMinus20,
+}
+
+impl Target {
+    /// 目標タイム合計 (秒、m196 * 8 相当)。この秒数未満で目標達成。
+    pub fn target_secs(&self, best: Option<f64>) -> Option<f64> {
+        match self {
+            Target::None => None,
+            Target::Level(name) => stats::LEVELS.iter().find(|(_, n)| *n == name).map(|(lim, _)| *lim),
+            Target::Best => best,
+            Target::BestMinus05 => best.map(|b| b - 0.5).filter(|&v| v > 0.0),
+            Target::BestMinus10 => best.map(|b| b - 1.0).filter(|&v| v > 0.0),
+            Target::BestMinus20 => best.map(|b| b - 2.0).filter(|&v| v > 0.0),
+        }
+    }
+
+    /// メイン画面の目標表示 (Label8)
+    pub fn caption(&self) -> Option<String> {
+        match self {
+            Target::None => None,
+            Target::Level(n) => Some(format!("目標 -- {n}")),
+            Target::Best => Some("目標 - 自己ベスト".into()),
+            Target::BestMinus05 => Some("目標 - ベスト(-) 0.5秒".into()),
+            Target::BestMinus10 => Some("目標 - ベスト(-) 1.0秒".into()),
+            Target::BestMinus20 => Some("目標 - ベスト(-) 2.0秒".into()),
+        }
+    }
+
+    /// 目標表示ホバー時のツールチップ (Label8.ToolTipText)
+    pub fn tooltip(&self, secs: f64) -> String {
+        match self {
+            Target::Level(_) => format!("{secs:.1}秒未満"),
+            _ => format!("{:.3}秒", (secs - 0.001).max(0.0)),
+        }
+    }
+
+    /// 旧バージョンの settings.json に保存されていた target_label からの変換
+    fn from_legacy_label(label: &str) -> Self {
+        match label {
+            "" => Target::None,
+            "自己ベスト(K)" => Target::Best,
+            "ベスト(-)0.5秒(1)" => Target::BestMinus05,
+            "ベスト(-)1.0秒(2)" => Target::BestMinus10,
+            "ベスト(-)2.0秒(3)" => Target::BestMinus20,
+            s => match s.strip_prefix("レベル ") {
+                Some(name) if stats::LEVELS.iter().any(|(_, n)| *n == name) => Target::Level(name.to_string()),
+                _ => Target::None,
+            },
+        }
+    }
+}
 
 /// ローマ字表記の好み (frmSetting の OptJi/OptFu/OptSha/OptWho/OptN/OptKa/OptCha)
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -50,9 +119,11 @@ pub struct Settings {
     pub countdown: u32,
     /// g_630092 = 0 でミス時にビープ
     pub miss_beep: bool,
-    /// 目標 (1ラップあたりの秒数, m196)。None = 目標なし
-    pub target_lap: Option<f64>,
-    pub target_label: String,
+    /// モードごとの目標設定 (m196 / m200)
+    pub targets: BTreeMap<Mode, Target>,
+    /// 旧 settings.json からの移行用 (読み込み専用)
+    #[serde(default, rename = "target_label", skip_serializing)]
+    legacy_target_label: String,
     /// キーのガイド表示 (g_63004C)
     pub key_guide: bool,
     /// 練習で中断した記録も履歴に残す
@@ -85,8 +156,8 @@ impl Default for Settings {
             backspace_mode: false,
             countdown: 3,
             miss_beep: true,
-            target_lap: None,
-            target_label: String::new(),
+            targets: BTreeMap::new(),
+            legacy_target_label: String::new(),
             key_guide: false,
             save_aborted: false,
             weak_ratio: 1.3,
@@ -99,5 +170,62 @@ impl Default for Settings {
             detail_per_key: false,
             detail_stability: false,
         }
+    }
+}
+
+impl Settings {
+    /// 旧形式 (target_label / target_lap) で保存された設定をモード別の targets へ移行する
+    pub fn migrate(&mut self) {
+        if self.targets.is_empty() && !self.legacy_target_label.is_empty() {
+            let t = Target::from_legacy_label(&self.legacy_target_label);
+            if t != Target::None {
+                self.targets.insert(self.last_mode, t);
+            }
+        }
+        self.legacy_target_label.clear();
+    }
+
+    pub fn target(&self, mode: Mode) -> Target {
+        self.targets.get(&mode).cloned().unwrap_or(Target::None)
+    }
+
+    pub fn set_target(&mut self, mode: Mode, target: Target) {
+        if target == Target::None {
+            self.targets.remove(&mode);
+        } else {
+            self.targets.insert(mode, target);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn target_secs_tracks_current_best() {
+        assert_eq!(Target::Best.target_secs(Some(60.0)), Some(60.0));
+        assert_eq!(Target::Best.target_secs(Some(55.123)), Some(55.123));
+        assert_eq!(Target::Best.target_secs(None), None);
+        assert_eq!(Target::BestMinus05.target_secs(Some(60.0)), Some(59.5));
+        assert_eq!(Target::BestMinus10.target_secs(Some(60.0)), Some(59.0));
+        assert_eq!(Target::BestMinus20.target_secs(Some(60.0)), Some(58.0));
+        assert_eq!(Target::Level("SS".into()).target_secs(None), Some(56.0));
+        assert_eq!(Target::Level("ZS".into()).target_secs(None), Some(10.0));
+        assert_eq!(Target::None.target_secs(Some(50.0)), None);
+    }
+
+    #[test]
+    fn migrate_legacy_target_label() {
+        let json = r#"{"last_mode":"Kanji","target_lap":8.5,"target_label":"自己ベスト(K)"}"#;
+        let mut s: Settings = serde_json::from_str(json).unwrap();
+        s.migrate();
+        assert_eq!(s.target(Mode::Kanji), Target::Best);
+        assert_eq!(s.target(Mode::Kihon), Target::None);
+
+        let json = r#"{"last_mode":"Kihon","target_lap":6.999,"target_label":"レベル SS"}"#;
+        let mut s: Settings = serde_json::from_str(json).unwrap();
+        s.migrate();
+        assert_eq!(s.target(Mode::Kihon), Target::Level("SS".into()));
     }
 }

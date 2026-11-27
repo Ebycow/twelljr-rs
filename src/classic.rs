@@ -219,11 +219,21 @@ impl App {
         g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, PGOTHIC, 11.25, Color32::BLACK, Al::C, false);
         let misses = t.map(|t| t.misses).unwrap_or(0);
         g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);
-        if let Some(msg) = self.target_message() {
+        let tmsg = self.target_message();
+        let wait_bs = t.is_some_and(|t| t.waiting_backspace());
+        if let Some(msg) = &tmsg {
             g.text(g.r(3960.0, 2550.0, 3135.0, 255.0), &msg.0, PGOTHIC, 9.75, msg.1, Al::L, false);
-        }
-        if t.is_some_and(|t| t.waiting_backspace()) {
+        } else if wait_bs {
             g.text(g.r(4920.0, 2550.0, 2055.0, 255.0), "BackSpace で戻ってください", PGOTHIC, 9.75, RED, Al::L, false);
+        } else {
+            let target = self.settings.target(self.mode);
+            let secs = if running { self.trial_target_secs } else { self.current_target_secs() };
+            if let (Some(cap), Some(secs)) = (target.caption(), secs) {
+                let r8 = g.r(4920.0, 2550.0, 2055.0, 255.0);
+                g.text(r8, &cap, PGOTHIC, 9.75, RED, Al::L, false);
+                ui.interact(r8, ui.scope_id().with("target_label"), Sense::hover())
+                    .on_hover_text(target.tooltip(secs));
+            }
         }
 
         // ローマ字欄
@@ -325,41 +335,50 @@ impl App {
 
     /// Timer3: 目標ペースとの差を 20 マスで表示
     fn indicator_cells(&self) -> [Color32; 20] {
-        let empty = FACE;
-        let mut cells = [empty; 20];
-        let (Some(target), Some(t)) = (self.settings.target_lap, self.trial.as_ref()) else {
-            return cells;
+        let (Some(target_secs), Some(t)) = (self.trial_target_secs, self.trial.as_ref()) else {
+            return [FACE; 20];
         };
         if self.phase != Phase::Running {
-            return cells;
+            return [FACE; 20];
         }
-        let elapsed = self.elapsed_secs();
-        let expect = target / 50.0 * t.pos as f64;
-        if expect - elapsed < 0.0 {
-            // 遅れ: 1 秒ごとに 1 マス。10 マスまで黄色、それ以降は赤
-            let n = (((elapsed - expect) / 1.0) as usize).min(20);
-            for (i, c) in cells.iter_mut().enumerate().take(n) {
-                *c = if i < 10 { Color32::from_rgb(255, 255, 0x0F) } else { RED };
-            }
-        } else {
-            // 先行: 0.5 秒ごとに 1 マス、青
-            let n = (((expect - elapsed) / 0.5) as usize).min(20);
-            for c in cells.iter_mut().take(n) {
-                *c = Color32::from_rgb(0, 0, 255);
-            }
-        }
-        cells
+        indicator_cells_for(target_secs, t.pos, self.elapsed_secs())
     }
 
     fn target_message(&self) -> Option<(String, Color32)> {
-        let target = self.settings.target_lap?;
+        let target_secs = self.trial_target_secs?;
         let r = self.result.as_ref()?;
         let tm = r.time?;
-        if tm < target * 8.0 {
-            Some(("目標達成！".into(), RED))
-        } else {
-            Some((format!("目標まであと {:.3} 秒", tm - target * 8.0 + 0.001), Color32::BLACK))
+        Some(target_message_for(target_secs, tm))
+    }
+}
+
+/// Timer3_Timer 相当: 目標タイム (合計秒) と現在打数・経過秒から 20 マスの色を決める。
+/// 元ソフトは `For i = 0 To Int(diff / step)` で 0..=n を塗るため (diff / step).floor() + 1 マス点灯する。
+fn indicator_cells_for(target_secs: f64, pos: usize, elapsed: f64) -> [Color32; 20] {
+    let mut cells = [FACE; 20];
+    let expect = target_secs / LEN as f64 * pos as f64;
+    if expect - elapsed < 0.0 {
+        // 遅れ: 1 秒ごとに 1 マス (0〜1秒遅れで 1 マス)。10 マスまで黄色、それ以降は赤
+        let n = (((elapsed - expect) / 1.0) as usize + 1).min(20);
+        for (i, c) in cells.iter_mut().enumerate().take(n) {
+            *c = if i < 10 { Color32::from_rgb(255, 255, 0x0F) } else { RED };
         }
+    } else {
+        // 先行: 0.5 秒ごとに 1 マス (0〜0.5秒先行で 1 マス)、青
+        let n = (((expect - elapsed) / 0.5) as usize + 1).min(20);
+        for c in cells.iter_mut().take(n) {
+            *c = Color32::from_rgb(0, 0, 255);
+        }
+    }
+    cells
+}
+
+fn target_message_for(target_secs: f64, tm: f64) -> (String, Color32) {
+    let ms = |t: f64| (t * 1000.0).round() as i64;
+    if ms(tm) < ms(target_secs) {
+        ("目標達成！".into(), RED)
+    } else {
+        (format!("目標まであと {:.3} 秒", (tm - target_secs).max(0.0) + 0.001), Color32::BLACK)
     }
 }
 
@@ -417,4 +436,38 @@ fn current_word(t: &crate::engine::Trial) -> (usize, usize) {
         e += 1;
     }
     (s, e)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn indicator_matches_vb6_cells() {
+        let blue = Color32::from_rgb(0, 0, 255);
+        let yellow = Color32::from_rgb(255, 255, 0x0F);
+
+        // 目標 40.0 秒、200 打時点の期待経過は 20.0 秒
+        // 0.2 秒先行 -> 青 1 マス (0..=0)
+        let c = indicator_cells_for(40.0, 200, 19.8);
+        assert_eq!(c.iter().filter(|&&x| x == blue).count(), 1);
+        // 2.0 秒先行 -> 青 5 マス (0..=4)
+        let c = indicator_cells_for(40.0, 200, 18.0);
+        assert_eq!(c.iter().filter(|&&x| x == blue).count(), 5);
+        // 0.3 秒遅れ -> 黄 1 マス (0..=0)
+        let c = indicator_cells_for(40.0, 200, 20.3);
+        assert_eq!(c.iter().filter(|&&x| x == yellow).count(), 1);
+        // 10.5 秒遅れ -> 黄 10 マス + 赤 1 マス
+        let c = indicator_cells_for(40.0, 200, 30.5);
+        assert_eq!(c.iter().filter(|&&x| x == yellow).count(), 10);
+        assert_eq!(c.iter().filter(|&&x| x == RED).count(), 1);
+    }
+
+    #[test]
+    fn target_message_boundaries() {
+        assert_eq!(target_message_for(56.0, 55.999).0, "目標達成！");
+        assert_eq!(target_message_for(56.0, 56.000).0, "目標まであと 0.001 秒");
+        assert_eq!(target_message_for(55.123, 55.122).0, "目標達成！");
+        assert_eq!(target_message_for(55.123, 55.123).0, "目標まであと 0.001 秒");
+    }
 }
