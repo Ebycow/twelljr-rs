@@ -251,23 +251,29 @@ impl Data {
         let worst = 1_200_000.0 / hi_s.max(1.0);
 
         // 順位 (TimeXXX.log の上位 100。空きは 999.9 なので件数 + 1 位になる)
-        let times: Vec<f64> = store.top(r.mode, 100, MissFilter::All).iter().filter_map(|x| x.time).collect();
+        let times: Vec<i64> = store.top(r.mode, 100, MissFilter::All).iter().filter_map(|x| x.time).map(crate::stats::ms).collect();
         let rank_in = |x: f64| -> Option<usize> {
+            let x_ms = crate::stats::ms(x);
             times
                 .iter()
-                .position(|t| x <= t + 0.0001)
+                .position(|&t| x_ms <= t)
                 .map(|i| i + 1)
                 .or(if times.len() < 100 { Some(times.len() + 1) } else { None })
         };
         let pos10 = |list: &[f64], v: f64| list.iter().position(|x| *x == v).map(|i| i + 1);
+        let pos10_ms = |list: &[f64], v: f64| {
+            let v_ms = crate::stats::ms(v);
+            list.iter().position(|&x| crate::stats::ms(x) == v_ms).map(|i| i + 1)
+        };
 
         // ラップの歴代順位 (10 位まで青)、ベスト平均より速ければ "+"、どちらもなければ最速ラップに "*"
-        let laps: Vec<f64> = r.laps[..8].to_vec();
+        let laps: Vec<f64> = r.laps[..8].iter().map(|&l| crate::stats::round_ms(l)).collect();
         let top_laps = store.top_laps(r.mode, 10);
         let mut lap_mark: Vec<(String, bool)> =
-            laps.iter().map(|l| pos10(&top_laps, *l).map_or((String::new(), false), |k| (k.to_string(), true))).collect();
+            laps.iter().map(|l| pos10_ms(&top_laps, *l).map_or((String::new(), false), |k| (k.to_string(), true))).collect();
         let mut any = lap_mark.iter().any(|m| m.1);
-        if let Some(best) = times.first() {
+        if let Some(&best_ms) = times.first() {
+            let best = best_ms as f64 / 1000.0;
             for (i, l) in laps.iter().enumerate() {
                 if best / 8.0 > *l && lap_mark[i].0.is_empty() {
                     lap_mark[i] = ("+".into(), false);
@@ -352,7 +358,7 @@ impl Data {
             top_at,
             worst_at,
             lap_mark,
-            rank: rank_in(time),
+            rank: times.iter().position(|&t| t == crate::stats::ms(time)).map(|i| i + 1),
             rank_top,
             rank_worst,
             rank_first,
@@ -430,7 +436,7 @@ enum Mark {
 #[derive(Default)]
 pub struct State {
     pub kind: Kind,
-    key: Option<(chrono::NaiveDateTime, u64, Mode)>,
+    key: Option<(chrono::NaiveDateTime, u64, Mode, bool)>,
     data: Option<Data>,
     mark: Mark,
     /// グラフのカーソル (Line10 / Picture3)
@@ -449,22 +455,30 @@ impl State {
         self.bars = Bars::Rest;
         self.f7 = 0;
     }
+
+    fn clear(&mut self) {
+        self.key = None;
+        self.data = None;
+        self.reset_view();
+    }
 }
 
 /// 記録詳細ウィンドウを出す
 pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
     if !app.windows.detail {
-        app.view.detail.replay = None;
+        app.view.detail.clear();
         return;
     }
     let st = &mut app.view.detail;
     if let Some(r) = &app.detail {
-        let key = (r.date, r.time.unwrap_or(0.0).to_bits(), r.mode);
+        let key = (r.date, r.time.unwrap_or(0.0).to_bits(), r.mode, app.settings.uppercase);
         if st.key != Some(key) {
             st.key = Some(key);
             st.data = Data::new(r, &app.store, app.settings.uppercase);
             st.reset_view();
         }
+    } else if st.key.is_some() || st.data.is_some() {
+        st.clear();
     }
     let title = st.kind.title(app.detail.as_ref().map_or(app.mode, |r| r.mode));
     // 大きさは論理座標で渡す (egui が拡大率を掛ける)
@@ -488,7 +502,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
     });
     if close {
         app.windows.detail = false;
-        app.view.detail.replay = None;
+        app.view.detail.clear();
     }
 }
 
@@ -643,7 +657,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
             let r = at(225.0, 555.0 + 240.0 * j as f32, 1185.0, 195.0);
             g.fill(r, FAST_BG);
             let name: String = d.disp.get(*w).map_or(String::new(), |s| s.chars().take(5).collect());
-            g.text(r, &name, GOTHIC, 9.0, NAVY, Al::C, false);
+            g.text(r, &name, GOTHIC, 9.0, text_c, Al::C, false);
             let resp = ui.interact(r, ui.scope_id().with(("gw", j)), Sense::click());
             hot |= resp.hovered();
             if resp.clicked() && !replaying {
@@ -664,7 +678,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
             let r = at(225.0, y, 1195.0, 195.0);
             g.fill(r, SLOW_BG);
             let name: String = d.disp.get(*w).map_or(String::new(), |s| s.chars().take(5).collect());
-            g.text(r, &name, GOTHIC, 9.0, NAVY, Al::C, false);
+            g.text(r, &name, GOTHIC, 9.0, text_c, Al::C, false);
             let resp = ui.interact(r, ui.scope_id().with(("bw", j)), Sense::click());
             hot |= resp.hovered();
             if resp.clicked() && !replaying {
@@ -919,9 +933,7 @@ fn graph_view(
                 break;
             }
             vrun(xi(i), yv(d.inst(i)), yv(d.inst(i + 1)), RED);
-            if i >= 20 {
-                vrun(xi(i), yv(d.avg(i)), yv(d.avg(i + 1)), navy);
-            }
+            vrun(xi(i), yv(d.avg(i)), yv(d.avg(i + 1)), navy);
         }
         // F7: 予想ペースの線
         if replay_n.is_none() && st.f7 > 0 {
@@ -984,7 +996,7 @@ fn graph_view(
             let x = xi(i);
             let c = if d.loss[i] > 0.0 { bgr(12632319) } else { bgr(16761024) };
             p.line_segment([Pos2::new(x, o.y + px(165.0)), Pos2::new(x, o.y + px(1505.0))], Stroke::new(1.0, c));
-            let left = if i < 214 { 3870.0 } else { 480.0 };
+            let left = if i < 204 { 3870.0 } else { 480.0 };
             let pr3 = Rect::from_min_size(o + Vec2::new(px(left), px(240.0)), Vec2::new(px(2550.0), px(675.0)));
             g.fill(pr3, Color32::WHITE);
             g.p.rect_stroke(pr3, 0.0, Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Inside);
@@ -1042,8 +1054,31 @@ fn graph_view(
             g.sunken(r, GRAY_BOX);
             g.text(r.shrink2(Vec2::new(0.0, 2.0)), l, GOTHIC, 9.0, Color32::BLACK, Al::C, false);
         }
-        g.fill(at(1305.0, 720.0, w0, 210.0), Color32::WHITE);
+        g.fill(at(1305.0, 720.0, w0, 210.0), romaji_color(d.mode));
         g.fill(at(1305.0, 1290.0, w1, 210.0), bgr(128));
+        // Label31: リプレイ中に平均速度バーが到達した最右端のレベル表示
+        let peak_upto = match live {
+            Some(i) => Some(i),
+            None if ended => Some(LEN - 1),
+            None => None,
+        };
+        if let Some(upto) = peak_upto {
+            let mut best_i = 19usize;
+            let mut best_v = d.avg(19);
+            for k in 20..=upto {
+                let v = d.avg(k);
+                if v > best_v {
+                    best_v = v;
+                    best_i = k;
+                }
+            }
+            let pw = scale(best_v).max(0.0);
+            let r31 = at(1305.0 + pw, 720.0, 210.0, 210.0);
+            g.fill(r31, Color32::WHITE);
+            g.p.rect_stroke(r31, 0.0, Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Inside);
+            let pt = d.avg_time(best_i);
+            g.text(r31.translate(Vec2::new(0.0, 1.0)), level(pt), level_font(pt), 9.0, NAVY, Al::C, false);
+        }
         let vline = |x: f32, y1: f32, y2: f32, c: Color32| {
             let x = g.o.x + px(fx + x) + 0.5;
             g.p.line_segment([Pos2::new(x, g.o.y + px(fy + y1)), Pos2::new(x, g.o.y + px(fy + y2))], Stroke::new(1.0, c));
