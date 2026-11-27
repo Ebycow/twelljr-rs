@@ -125,7 +125,7 @@ impl Summary {
     pub fn new(store: &Store, view: u8) -> Summary {
         let filter = match view {
             0 => MissFilter::All,
-            1 => MissFilter::FewMiss,
+            1 => MissFilter::WithinOnePercent,
             _ => MissFilter::NoMiss,
         };
         let mut cells = Vec::new();

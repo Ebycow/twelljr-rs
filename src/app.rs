@@ -143,7 +143,7 @@ impl App {
         let rec = match k {
             Kind::Auto | Kind::Last => self.store.modes[&self.mode].trials.iter().rev().find(|r| r.completed()).cloned(),
             Kind::Best => self.store.top(self.mode, 1, crate::records::MissFilter::All).first().map(|r| (*r).clone()),
-            Kind::FewMiss => self.store.top(self.mode, 1, crate::records::MissFilter::FewMiss).first().map(|r| (*r).clone()),
+            Kind::FewMiss => self.store.top(self.mode, 1, crate::records::MissFilter::OneToFour).first().map(|r| (*r).clone()),
             Kind::NoMiss => self.store.top(self.mode, 1, crate::records::MissFilter::NoMiss).first().map(|r| (*r).clone()),
         };
         self.detail = rec;

@@ -361,8 +361,10 @@ impl Store {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MissFilter {
     All,
-    /// ミス 1% 以内 (4 回以下)
-    FewMiss,
+    /// 1〜4 ミス (記録詳細の「１-４ミス最高記録詳細」: proc_543D18 の 0 < misses <= 4)
+    OneToFour,
+    /// ミス 1% 以内 (総合成績の「ミス１％以内」: ノーミスと 1〜4 ミスの速い方 = 0 <= misses <= 4)
+    WithinOnePercent,
     NoMiss,
 }
 
@@ -370,8 +372,47 @@ impl MissFilter {
     pub fn accept(self, r: &TrialRecord) -> bool {
         match self {
             MissFilter::All => true,
-            MissFilter::FewMiss => r.misses <= 4,
+            MissFilter::OneToFour => (1..=4).contains(&r.misses),
+            MissFilter::WithinOnePercent => r.misses <= 4,
             MissFilter::NoMiss => r.misses == 0,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dummy(misses: u32) -> TrialRecord {
+        TrialRecord {
+            mode: Mode::Kihon,
+            date: Local::now().naive_local(),
+            time: Some(50.0),
+            laps: vec![6.25; 8],
+            misses,
+            backspace: false,
+            key_ms: vec![],
+            words: vec![],
+            miss_chars: vec![],
+            replay: vec![],
+            text: String::new(),
+            kana: vec![],
+            memo: String::new(),
+            pat: String::new(),
+            loss_ms: vec![],
+        }
+    }
+
+    #[test]
+    fn miss_filters_match_original() {
+        assert!(!MissFilter::OneToFour.accept(&dummy(0)));
+        assert!(MissFilter::OneToFour.accept(&dummy(1)));
+        assert!(MissFilter::OneToFour.accept(&dummy(4)));
+        assert!(!MissFilter::OneToFour.accept(&dummy(5)));
+        assert!(MissFilter::WithinOnePercent.accept(&dummy(0)));
+        assert!(MissFilter::WithinOnePercent.accept(&dummy(4)));
+        assert!(!MissFilter::WithinOnePercent.accept(&dummy(5)));
+        assert!(MissFilter::NoMiss.accept(&dummy(0)));
+        assert!(!MissFilter::NoMiss.accept(&dummy(1)));
     }
 }
