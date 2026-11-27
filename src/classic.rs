@@ -117,7 +117,7 @@ impl App {
         let running = self.phase == Phase::Running;
         let counting = self.phase == Phase::Countdown;
         let t = self.trial.as_ref();
-        let done = t.is_some_and(|t| t.state != State::Running);
+        let done = t.is_some_and(|t| t.state == State::Finished);
 
         // 区切り線 (Label5 / Label6)
         g.etched_h(g.r(0.0, 0.0, 10125.0, 45.0));

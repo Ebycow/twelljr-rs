@@ -259,12 +259,15 @@ impl App {
                 self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
             }
             State::Aborted(r) => {
-                if self.settings.save_aborted && t.pos > 0 {
+                if self.settings.save_aborted {
                     self.store.add(rec, false);
                 }
+                self.reset_screen();
+                self.go = None;
                 if r != crate::engine::AbortReason::User {
                     self.message = Some(r.message());
                 }
+                return;
             }
             State::Running => {}
         }

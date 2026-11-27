@@ -467,17 +467,17 @@ fn sessions(app: &mut App, ctx: &egui::Context) {
         egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
             for ((y, m), list) in months.iter().rev() {
                 let total: i64 = list.iter().map(|s| (s.end - s.start).num_seconds()).sum();
-                let trials: u32 = list.iter().map(|s| s.trials).sum();
+                let completed: u32 = list.iter().map(|s| s.completed).sum();
                 egui::CollapsingHeader::new(format!(
                     "{y}年{m}月   起動 {} 回  使用 {}時間{}分  打ち切り {} 回",
                     list.len(),
                     total / 3600,
                     total / 60 % 60,
-                    trials
+                    completed
                 ))
                 .show(ui, |ui| {
                     egui::Grid::new(format!("s{y}{m}")).striped(true).show(ui, |ui| {
-                        for h in ["起動", "終了", "使用時間", "打ち切り", "完了"] {
+                        for h in ["起動", "終了", "使用時間", "打ち切り", "中断"] {
                             ui.label(RichText::new(h).strong());
                         }
                         ui.end_row();
@@ -486,8 +486,8 @@ fn sessions(app: &mut App, ctx: &egui::Context) {
                             ui.label(s.start.format("%m/%d %H:%M").to_string());
                             ui.label(s.end.format("%H:%M").to_string());
                             ui.label(format!("{}:{:02}:{:02}", d / 3600, d / 60 % 60, d % 60));
-                            ui.label(format!("{}", s.trials));
                             ui.label(format!("{}", s.completed));
+                            ui.label(format!("{}", s.trials.saturating_sub(s.completed)));
                             ui.end_row();
                         }
                     });

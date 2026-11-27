@@ -290,24 +290,26 @@ impl Store {
         v
     }
 
-    /// 日ごとの (最高タイム, 回数, その日に自己記録を更新したか)
+    /// 日ごとの (最高タイム, 完了回数, その日に自己記録を更新したか)。元ソフト Past.log と同じく完走のみ集計
     pub fn daily(&self, m: Mode) -> Vec<(NaiveDate, Option<f64>, usize, bool)> {
-        let mut days: BTreeMap<NaiveDate, (Option<f64>, usize)> = BTreeMap::new();
-        for r in &self.modes[&m].trials {
-            let e = days.entry(r.date.date()).or_insert((None, 0));
+        let mut days: BTreeMap<NaiveDate, (f64, usize)> = BTreeMap::new();
+        for r in self.completed(m) {
+            let t = stats::round_ms(r.time.unwrap());
+            let e = days.entry(r.date.date()).or_insert((f64::INFINITY, 0));
             e.1 += 1;
-            if let Some(t) = r.time {
-                e.0 = Some(e.0.map_or(t, |b: f64| b.min(t)));
+            if stats::ms(t) < stats::ms(e.0) {
+                e.0 = t;
             }
         }
-        let mut best = f64::INFINITY;
+        let mut best_ms = i64::MAX;
         days.into_iter()
             .map(|(d, (b, n))| {
-                let rec = b.is_some_and(|b| b < best);
-                if let Some(b) = b {
-                    best = best.min(b);
+                let b_ms = stats::ms(b);
+                let rec = b_ms < best_ms;
+                if rec {
+                    best_ms = b_ms;
                 }
-                (d, b, n, rec)
+                (d, Some(b), n, rec)
             })
             .collect()
     }
