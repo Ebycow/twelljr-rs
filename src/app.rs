@@ -432,7 +432,11 @@ impl App {
     }
 
     fn update_title(&mut self, ctx: &egui::Context) {
-        let title = format!("タイプウェル国語Ｒ　〔 {} 〕", self.mode.name());
+        let title = if self.weak_pool.is_some() {
+            format!("タイプウェル国語Ｒ　〔 {}・苦手語句 〕", self.mode.name())
+        } else {
+            format!("タイプウェル国語Ｒ　〔 {} 〕", self.mode.name())
+        };
         if self.view.title != title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.view.title = title;

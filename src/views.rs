@@ -65,7 +65,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 }
             }
             ui.separator();
-            if ui.add_enabled(!busy, egui::Button::new("    苦手語句練習(N)...")).clicked() {
+            if ui.add_enabled(!busy, egui::Button::new(check(app.weak_pool.is_some(), "苦手語句練習(N)...   Ctrl+N"))).clicked() {
                 app.windows.weak = true;
                 ui.close();
             }
@@ -132,28 +132,31 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
             menu(ui, "結果表示(K)", |ui| {
-                if ui.button("トップ15(T)...             F5").clicked() {
+                let has_any = app.store.completed(app.mode).next().is_some();
+                let has_few = app.store.top(app.mode, 1, MissFilter::OneToFour).first().is_some();
+                let has_nomiss = app.store.top(app.mode, 1, MissFilter::NoMiss).first().is_some();
+                if ui.add_enabled(has_any, egui::Button::new("トップ15(T)...             F5")).clicked() {
                     app.open_top15(false);
                     ui.close();
                 }
-                if ui.button("トップ99(Q)              Ctrl+F5").clicked() {
+                if ui.add_enabled(has_any, egui::Button::new("トップ99(Q)              Ctrl+F5")).clicked() {
                     app.export_top99();
                     ui.close();
                 }
-                if ui.button("カナ別成績(K)").clicked() {
+                if ui.add_enabled(has_any, egui::Button::new("カナ別成績(K)")).clicked() {
                     app.windows.kana = true;
                     ui.close();
                 }
                 ui.separator();
                 use crate::detail::Kind;
                 let filters = [
-                    ("前回の記録詳細(S)          Ctrl+S", Kind::Last),
-                    ("最高記録詳細(B)             Ctrl+B", Kind::Best),
-                    ("１-４ミス最高記録詳細(F)  Ctrl+F", Kind::FewMiss),
-                    ("ノーミス最高記録詳細(O)    Ctrl+O", Kind::NoMiss),
+                    ("前回の記録詳細(S)          Ctrl+S", Kind::Last, has_any),
+                    ("最高記録詳細(B)             Ctrl+B", Kind::Best, has_any),
+                    ("１-４ミス最高記録詳細(F)  Ctrl+F", Kind::FewMiss, has_few),
+                    ("ノーミス最高記録詳細(O)    Ctrl+O", Kind::NoMiss, has_nomiss),
                 ];
-                for (label, k) in filters {
-                    if ui.button(label).clicked() {
+                for (label, k, enabled) in filters {
+                    if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
                         app.open_detail(k);
                         ui.close();
                     }
@@ -257,9 +260,11 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
 
 pub fn windows(app: &mut App, ctx: &egui::Context) {
     if app.settings.key_guide {
-        let next = app.trial.as_ref().filter(|_| app.phase == Phase::Running).and_then(|t| t.next_char());
+        let running = app.trial.as_ref().filter(|_| app.phase == Phase::Running);
+        let need_bs = running.is_some_and(|t| t.waiting_backspace());
+        let next = if need_bs { None } else { running.and_then(|t| t.next_char()) };
         let mut open = true;
-        egui::Window::new("キーのガイド").open(&mut open).resizable(false).show(ctx, |ui| key_guide(ui, next));
+        egui::Window::new("キーのガイド").open(&mut open).resizable(false).show(ctx, |ui| key_guide(ui, next, need_bs));
         if !open {
             app.settings.key_guide = false;
             app.save_settings();
@@ -535,10 +540,16 @@ fn weak(app: &mut App, ctx: &egui::Context) {
             });
         });
         ui.separator();
-        if ui.add_enabled(list.len() >= 2, egui::Button::new("苦手語句だけで練習する")).clicked() {
-            app.weak_pool = Some(list.iter().map(|x| x.0).collect());
-            start = true;
-        }
+        ui.horizontal(|ui| {
+            if ui.add_enabled(list.len() >= 2, egui::Button::new("苦手語句だけで練習する")).clicked() {
+                app.weak_pool = Some(list.iter().map(|x| x.0).collect());
+                start = true;
+            }
+            if app.weak_pool.is_some() && ui.button("通常練習に戻る").clicked() {
+                app.weak_pool = None;
+                start = true;
+            }
+        });
         ui.label(RichText::new("苦手語句練習の記録も通常の記録として保存されます。最近10回の平均で判定し、克服すると一覧から消えます。").size(11.0).color(GRAY));
     });
     app.windows.weak = open && !start;
@@ -765,8 +776,8 @@ fn about(app: &mut App, ctx: &egui::Context) {
     app.windows.about = open;
 }
 
-/// キーのガイド: 次に打つキーを強調表示
-pub fn key_guide(ui: &mut egui::Ui, next: Option<char>) {
+/// キーのガイド: 次に打つキー (または BackSpace 待ち時の BS) を強調表示
+pub fn key_guide(ui: &mut egui::Ui, next: Option<char>, need_bs: bool) {
     const ROWS: [&str; 4] = ["1234567890-^", "qwertyuiop@[", "asdfghjkl;:]", "zxcvbnm,./"];
     // 指: 0=左小 1=左薬 2=左中 3=左人 4=右人 5=右中 6=右薬 7=右小
     fn finger(c: char) -> usize {
@@ -792,7 +803,7 @@ pub fn key_guide(ui: &mut egui::Ui, next: Option<char>) {
         Color32::from_rgb(230, 230, 230),
     ];
     let k = 30.0f32;
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(14.0 * k, 5.0 * k), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(14.5 * k, 5.0 * k), Sense::hover());
     let p = ui.painter();
     let next = next.map(|c| if c == '_' { ' ' } else { c });
     for (r, row) in ROWS.iter().enumerate() {
@@ -804,6 +815,11 @@ pub fn key_guide(ui: &mut egui::Ui, next: Option<char>) {
             p.text(rr.center(), Align2::CENTER_CENTER, c.to_ascii_uppercase().to_string(), FontId::monospace(14.0), if hit { Color32::WHITE } else { Color32::BLACK });
         }
     }
+    // BackSpace キー (右端)
+    let bs = egui::Rect::from_min_size(rect.min + Vec2::new(12.0 * k, 0.0), Vec2::new(2.2 * k, k - 3.0));
+    p.rect_filled(bs, 3.0, if need_bs { RED } else { colors[7] });
+    p.text(bs.center(), Align2::CENTER_CENTER, "BS", FontId::monospace(13.0), if need_bs { Color32::WHITE } else { Color32::BLACK });
+
     let sp = egui::Rect::from_min_size(rect.min + Vec2::new(3.0 * k, 4.0 * k), Vec2::new(6.0 * k, k - 3.0));
     p.rect_filled(sp, 3.0, if next == Some(' ') { RED } else { Color32::from_gray(230) });
 }

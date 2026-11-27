@@ -14,7 +14,6 @@ pub const CLIENT_W: f32 = 9840.0 / 15.0;
 pub const CLIENT_H: f32 = 5430.0 / 15.0;
 
 pub const FACE: Color32 = Color32::from_rgb(240, 240, 240);
-const NAVY: Color32 = Color32::from_rgb(0, 0, 128);
 const TYPED_KANA: Color32 = Color32::from_rgb(0xC0, 0xC0, 0xC0);
 const TYPED_ROMAJI: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
 const UNREACH: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
@@ -160,14 +159,20 @@ impl App {
         );
         let clicked = enabled && resp.clicked();
 
-        // モード名 (Label7)
+        // モード名 (Label7: proc_557108 で g_6300AC のモード色にする)
         // Left = (ScaleWidth - Width) / 2
+        let mode_color = romaji_color(self.mode);
+        let mode_header = if self.weak_pool.is_some() {
+            format!("【 {} (苦手語句) 】", self.mode.name())
+        } else {
+            format!("【 {} 】", self.mode.name())
+        };
         g.text(
-            g.r((9840.0 - 2850.0) / 2.0, 390.0, 2850.0, 240.0),
-            &format!("【 {} 】", self.mode.name()),
+            g.r((9840.0 - 4200.0) / 2.0, 390.0, 4200.0, 240.0),
+            &mode_header,
             GOTHIC,
             12.0,
-            NAVY,
+            mode_color,
             Al::C,
             true,
         );
@@ -257,17 +262,18 @@ impl App {
                     }
                     let r = g.r(270.0 + 165.0 * (i % 50) as f32, 2895.0 + 240.0 * (i / 50) as f32, 180.0, 240.0);
                     let ch = t.exp[i];
+                    let missed = t.t_miss[i].is_some();
+                    let cur_miss = i == t.pos && t.cur_missed && !done;
                     let s = if ch == '_' {
-                        " ".to_string()
+                        if cur_miss { "_".to_string() } else { " ".to_string() }
                     } else if self.settings.uppercase {
                         ch.to_ascii_uppercase().to_string()
                     } else {
                         ch.to_string()
                     };
-                    let missed = t.t_miss[i].is_some();
                     let c = if i < t.pos {
                         if done && missed { RED } else { TYPED_ROMAJI }
-                    } else if i == t.pos && missed && !done {
+                    } else if cur_miss {
                         RED
                     } else {
                         mode_color
@@ -311,8 +317,8 @@ impl App {
                 }
             }
             _ => {
-                // 待機中は紺色の面
-                g.fill(g.r(270.0, 2880.0, 9300.0, 1935.0), NAVY);
+                // 待機中はモード色の面 (proc_557108: lblMoji(400).BackColor = g_6300AC)
+                g.fill(g.r(270.0, 2880.0, 9300.0, 1935.0), mode_color);
             }
         }
 
@@ -406,11 +412,11 @@ fn kana_color(t: &crate::engine::Trial, k: usize, done: bool) -> Option<Color32>
     if k < t.kpos {
         return Some(TYPED_KANA);
     }
+    if k == t.kpos && t.cur_missed {
+        return Some(RED);
+    }
     if s == "_" {
         return None;
-    }
-    if k == t.kpos && t.t_miss[t.pos].is_some() {
-        return Some(RED);
     }
     if k >= t.reachable_kana {
         return Some(UNREACH);

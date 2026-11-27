@@ -156,6 +156,8 @@ pub struct Trial {
     pub misses: u32,
     x_swallow: bool,
     bs_wait: bool,
+    /// 現在位置がミス表示 (赤) になっているか。BackSpace や正打で解除される
+    pub cur_missed: bool,
     saved_pat: char,
     saved_char: char,
     /// m212: 正打時刻 (GO からの ms)。t_ok[0] = 0
@@ -397,6 +399,7 @@ impl Trial {
             misses: 0,
             x_swallow: false,
             bs_wait: false,
+            cur_missed: false,
             saved_pat: '\0',
             saved_char: '\0',
             t_ok: vec![0.0; LEN + 1],
@@ -476,6 +479,7 @@ impl Trial {
         if self.opts.backspace_mode && self.bs_wait {
             if key == KeyIn::Backspace {
                 self.bs_wait = false;
+                self.cur_missed = false;
                 self.t_miss[self.pos] = Some(now);
                 return Outcome::Ignored;
             }
@@ -644,6 +648,7 @@ impl Trial {
         }
         if self.exp[p] == '_' && ch == ' ' {
             // 語の区切り
+            self.cur_missed = false;
             self.kpos += 1;
             self.pos += 1;
             self.log(now, ch, KeyKind::Correct);
@@ -724,6 +729,7 @@ impl Trial {
             self.kana_missed[self.kpos] = true;
         }
         self.misses += 1;
+        self.cur_missed = true;
         self.t_miss[p] = Some(now);
         self.miss_log.push(MissEvent { pos: p, expected: self.exp[p], typed: ch });
         self.log(now, ch, KeyKind::Miss);
@@ -736,6 +742,7 @@ impl Trial {
     /// proc_521F0C
     fn correct(&mut self, now: f64, ch: char) -> Outcome {
         self.x_swallow = false;
+        self.cur_missed = false;
         if is_boundary(self.pat[self.pos]) {
             self.kpos += 1;
         }
