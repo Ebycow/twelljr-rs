@@ -278,14 +278,24 @@ impl App {
         }
     }
 
-    fn input(&mut self, ctx: &egui::Context) {
-        let events = ctx.input(|i| i.events.clone());
-        let modal = self.message.is_some()
+    fn is_modal(&self) -> bool {
+        self.message.is_some()
             || self.rank_dialog.is_some()
+            || self.view.info.is_some()
             || self.windows.settings
             || self.windows.detail
             || self.windows.top15
-            || self.windows.overall;
+            || self.windows.overall
+            || self.windows.daily
+            || self.windows.history
+            || self.windows.sessions
+            || self.windows.weak
+            || self.windows.kana
+            || self.windows.about
+    }
+
+    fn input(&mut self, ctx: &egui::Context) {
+        let events = ctx.input(|i| i.events.clone());
         for ev in events {
             match ev {
                 egui::Event::Text(s) => {
@@ -298,7 +308,7 @@ impl App {
                                     self.handle_outcome(o);
                                 }
                             }
-                            Phase::Idle | Phase::Done if c == ' ' && !modal => self.start(),
+                            Phase::Idle | Phase::Done if c == ' ' && !self.is_modal() => self.start(),
                             _ => {}
                         }
                     }
@@ -311,10 +321,10 @@ impl App {
                             self.handle_outcome(o);
                         }
                     }
-                    Key::Enter if !repeat && matches!(self.phase, Phase::Idle | Phase::Done) && !modal => self.start(),
+                    Key::Enter if !repeat && matches!(self.phase, Phase::Idle | Phase::Done) && !self.is_modal() => self.start(),
                     Key::Escape if self.busy() => self.abort(),
-                    Key::Escape if !modal => self.reset_screen(),
-                    Key::F1 | Key::F2 | Key::F3 | Key::F4 if modifiers.ctrl || !self.busy() => {
+                    Key::Escape if !self.is_modal() => self.reset_screen(),
+                    Key::F1 | Key::F2 | Key::F3 | Key::F4 if !self.is_modal() && (modifiers.ctrl || !self.busy()) => {
                         let m = match key {
                             Key::F1 => Mode::Kihon,
                             Key::F2 => Mode::Katakana,
@@ -324,19 +334,20 @@ impl App {
                         self.set_mode(m);
                     }
                     // 結果表示メニューのショートカット (frmMain のメニュー定義の Shortcut)
-                    Key::F5 if !self.busy() && modifiers.ctrl => self.export_top99(),
-                    Key::F5 if !self.busy() => {
+                    Key::F5 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.export_top99(),
+                    Key::F5 if !self.busy() && (!self.is_modal() || self.windows.top15) => {
                         if self.windows.top15 {
                             self.windows.top15 = false;
                         } else {
                             self.open_top15(false);
                         }
                     }
-                    Key::F6 if !self.busy() => self.open_sougou(),
-                    Key::F7 if !self.busy() && modifiers.ctrl => self.windows.history = true,
-                    Key::F7 if !self.busy() && modifiers.shift => self.windows.sessions = true,
-                    Key::F7 if !self.busy() => self.windows.daily = true,
-                    Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !modal => {
+                    Key::F6 if !self.busy() && !self.is_modal() => self.open_sougou(),
+                    Key::F7 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.windows.history = true,
+                    Key::F7 if !self.busy() && !self.is_modal() && modifiers.shift => self.windows.sessions = true,
+                    Key::F7 if !self.busy() && !self.is_modal() => self.windows.daily = true,
+                    Key::N if !self.busy() && modifiers.ctrl && !self.is_modal() => self.windows.weak = true,
+                    Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !self.is_modal() => {
                         use crate::detail::Kind;
                         self.open_detail(match key {
                             Key::S => Kind::Last,
@@ -394,11 +405,17 @@ impl App {
             }
         }
         if let Some(d) = &mut self.rank_dialog
-            && let Some(memo) = crate::dialog::show(d, ctx)
+            && let Some(opt_memo) = crate::dialog::show(d, ctx)
         {
             let top15 = d.memo_enabled();
             self.rank_dialog = None;
-            self.last_memo = memo.clone();
+            let memo = match opt_memo {
+                Some(m) => {
+                    self.last_memo = m.clone();
+                    m
+                }
+                None => self.last_memo.clone(),
+            };
             if top15 {
                 self.store.set_last_memo(self.mode, &memo);
                 if let Some(r) = &mut self.detail {

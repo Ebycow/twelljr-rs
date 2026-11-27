@@ -134,8 +134,8 @@ impl RankDialog {
     }
 }
 
-/// 閉じたら Some(メモ)
-pub fn show(d: &mut RankDialog, ctx: &egui::Context) -> Option<String> {
+/// 閉じたら Some(Some(確定メモ))、×で閉じたときは Some(None) (Form_Unload と同じく g_630078 を更新しない)
+pub fn show(d: &mut RankDialog, ctx: &egui::Context) -> Option<Option<String>> {
     if d.pos.is_none() {
         // 元は frmMain の下寄り・左右中央に出す
         d.pos = ctx.input(|i| {
@@ -155,15 +155,14 @@ pub fn show(d: &mut RankDialog, ctx: &egui::Context) -> Option<String> {
     if let Some(p) = d.pos {
         builder = builder.with_position(p);
     }
-    let mut done = false;
+    let mut result = None;
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("twelljr-rank-dialog"), builder, |ui, _class| {
         if ui.input(|i| i.viewport().close_requested()) {
-            // ×で閉じたときも OK と同じ扱い (Form_Unload は何もしないので、メモは入力欄のまま)
-            done = true;
+            result = Some(None);
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(FACE)).show(ui, |ui| {
             if body(d, ui) {
-                done = true;
+                result = Some(Some(d.memo.clone()));
             }
         });
     });
@@ -172,7 +171,7 @@ pub fn show(d: &mut RankDialog, ctx: &egui::Context) -> Option<String> {
     } else if d.rank < 15 {
         ctx.request_repaint_after(Duration::from_millis(125));
     }
-    done.then(|| d.memo.clone())
+    result
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -266,7 +265,7 @@ fn body(d: &mut RankDialog, ui: &mut egui::Ui) -> bool {
     let ok_clicked = button(ui, &g, g.r(4560.0, 1230.0, 1095.0, 375.0), "OK", true).clicked();
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
     if ok_clicked || enter {
-        if len_b(&d.memo) > 12 {
+        if enabled && len_b(&d.memo) > 12 {
             d.warn = true;
             return false;
         }
