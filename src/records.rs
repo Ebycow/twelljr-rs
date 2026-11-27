@@ -148,9 +148,9 @@ impl TrialRecord {
         self.key_ms.iter().map(|&m| m as f64 / 1000.0).collect()
     }
 
-    /// 初速: 1 打目までの時間
+    /// 初速: 1 打目までの時間 (元ソフト proc_53BCC8 と同様に 0ms は 0.001 秒扱い)
     pub fn first(&self) -> Option<f64> {
-        self.key_ms.first().map(|&m| m as f64 / 1000.0)
+        self.key_ms.first().map(|&m| m.max(1) as f64 / 1000.0)
     }
 
     /// (最高速度, 最低速度) 打/分
@@ -340,15 +340,22 @@ impl Store {
         let path = dir.join(format!("TOP99_{}.txt", m.file_key()));
         let mut s = format!("国語Ｒ{} TOP99\r\n\r\n", m.name());
         s += " No.    Time  Lv   Miss  Lap1   Lap2   Lap3   Lap4   Lap5   Lap6   Lap7   Lap8   Date\r\n";
+        let mut prev_ms = None;
+        let mut rank = 0usize;
         for (i, r) in self.top(m, 99, MissFilter::All).iter().enumerate() {
-            let t = r.time.unwrap();
+            let t = stats::round_ms(r.time.unwrap());
+            let t_ms = stats::ms(t);
+            if prev_ms != Some(t_ms) {
+                rank = i + 1;
+                prev_ms = Some(t_ms);
+            }
             s += &format!(
                 "{:>3}  {:>7.3}  {:<3} {:>4}  {}  {}{}\r\n",
-                i + 1,
+                rank,
                 t,
                 stats::level(t),
                 r.misses,
-                r.laps.iter().map(|l| format!("{l:>6.3}")).collect::<Vec<_>>().join(" "),
+                r.laps.iter().map(|l| format!("{:>6.3}", stats::round_ms(*l))).collect::<Vec<_>>().join(" "),
                 r.date.format("%Y/%m/%d %H:%M"),
                 if r.backspace { " *" } else { "" }
             );
@@ -401,6 +408,15 @@ mod tests {
             pat: String::new(),
             loss_ms: vec![],
         }
+    }
+
+    #[test]
+    fn first_clamps_zero_ms_to_one_ms() {
+        let mut r = dummy(0);
+        r.key_ms = vec![0, 100];
+        assert_eq!(r.first(), Some(0.001));
+        r.key_ms = vec![125, 100];
+        assert_eq!(r.first(), Some(0.125));
     }
 
     #[test]

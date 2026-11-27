@@ -163,20 +163,20 @@ impl Table {
                 (&self.first.v, |x| if x == 999.0 || x == 0.0 { "-    ".into() } else { format!("{x:.3}") })
             }
         };
-        v.get(i).map(|&x| f(x)).unwrap_or_default()
+        v.get(i).map(|&x| f(x)).unwrap_or_else(|| "-    ".into())
     }
 
     /// F3: 下段のレベル表示 (Caption, フォント)
     fn lap_level(&self, view: LapView, i: usize) -> Option<(String, &'static str)> {
         let (v, lap) = match view {
-            LapView::TopLap => (*self.laps.get(i)?, true),
-            LapView::TopSpeed => (*self.top_speed.v.get(i)?, false),
-            LapView::WorstSpeed => (*self.worst_speed.v.get(i)?, false),
+            LapView::TopLap => (self.laps.get(i).copied(), true),
+            LapView::TopSpeed => (self.top_speed.v.get(i).copied(), false),
+            LapView::WorstSpeed => (self.worst_speed.v.get(i).copied(), false),
             LapView::FirstSpeed => return None,
         };
-        if v == 0.0 {
+        let Some(v) = v.filter(|&v| v > 0.0 && (!lap || v <= 99.0)) else {
             return Some(("-".into(), PGOTHIC));
-        }
+        };
         // ラップは 8 倍、スピード (打/分) は 400 打にかかる秒数
         let t = if lap { v * 8.0 } else { 24000.0 / v };
         Some((level(t).to_string(), level_font(t)))
