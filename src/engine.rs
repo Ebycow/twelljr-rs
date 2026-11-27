@@ -417,10 +417,11 @@ impl Trial {
         self.bs_wait
     }
 
-    /// 合計タイム (秒)
+    /// 合計タイム (秒)。元ソフト (timeGetTime) に合わせて 1ms 単位で合算する
     pub fn total(&self) -> Option<f64> {
         if self.laps.iter().all(|l| l.is_some()) {
-            Some(self.laps.iter().map(|l| l.unwrap()).sum())
+            let ms: i64 = self.laps.iter().map(|l| crate::stats::ms(l.unwrap())).sum();
+            Some(ms as f64 / 1000.0)
         } else {
             None
         }
@@ -756,9 +757,10 @@ impl Trial {
 
     /// proc_5286BC
     fn lap(&mut self, i: usize, now: f64) -> Outcome {
+        let now_i = now.round();
         let base = if i == 0 { 0.0 } else { self.lap_mark[i - 1] };
-        self.lap_mark[i] = now;
-        let secs = (now - base) / 1000.0;
+        self.lap_mark[i] = now_i;
+        let secs = (now_i - base) / 1000.0;
         if secs > 99.9 {
             self.state = State::Aborted(AbortReason::TooSlow);
             return Outcome::Aborted(AbortReason::TooSlow);

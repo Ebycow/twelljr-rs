@@ -213,7 +213,8 @@ impl App {
     }
 
     fn now_ms(&self) -> f64 {
-        self.go.map(|g| g.elapsed().as_secs_f64() * 1000.0).unwrap_or(0.0)
+        // 元ソフト (WINMM!timeGetTime) と同じくミリ秒整数で計測する
+        self.go.map(|g| (g.elapsed().as_secs_f64() * 1000.0).round()).unwrap_or(0.0)
     }
 
     pub fn elapsed_secs(&self) -> f64 {

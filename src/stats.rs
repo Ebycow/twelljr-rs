@@ -49,6 +49,16 @@ pub const LEVELS: [(f64, &str); 44] = [
     (206.0, "J"),
 ];
 
+/// 秒数を元ソフト (timeGetTime) と同じミリ秒整数へ丸める
+pub fn ms(t: f64) -> i64 {
+    (t * 1000.0).round() as i64
+}
+
+/// 秒数を 1ms 単位に丸める
+pub fn round_ms(t: f64) -> f64 {
+    ms(t) as f64 / 1000.0
+}
+
 /// VB の Format(v, "#0.000") 相当。ちょうど半分は切り上げる (f64 の誤差で 72.4999… になっても 73 にする)
 pub fn vb_fixed(v: f64, digits: i32) -> String {
     let k = 10f64.powi(digits);

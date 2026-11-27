@@ -215,7 +215,7 @@ impl App {
         }
         g.text(g.r(7710.0, 2550.0, 555.0, 240.0), "Level", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
         g.text(g.r(8760.0, 2550.0, 450.0, 240.0), "Miss", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
-        let lvl = self.result.as_ref().and_then(|r| r.time).map(stats::level).unwrap_or("-");
+        let lvl = self.result.as_ref().and_then(|r| r.time).map(|t| stats::level(stats::round_ms(t))).unwrap_or("-");
         g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, PGOTHIC, 11.25, Color32::BLACK, Al::C, false);
         let misses = t.map(|t| t.misses).unwrap_or(0);
         g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);

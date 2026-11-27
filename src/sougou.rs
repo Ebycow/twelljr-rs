@@ -105,8 +105,8 @@ impl State {
 struct Cell {
     time: Option<f64>,
     date: String,
-    /// lblPoint (0 = 「- 」)
-    point: i64,
+    /// lblPoint (None = 「- 」, Some(0) = ちょうど 256.000 秒で「0」)
+    point: Option<i64>,
 }
 
 #[derive(Debug)]
@@ -119,9 +119,7 @@ pub struct Summary {
     level: Option<&'static str>,
 }
 
-fn ms(t: f64) -> i64 {
-    (t * 1000.0).round() as i64
-}
+use crate::stats::{ms, round_ms};
 
 impl Summary {
     pub fn new(store: &Store, view: u8) -> Summary {
@@ -133,26 +131,25 @@ impl Summary {
         let mut cells = Vec::new();
         for m in Mode::ALL {
             let r = store.top(m, 1, filter).first().copied();
-            let time = r.and_then(|r| r.time);
+            let time = r.and_then(|r| r.time).map(round_ms);
             let date = r.map_or("-".to_string(), |r| {
                 // 通常は TOP15 の日付 (BackSpace 方式なら " *" 付き)、他は記録詳細の日付
                 let star = view == 0 && r.backspace;
                 format!("{}{}", r.date.format("%y.%m.%d"), if star { " *" } else { "" })
             });
-            let point = match time {
-                Some(t) if t > 0.0 && t <= 256.0 => {
-                    let p = 256000 - ms(t);
-                    if m == Mode::Kihon { p * 2 } else { p }
+            let point = match time.map(ms) {
+                Some(t_ms) if t_ms > 0 && t_ms <= 256_000 => {
+                    let p = 256_000 - t_ms;
+                    Some(if m == Mode::Kihon { p * 2 } else { p })
                 }
-                _ => 0,
+                _ => None,
             };
             cells.push(Cell { time, date, point });
         }
-        let total = cells.iter().map(|c| c.point).sum();
+        let total: i64 = cells.iter().filter_map(|c| c.point).sum();
         let latest = cells.iter().map(|c| c.date.clone()).max().unwrap_or_default();
-        let level = if cells.iter().all(|c| c.point > 0) {
-            let t: Vec<f64> = cells.iter().map(|c| c.time.unwrap()).collect();
-            Some(level((t[0] * 2.0 + t[1] + t[2] + t[3]) / 5.0))
+        let level = if cells.iter().all(|c| c.point.is_some_and(|p| p > 0)) {
+            Some(level((1_280_000 - total) as f64 / 5000.0))
         } else {
             None
         };
@@ -287,7 +284,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         let cell = &sum.cells[i];
         let (t, lv, lv_font) = match cell.time {
             Some(t) if t > 0.0 && t < 999.0 => {
-                let (lv, f) = if cell.point > 0 { (level(t), level_font(t)) } else { ("-", PGOTHIC) };
+                let (lv, f) = if cell.point.is_some_and(|p| p > 0) { (level(t), level_font(t)) } else { ("-", PGOTHIC) };
                 (format!("{t:.3}"), lv, f)
             }
             _ => ("- ".to_string(), "-", PGOTHIC),
@@ -298,7 +295,10 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         text(&g, at(time_x[i], 1200.0, 585.0, 180.0), "ポイント", PGOTHIC, 9.0, black, Al::L, false);
         let pr = at(pt_x[i], 1155.0, 855.0, 255.0);
         g.sunken(pr, Color32::WHITE);
-        let p = if cell.point > 0 { cell.point.to_string() } else { "- ".into() };
+        let p = match cell.point {
+            Some(v) => v.to_string(),
+            None => "- ".into(),
+        };
         text(&g, pr.shrink2(Vec2::new(3.0, 1.0)), &p, PGOTHIC, 9.75, black, Al::R, false);
         let d = if cell.time.is_some_and(|t| t > 0.0 && t < 999.0) { cell.date.as_str() } else { "-" };
         text(&g, at(date_x[i] - 200.0, 1500.0, 1060.0, 180.0), d, PGOTHIC, 9.0, DATE, Al::C, false);
@@ -392,18 +392,22 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, t)| {
-                let point = t.map_or(0, |t| {
-                    let p = 256000 - ms(t);
-                    if i == 0 { p * 2 } else { p }
-                });
-                Cell { time: *t, date: "26.11.27".into(), point }
+                let t = t.map(round_ms);
+                let point = match t.map(ms) {
+                    Some(t_ms) if t_ms > 0 && t_ms <= 256_000 => {
+                        let p = 256_000 - t_ms;
+                        Some(if i == 0 { p * 2 } else { p })
+                    }
+                    _ => None,
+                };
+                Cell { time: t, date: "26.11.27".into(), point }
             })
             .collect();
-        let total = cells.iter().map(|c| c.point).sum();
-        let level = times.iter().all(|t| t.is_some()).then(|| {
-            let t = times.map(|t| t.unwrap());
-            level((t[0] * 2.0 + t[1] + t[2] + t[3]) / 5.0)
-        });
+        let total: i64 = cells.iter().filter_map(|c| c.point).sum();
+        let level = cells
+            .iter()
+            .all(|c| c.point.is_some_and(|p| p > 0))
+            .then(|| level((1_280_000 - total) as f64 / 5000.0));
         Summary { cells, total, latest: "26.11.27".into(), level }
     }
 
@@ -412,8 +416,8 @@ mod tests {
     #[test]
     fn four_modes() {
         let s = summary([Some(61.25); 4]);
-        let p: Vec<i64> = s.cells.iter().map(|c| c.point).collect();
-        assert_eq!(p, [389500, 194750, 194750, 194750]);
+        let p: Vec<Option<i64>> = s.cells.iter().map(|c| c.point).collect();
+        assert_eq!(p, [Some(389500), Some(194750), Some(194750), Some(194750)]);
         assert_eq!(s.total, 973750);
         assert_eq!(s.level, Some("SC"));
         let (b, rest, pos) = s.remaining().unwrap();
@@ -421,6 +425,21 @@ mod tests {
         // ▼ は SD 寄り (980000 - 973750 = 6250 / 幅 10000)
         assert!((pos.unwrap() - 0.625).abs() < 1e-9);
         assert_eq!(s.class(), Some(2));
+    }
+
+    /// サブミリ秒端数 (59.9997 -> 60.000) やちょうど 256.000 秒の境界で矛盾しないこと
+    #[test]
+    fn subms_and_256_boundary() {
+        let s = summary([Some(59.9997); 4]);
+        assert_eq!(s.total, 980_000);
+        assert_eq!(s.level, Some("SC"));
+        let (_, rest, pos) = s.remaining().unwrap();
+        assert_eq!(rest, 1);
+        assert!((pos.unwrap() - 0.0).abs() < 1e-9);
+
+        let s256 = summary([Some(256.0); 4]);
+        assert_eq!(s256.cells[0].point, Some(0));
+        assert_eq!(s256.level, None);
     }
 
     /// 1 モードしか記録がないとき: 合計は基本常用語の 2 倍ぶんだけ、総合レベルなし

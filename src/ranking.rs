@@ -130,8 +130,8 @@ impl Table {
             .iter()
             .map(|r| Row {
                 name: if r.memo.is_empty() { r.date.format("%H:%M:%S").to_string() } else { r.memo.clone() },
-                time: r.time.unwrap_or(0.0),
-                laps: r.laps.clone(),
+                time: crate::stats::round_ms(r.time.unwrap_or(0.0)),
+                laps: r.laps.iter().map(|&l| crate::stats::round_ms(l)).collect(),
                 misses: r.misses,
                 date: format!("{}{}", r.date.format("%y.%m.%d"), if r.backspace { " *" } else { "" }),
             })

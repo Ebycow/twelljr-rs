@@ -263,23 +263,22 @@ impl Store {
         self.modes[&m].trials.iter().filter(|t| t.completed())
     }
 
-    /// タイム順の上位 n 件 (filter: ミス条件)
+    /// タイム順の上位 n 件 (filter: ミス条件)。同 ms は古い記録を先にする (元ソフトと同じ)
     pub fn top(&self, m: Mode, n: usize, filter: MissFilter) -> Vec<&TrialRecord> {
         let mut v: Vec<&TrialRecord> = self.completed(m).filter(|r| filter.accept(r)).collect();
-        v.sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap());
+        v.sort_by_key(|r| stats::ms(r.time.unwrap()));
         v.truncate(n);
         v
     }
 
     pub fn best(&self, m: Mode, filter: MissFilter) -> Option<f64> {
-        self.top(m, 1, filter).first().and_then(|r| r.time)
+        self.top(m, 1, filter).first().and_then(|r| r.time).map(stats::round_ms)
     }
-
 
     /// ラップの上位 n
     pub fn top_laps(&self, m: Mode, n: usize) -> Vec<f64> {
-        let mut v: Vec<f64> = self.completed(m).flat_map(|r| r.laps.iter().copied()).collect();
-        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let mut v: Vec<f64> = self.completed(m).flat_map(|r| r.laps.iter().map(|&l| stats::round_ms(l))).collect();
+        v.sort_by_key(|&l| stats::ms(l));
         v.truncate(n);
         v
     }
