@@ -1,0 +1,459 @@
+//! アプリ本体: 状態管理と入力処理。描画は classic.rs (メイン画面) と views.rs (各ウィンドウ)。
+
+use crate::classic::{CLIENT_H, CLIENT_W, FACE, FlowBox};
+use crate::engine::{EngineOpts, KeyIn, Outcome, State, Trial};
+use crate::records::{Store, TrialRecord};
+use crate::settings::Settings;
+use crate::words::{Mode, WordDb};
+use eframe::egui::{self, Color32, Key};
+use rand::SeedableRng;
+use rand::rngs::StdRng;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+pub const RED: Color32 = Color32::from_rgb(230, 0, 0);
+pub const BLUE: Color32 = Color32::from_rgb(0, 0, 192);
+pub const GRAY: Color32 = Color32::from_rgb(128, 128, 128);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Phase {
+    Idle,
+    Countdown,
+    Running,
+    Done,
+}
+
+#[derive(Default)]
+pub struct Windows {
+    pub top15: bool,
+    pub detail: bool,
+    pub overall: bool,
+    pub daily: bool,
+    pub history: bool,
+    pub sessions: bool,
+    pub weak: bool,
+    pub kana: bool,
+    pub settings: bool,
+    pub about: bool,
+}
+
+pub struct App {
+    pub db: WordDb,
+    pub settings: Settings,
+    pub store: Store,
+    rng: StdRng,
+    pub mode: Mode,
+    pub trial: Option<Trial>,
+    pub phase: Phase,
+    countdown_start: Option<Instant>,
+    go: Option<Instant>,
+    /// 中断メッセージ (frmKeikoku)
+    pub message: Option<String>,
+    /// 完了後の順位ダイアログ (frmDialog)
+    pub rank_dialog: Option<crate::dialog::RankDialog>,
+    /// 前回入力したメモ (g_630078)。次のダイアログの入力欄に入れておく
+    last_memo: String,
+    pub result: Option<TrialRecord>,
+    pub detail: Option<TrialRecord>,
+    pub windows: Windows,
+    pub weak_pool: Option<Vec<usize>>,
+    pub font_paths: Vec<PathBuf>,
+    data_dir: PathBuf,
+    pub flow: FlowBox,
+    /// 終了・中断後に Time 欄に残す値
+    pub shown_time: f64,
+    pub view: crate::views::ViewState,
+    applied_zoom: f32,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext<'_>, data_dir: PathBuf) -> Self {
+        let font_paths = crate::fonts::install(&cc.egui_ctx, &data_dir);
+        cc.egui_ctx.set_theme(egui::Theme::Light);
+        cc.egui_ctx.global_style_mut(|s| {
+            s.visuals.panel_fill = FACE;
+            s.visuals.window_fill = FACE;
+            // 元のメニュー・ダイアログ相当の文字サイズ (9pt = 12px)
+            for (ts, f) in s.text_styles.iter_mut() {
+                if matches!(ts, egui::TextStyle::Body | egui::TextStyle::Button) {
+                    f.size = 12.5;
+                }
+            }
+            s.spacing.button_padding = egui::vec2(5.0, 1.0);
+        });
+        let settings: Settings = std::fs::read_to_string(data_dir.join("settings.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        let store = Store::open(data_dir.clone());
+        App {
+            db: WordDb::load(),
+            mode: settings.last_mode,
+            settings,
+            store,
+            rng: StdRng::from_os_rng(),
+            trial: None,
+            phase: Phase::Idle,
+            countdown_start: None,
+            go: None,
+            message: None,
+            rank_dialog: None,
+            last_memo: String::new(),
+            result: None,
+            detail: None,
+            windows: Windows::default(),
+            weak_pool: None,
+            font_paths,
+            data_dir,
+            flow: FlowBox::default(),
+            shown_time: 0.0,
+            view: Default::default(),
+            applied_zoom: 0.0,
+        }
+    }
+
+    pub fn save_settings(&mut self) {
+        self.settings.last_mode = self.mode;
+        if let Ok(s) = serde_json::to_string_pretty(&self.settings) {
+            let _ = std::fs::write(self.data_dir.join("settings.json"), s);
+        }
+    }
+
+    pub fn busy(&self) -> bool {
+        matches!(self.phase, Phase::Running | Phase::Countdown)
+    }
+
+    pub fn set_mode(&mut self, m: Mode) {
+        if self.busy() {
+            self.abort();
+        }
+        self.mode = m;
+        self.weak_pool = None;
+        self.reset_screen();
+        self.save_settings();
+    }
+
+    /// 記録詳細を開く (前回 / 最高 / 1-4ミス最高 / ノーミス最高)
+    pub fn open_detail(&mut self, k: crate::detail::Kind) {
+        use crate::detail::Kind;
+        let rec = match k {
+            Kind::Auto | Kind::Last => self.store.modes[&self.mode].trials.iter().rev().find(|r| r.completed()).cloned(),
+            Kind::Best => self.store.top(self.mode, 1, crate::records::MissFilter::All).first().map(|r| (*r).clone()),
+            Kind::FewMiss => self.store.top(self.mode, 1, crate::records::MissFilter::FewMiss).first().map(|r| (*r).clone()),
+            Kind::NoMiss => self.store.top(self.mode, 1, crate::records::MissFilter::NoMiss).first().map(|r| (*r).clone()),
+        };
+        self.detail = rec;
+        self.view.detail.kind = k;
+        self.windows.detail = true;
+    }
+
+    /// TOP15 (FormT) を開く。from_trial = 今回の記録が TOP15 に入った直後 (g_63004A = 0)
+    pub fn open_top15(&mut self, from_trial: bool) {
+        self.view.top.open(from_trial);
+        self.windows.top15 = true;
+    }
+
+    /// 総合成績 (frmSougou) を開く。開くたびに「通常」から
+    pub fn open_sougou(&mut self) {
+        self.view.sougou.open();
+        self.windows.overall = true;
+    }
+
+    /// トップ99 をテキストに書き出す
+    pub fn export_top99(&mut self) {
+        self.view.info = Some(match self.store.export_top99(self.mode) {
+            Ok(p) => format!("出力しました: {}", p.display()),
+            Err(e) => format!("出力に失敗しました: {e}"),
+        });
+    }
+
+    /// やり直し (Esc): 画面を READY に戻す
+    pub fn reset_screen(&mut self) {
+        self.phase = Phase::Idle;
+        self.trial = None;
+        self.result = None;
+        self.shown_time = 0.0;
+    }
+
+    pub fn start(&mut self) {
+        let opts = EngineOpts { miss_limit: self.settings.miss_limit, backspace_mode: self.settings.backspace_mode };
+        let pool = self.weak_pool.clone().filter(|p| p.len() >= 2);
+        self.trial = Some(Trial::generate(
+            &self.db,
+            self.mode,
+            &self.settings.romaji,
+            opts,
+            &mut self.rng,
+            pool.as_deref(),
+        ));
+        self.phase = Phase::Countdown;
+        self.countdown_start = Some(Instant::now());
+        self.message = None;
+        self.result = None;
+        self.shown_time = 0.0;
+        self.flow.reset();
+    }
+
+    pub fn countdown_left(&self) -> f64 {
+        self.countdown_start
+            .map(|c| self.settings.countdown as f64 - c.elapsed().as_secs_f64())
+            .unwrap_or(0.0)
+    }
+
+    fn now_ms(&self) -> f64 {
+        self.go.map(|g| g.elapsed().as_secs_f64() * 1000.0).unwrap_or(0.0)
+    }
+
+    pub fn elapsed_secs(&self) -> f64 {
+        self.now_ms() / 1000.0
+    }
+
+    pub fn abort(&mut self) {
+        if self.phase == Phase::Countdown {
+            self.reset_screen();
+            return;
+        }
+        if let Some(t) = &mut self.trial {
+            t.abort();
+        }
+        self.finish_trial();
+    }
+
+    fn finish_trial(&mut self) {
+        let Some(t) = &self.trial else { return };
+        self.shown_time = self.elapsed_secs();
+        let rec = TrialRecord::from_trial(t, self.settings.backspace_mode);
+        match t.state {
+            State::Finished => {
+                let time = rec.time.unwrap();
+                // 順位 (frmMain.proc_543D18): 同タイムは前の記録の後ろに入る
+                let ms = |t: f64| (t * 1000.0).round() as i64;
+                let mut prev: Vec<i64> = self.store.completed(self.mode).filter_map(|r| r.time).map(ms).collect();
+                prev.sort();
+                let me = ms(time);
+                let rank = prev.iter().filter(|&&t| t <= me).count();
+                let tie = (rank > 0 && prev[rank - 1] == me).then(|| prev.iter().position(|&t| t == me).unwrap() + 1);
+                // 1 位・15 位との差 (16 位以下のとき)
+                let diff = |i: usize| prev.get(i).map_or(0.0, |&t| (me - t) as f64 / 1000.0);
+                let diff = (diff(0), diff(14));
+                self.shown_time = time;
+                self.store.add(rec.clone(), false);
+                self.result = Some(rec.clone());
+                self.detail = Some(rec);
+                self.view.detail.kind = crate::detail::Kind::Auto;
+                // 15 位以内: メモ入力 → TOP15 → 記録詳細。それ以外: 順位表示 → 記録詳細
+                let rank = rank.min(100);
+                self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
+            }
+            State::Aborted(r) => {
+                if self.settings.save_aborted && t.pos > 0 {
+                    self.store.add(rec, false);
+                }
+                if r != crate::engine::AbortReason::User {
+                    self.message = Some(r.message());
+                }
+            }
+            State::Running => {}
+        }
+        self.phase = Phase::Done;
+        self.go = None;
+    }
+
+    fn handle_outcome(&mut self, o: Outcome) {
+        if matches!(o, Outcome::Finished | Outcome::Aborted(_)) {
+            self.finish_trial();
+        }
+    }
+
+    fn input(&mut self, ctx: &egui::Context) {
+        let events = ctx.input(|i| i.events.clone());
+        let modal = self.message.is_some()
+            || self.rank_dialog.is_some()
+            || self.windows.settings
+            || self.windows.detail
+            || self.windows.top15
+            || self.windows.overall;
+        for ev in events {
+            match ev {
+                egui::Event::Text(s) => {
+                    for c in s.chars() {
+                        match self.phase {
+                            Phase::Running => {
+                                let now = self.now_ms();
+                                if let Some(t) = &mut self.trial {
+                                    let o = t.key(KeyIn::Char(c), now);
+                                    self.handle_outcome(o);
+                                }
+                            }
+                            Phase::Idle | Phase::Done if c == ' ' && !modal => self.start(),
+                            _ => {}
+                        }
+                    }
+                }
+                egui::Event::Key { key, pressed: true, modifiers, repeat, .. } => match key {
+                    Key::Backspace if self.phase == Phase::Running => {
+                        let now = self.now_ms();
+                        if let Some(t) = &mut self.trial {
+                            let o = t.key(KeyIn::Backspace, now);
+                            self.handle_outcome(o);
+                        }
+                    }
+                    Key::Enter if !repeat && matches!(self.phase, Phase::Idle | Phase::Done) && !modal => self.start(),
+                    Key::Escape if self.busy() => self.abort(),
+                    Key::Escape if !modal => self.reset_screen(),
+                    Key::F1 | Key::F2 | Key::F3 | Key::F4 if modifiers.ctrl || !self.busy() => {
+                        let m = match key {
+                            Key::F1 => Mode::Kihon,
+                            Key::F2 => Mode::Katakana,
+                            Key::F3 => Mode::Kanji,
+                            _ => Mode::Kotowaza,
+                        };
+                        self.set_mode(m);
+                    }
+                    // 結果表示メニューのショートカット (frmMain のメニュー定義の Shortcut)
+                    Key::F5 if !self.busy() && modifiers.ctrl => self.export_top99(),
+                    Key::F5 if !self.busy() => {
+                        if self.windows.top15 {
+                            self.windows.top15 = false;
+                        } else {
+                            self.open_top15(false);
+                        }
+                    }
+                    Key::F6 if !self.busy() => self.open_sougou(),
+                    Key::F7 if !self.busy() && modifiers.ctrl => self.windows.history = true,
+                    Key::F7 if !self.busy() && modifiers.shift => self.windows.sessions = true,
+                    Key::F7 if !self.busy() => self.windows.daily = true,
+                    Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !modal => {
+                        use crate::detail::Kind;
+                        self.open_detail(match key {
+                            Key::S => Kind::Last,
+                            Key::B => Kind::Best,
+                            Key::F => Kind::FewMiss,
+                            _ => Kind::NoMiss,
+                        });
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
+
+    fn update_clock(&mut self) {
+        match self.phase {
+            Phase::Countdown => {
+                if self.countdown_left() <= 0.0 {
+                    // GO: この瞬間から計測 (Timer2)
+                    self.go = Some(Instant::now());
+                    self.phase = Phase::Running;
+                }
+            }
+            Phase::Running => {
+                let now = self.now_ms();
+                if let Some(t) = &mut self.trial {
+                    let o = t.tick(now);
+                    self.handle_outcome(o);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn dialogs(&mut self, ctx: &egui::Context) {
+        if let Some(msg) = self.message.clone() {
+            let mut close = false;
+            egui::Window::new("タイプウェル国語Ｒ")
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.add_space(8.0);
+                    ui.label(egui::RichText::new(&msg).size(15.0));
+                    ui.add_space(8.0);
+                    ui.vertical_centered(|ui| {
+                        if ui.button("   OK   ").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                            close = true;
+                        }
+                    });
+                });
+            if close {
+                self.message = None;
+            }
+        }
+        if let Some(d) = &mut self.rank_dialog
+            && let Some(memo) = crate::dialog::show(d, ctx)
+        {
+            let top15 = d.memo_enabled();
+            self.rank_dialog = None;
+            self.last_memo = memo.clone();
+            if top15 {
+                self.store.set_last_memo(self.mode, &memo);
+                if let Some(r) = &mut self.detail {
+                    r.memo = memo;
+                }
+                self.open_top15(true);
+            } else if self.settings.show_detail {
+                self.windows.detail = true;
+            }
+        }
+    }
+
+    fn update_title(&mut self, ctx: &egui::Context) {
+        let title = format!("タイプウェル国語Ｒ　〔 {} 〕", self.mode.name());
+        if self.view.title != title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.view.title = title;
+        }
+    }
+
+    fn apply_zoom(&mut self, ctx: &egui::Context) {
+        let z = self.settings.zoom.clamp(1.0, 3.0);
+        if (z - self.applied_zoom).abs() > 1e-3 {
+            ctx.set_zoom_factor(z);
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(CLIENT_W * z, (CLIENT_H + 24.0) * z)));
+            self.applied_zoom = z;
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.busy() {
+            // 計測中は入力欄にフォーカスを渡さない (スペースでボタンが押されないように)
+            ctx.memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+            });
+        }
+        self.update_clock();
+        self.input(ctx);
+        self.update_clock();
+        let pos = self.trial.as_ref().map(|t| t.pos).unwrap_or(0);
+        let moving = self.phase == Phase::Running && self.flow.update(pos);
+        if self.busy() || moving {
+            ctx.request_repaint_after(Duration::from_millis(25));
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.apply_zoom(&ctx);
+        self.update_title(&ctx);
+        egui::Panel::top("menu").show(ui, |ui| {
+            crate::views::menu_bar(self, ui);
+        });
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(FACE)).show(ui, |ui| {
+            if self.classic(ui) {
+                self.start();
+            }
+        });
+        self.dialogs(&ctx);
+        crate::views::windows(self, &ctx);
+    }
+
+    fn on_exit(&mut self) {
+        self.store.save_session();
+        self.save_settings();
+    }
+}

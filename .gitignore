@@ -1,0 +1,12 @@
+# ビルド成果物
+/target/
+/dist/
+
+# 実行ファイルの隣に作るポータブル用データ (個人の記録)
+TWellJR-data/
+
+# OS / エディタ
+.DS_Store
+Thumbs.db
+*.swp
+/.idea/

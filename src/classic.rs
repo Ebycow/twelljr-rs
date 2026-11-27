@@ -1,0 +1,420 @@
+//! 元ソフトと同じ配置のメイン画面 (表示サイズ 4 = 既定)。
+//!
+//! 座標は frmMain.proc_54E110 (サイズ 4 のレイアウト処理) の値を twips のまま使い、
+//! 15 twips = 1 px で描く。色・太字の規則は KeyPress / proc_521F0C / Timer2 から。
+
+use crate::app::{App, Phase};
+use crate::engine::{LEN, State};
+use crate::fonts::{GOTHIC, PGOTHIC};
+use crate::stats;
+use eframe::egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use std::time::{Duration, Instant};
+
+pub const CLIENT_W: f32 = 9840.0 / 15.0;
+pub const CLIENT_H: f32 = 5430.0 / 15.0;
+
+pub const FACE: Color32 = Color32::from_rgb(240, 240, 240);
+const NAVY: Color32 = Color32::from_rgb(0, 0, 128);
+const TYPED_KANA: Color32 = Color32::from_rgb(0xC0, 0xC0, 0xC0);
+const TYPED_ROMAJI: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
+const UNREACH: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
+const RED: Color32 = Color32::from_rgb(255, 0, 0);
+const BLUE_WORD: Color32 = Color32::from_rgb(0, 0, 0xC0);
+
+/// 流れる文字の枠 (Picture1) の Top。200 打を過ぎると 3990 → 3270 へ 90 ずつ上がる (Timer1)
+pub struct FlowBox {
+    pub top: f32,
+    last: Instant,
+}
+
+impl Default for FlowBox {
+    fn default() -> Self {
+        FlowBox { top: 3990.0, last: Instant::now() }
+    }
+}
+
+impl FlowBox {
+    pub fn reset(&mut self) {
+        self.top = 3990.0;
+        self.last = Instant::now();
+    }
+    pub fn update(&mut self, pos: usize) -> bool {
+        if pos > 199 && self.top > 3270.0 {
+            if self.last.elapsed() >= Duration::from_millis(50) {
+                self.top = (self.top - 90.0).max(3270.0);
+                self.last = Instant::now();
+            }
+            return true;
+        }
+        false
+    }
+}
+
+pub(crate) fn px(t: f32) -> f32 {
+    t / 15.0
+}
+
+pub(crate) struct P<'a> {
+    pub p: &'a egui::Painter,
+    pub o: Pos2,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Al {
+    L,
+    R,
+    C,
+}
+
+impl P<'_> {
+    pub fn r(&self, l: f32, t: f32, w: f32, h: f32) -> Rect {
+        Rect::from_min_size(self.o + Vec2::new(px(l), px(t)), Vec2::new(px(w), px(h)))
+    }
+    pub fn fill(&self, r: Rect, c: Color32) {
+        self.p.rect_filled(r, 0.0, c);
+    }
+    /// BorderStyle=1 のラベル (Wine/Windows 上の見た目は 3D の凹み枠)
+    pub fn sunken(&self, r: Rect, bg: Color32) {
+        self.fill(r, bg);
+        let s = |a: Pos2, b: Pos2, c: Color32| self.p.line_segment([a, b], Stroke::new(1.0, c));
+        let (l, t, rr, b) = (r.left() + 0.5, r.top() + 0.5, r.right() - 0.5, r.bottom() - 0.5);
+        s(Pos2::new(l, t), Pos2::new(rr, t), Color32::from_gray(160));
+        s(Pos2::new(l, t), Pos2::new(l, b), Color32::from_gray(160));
+        s(Pos2::new(l, b), Pos2::new(rr, b), Color32::WHITE);
+        s(Pos2::new(rr, t), Pos2::new(rr, b), Color32::WHITE);
+        s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(rr - 1.0, t + 1.0), Color32::from_gray(105));
+        s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(l + 1.0, b - 1.0), Color32::from_gray(105));
+    }
+    pub fn etched_h(&self, r: Rect) {
+        let y = r.top() + 0.5;
+        self.p.line_segment([Pos2::new(r.left(), y), Pos2::new(r.right(), y)], Stroke::new(1.0, Color32::from_gray(160)));
+        self.p
+            .line_segment([Pos2::new(r.left(), y + 1.0), Pos2::new(r.right(), y + 1.0)], Stroke::new(1.0, Color32::WHITE));
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn text(&self, r: Rect, s: &str, fam: &str, pt: f32, c: Color32, al: Al, bold: bool) {
+        let size = pt * 96.0 / 72.0;
+        let font = FontId::new(size, FontFamily::Name(fam.into()));
+        let (pos, a) = match al {
+            Al::L => (r.left_top(), Align2::LEFT_TOP),
+            Al::R => (r.right_top(), Align2::RIGHT_TOP),
+            Al::C => (r.center_top(), Align2::CENTER_TOP),
+        };
+        self.p.text(pos, a, s, font.clone(), c);
+        if bold {
+            self.p.text(pos + Vec2::new(0.6, 0.0), a, s, font, c);
+        }
+    }
+}
+
+impl App {
+    /// メイン画面を描く。READY ボタンが押されたら true
+    pub fn classic(&mut self, ui: &mut egui::Ui) -> bool {
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(CLIENT_W, CLIENT_H), Sense::hover());
+        let painter = ui.painter_at(rect);
+        let g = P { p: &painter, o: rect.min };
+        g.fill(rect, FACE);
+        let running = self.phase == Phase::Running;
+        let counting = self.phase == Phase::Countdown;
+        let t = self.trial.as_ref();
+        let done = t.is_some_and(|t| t.state != State::Running);
+
+        // 区切り線 (Label5 / Label6)
+        g.etched_h(g.r(0.0, 0.0, 10125.0, 45.0));
+        g.etched_h(g.r(0.0, 5040.0, 10005.0, 45.0));
+
+        // カウントダウン欄 (Label3)
+        let r3 = g.r(420.0, 315.0, 735.0, 360.0);
+        g.sunken(r3, Color32::WHITE);
+        let (cd, cdc) = match self.phase {
+            Phase::Countdown => (self.countdown_text(), Color32::BLACK),
+            Phase::Running => (" GO!".to_string(), RED),
+            Phase::Done if self.trial.is_some() => (" GO!".to_string(), RED),
+            _ => (String::new(), Color32::BLACK),
+        };
+        g.text(r3.shrink2(Vec2::new(2.0, 1.0)), &cd, PGOTHIC, 15.75, cdc, Al::L, false);
+
+        // READY ボタン (Start)
+        let rs = g.r(1650.0, 300.0, 1695.0, 405.0);
+        let enabled = !(running || counting);
+        let resp = ui.interact(rs, ui.scope_id().with("ready"), if enabled { Sense::click() } else { Sense::hover() });
+        let pressed = resp.is_pointer_button_down_on();
+        g.fill(rs, FACE);
+        let s = |a: Pos2, b: Pos2, c: Color32| painter.line_segment([a, b], Stroke::new(1.0, c));
+        let (l, tp, rr, b) = (rs.left() + 0.5, rs.top() + 0.5, rs.right() - 0.5, rs.bottom() - 0.5);
+        let (hi, lo) = if pressed { (Color32::from_gray(105), Color32::WHITE) } else { (Color32::WHITE, Color32::from_gray(105)) };
+        s(Pos2::new(l, tp), Pos2::new(rr, tp), hi);
+        s(Pos2::new(l, tp), Pos2::new(l, b), hi);
+        s(Pos2::new(l, b), Pos2::new(rr, b), lo);
+        s(Pos2::new(rr, tp), Pos2::new(rr, b), lo);
+        s(Pos2::new(l + 1.0, b - 1.0), Pos2::new(rr - 1.0, b - 1.0), Color32::from_gray(160));
+        s(Pos2::new(rr - 1.0, tp + 1.0), Pos2::new(rr - 1.0, b - 1.0), Color32::from_gray(160));
+        g.text(
+            Rect::from_min_size(rs.min + Vec2::new(0.0, 5.0), rs.size()),
+            "READY",
+            GOTHIC,
+            12.0,
+            if enabled { Color32::BLACK } else { Color32::from_gray(160) },
+            Al::C,
+            false,
+        );
+        let clicked = enabled && resp.clicked();
+
+        // モード名 (Label7)
+        // Left = (ScaleWidth - Width) / 2
+        g.text(
+            g.r((9840.0 - 2850.0) / 2.0, 390.0, 2850.0, 240.0),
+            &format!("【 {} 】", self.mode.name()),
+            GOTHIC,
+            12.0,
+            NAVY,
+            Al::C,
+            true,
+        );
+        // Time (Label2) と経過 (KeikaTime)
+        g.text(g.r(7530.0, 375.0, 570.0, 240.0), "Time", GOTHIC, 12.0, Color32::BLACK, Al::L, true);
+        let rk = g.r(8280.0, 315.0, 1155.0, 360.0);
+        g.sunken(rk, Color32::WHITE);
+        let elapsed = if running { self.elapsed_secs() } else { self.shown_time };
+        g.text(rk.shrink2(Vec2::new(4.0, 1.0)), &format!("{:.1} ", elapsed), PGOTHIC, 15.75, Color32::BLACK, Al::R, true);
+
+        // かな欄 (Line / Shape / Label1)
+        g.fill(g.r(270.0, 915.0, 9315.0, 1500.0), Color32::WHITE);
+        for i in 0..6 {
+            if i < 5 {
+                let y = 945.0 + 240.0 * i as f32 + 225.0;
+                g.fill(g.r(300.0, y, 9270.0, 15.0), Color32::from_gray(232));
+            }
+        }
+        painter.line_segment(
+            [g.o + Vec2::new(px(285.0) - 2.0, px(900.0)), g.o + Vec2::new(px(9550.0) + 2.0, px(900.0))],
+            Stroke::new(1.0, Color32::BLACK),
+        );
+        painter.line_segment(
+            [g.o + Vec2::new(px(285.0) - 2.0, px(2400.0)), g.o + Vec2::new(px(9550.0) + 2.0, px(2400.0))],
+            Stroke::new(1.0, Color32::BLACK),
+        );
+        if let Some(t) = t {
+            if !counting {
+                for (k, s) in t.kana.iter().enumerate().take(264) {
+                    let r = g.r(300.0 + 210.0 * (k % 44) as f32, 945.0 + 240.0 * (k / 44) as f32, 225.0, 225.0);
+                    let c = kana_color(t, k, done);
+                    if let Some(c) = c {
+                        g.text(r, s, PGOTHIC, 11.0, c, Al::L, false);
+                    }
+                }
+            }
+        }
+
+        // インジケーター・Level・Miss
+        let ind = self.indicator_cells();
+        for (i, c) in ind.iter().enumerate() {
+            let r = g.r(300.0 + 150.0 * i as f32, 2580.0, 135.0, 150.0);
+            g.fill(r, *c);
+            painter.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::from_gray(110)), egui::StrokeKind::Inside);
+        }
+        g.text(g.r(7710.0, 2550.0, 555.0, 240.0), "Level", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
+        g.text(g.r(8760.0, 2550.0, 450.0, 240.0), "Miss", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
+        let lvl = self.result.as_ref().and_then(|r| r.time).map(stats::level).unwrap_or("-");
+        g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, PGOTHIC, 11.25, Color32::BLACK, Al::C, false);
+        let misses = t.map(|t| t.misses).unwrap_or(0);
+        g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);
+        if let Some(msg) = self.target_message() {
+            g.text(g.r(3960.0, 2550.0, 3135.0, 255.0), &msg.0, PGOTHIC, 9.75, msg.1, Al::L, false);
+        }
+        if t.is_some_and(|t| t.waiting_backspace()) {
+            g.text(g.r(4920.0, 2550.0, 2055.0, 255.0), "BackSpace で戻ってください", PGOTHIC, 9.75, RED, Al::L, false);
+        }
+
+        // ローマ字欄
+        match t {
+            Some(t) if !counting => {
+                let flow = self.settings.flow_box && !done;
+                let moved = t.pos >= 200;
+                let hidden = |i: usize| -> bool {
+                    if !flow {
+                        return false;
+                    }
+                    let (row, col) = (i / 50, i % 50);
+                    let rows = if moved { 1..4 } else { 4..7 };
+                    rows.contains(&row) && (11..=44).contains(&col)
+                };
+                let (ws, we) = current_word(t);
+                let mode_color = romaji_color(self.mode);
+                for i in 0..LEN {
+                    if hidden(i) {
+                        continue;
+                    }
+                    let r = g.r(270.0 + 165.0 * (i % 50) as f32, 2895.0 + 240.0 * (i / 50) as f32, 180.0, 240.0);
+                    let ch = t.exp[i];
+                    let s = if ch == '_' {
+                        " ".to_string()
+                    } else if self.settings.uppercase {
+                        ch.to_ascii_uppercase().to_string()
+                    } else {
+                        ch.to_string()
+                    };
+                    let missed = t.t_miss[i].is_some();
+                    let c = if i < t.pos {
+                        if done && missed { RED } else { TYPED_ROMAJI }
+                    } else if i == t.pos && missed && !done {
+                        RED
+                    } else {
+                        mode_color
+                    };
+                    let bold = !done && i >= ws && i < we;
+                    g.text(r, &s, GOTHIC, 12.0, c, Al::C, bold);
+                }
+                // ラップ (LapTime)
+                for i in 0..8 {
+                    let r = g.r(8850.0, 2895.0 + 240.0 * i as f32, 735.0, 240.0);
+                    g.sunken(r, Color32::WHITE);
+                    if let Some(v) = t.laps[i] {
+                        g.text(r.shrink2(Vec2::new(3.0, 1.0)), &format!("{:.3} ", v), PGOTHIC, 9.0, Color32::BLACK, Al::R, false);
+                    }
+                }
+                // 流れる文字 (Picture1 / lblBig)
+                if flow {
+                    let rb = g.r(2280.0, self.flow.top, 5220.0, 465.0);
+                    g.sunken(rb, Color32::WHITE);
+                    // 子コントロールの座標は 3D 枠 (2px) の内側が原点
+                    let bo = rb.min + Vec2::splat(2.0);
+                    for j in 0..15usize {
+                        let k = t.kpos as isize - 3 + j as isize;
+                        let top = if j == 3 { 30.0 } else { 45.0 };
+                        let r = Rect::from_min_size(
+                            bo + Vec2::new(px(120.0 + 330.0 * j as f32), px(top)),
+                            Vec2::new(px(330.0), px(345.0)),
+                        );
+                        if j == 3 {
+                            painter.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Inside);
+                        }
+                        if k < 0 || k as usize >= t.kana.len().min(264) {
+                            continue;
+                        }
+                        let k = k as usize;
+                        if let Some(c) = kana_color(t, k, false) {
+                            // lblBig(3) だけ FontBold (weight 700)
+                            g.text(r, &t.kana[k], GOTHIC, 15.75, c, Al::C, j == 3);
+                        }
+                    }
+                }
+            }
+            _ => {
+                // 待機中は紺色の面
+                g.fill(g.r(270.0, 2880.0, 9300.0, 1935.0), NAVY);
+            }
+        }
+
+        // バージョン (Label4)。原版は「ver2.2.3 Jan.13.2014」だが、ここには移植版のバージョンを出す
+        let ver = concat!("ver", env!("CARGO_PKG_VERSION"));
+        g.text(g.r(7500.0, 5160.0, 1965.0, 195.0), ver, GOTHIC, 9.75, Color32::from_gray(128), Al::R, false);
+        clicked
+    }
+
+    fn countdown_text(&self) -> String {
+        let left = self.countdown_left();
+        match left.ceil() as i32 {
+            3 => " 3".into(),
+            2 => "   2".into(),
+            1 => "     1".into(),
+            n if n > 3 => format!(" {n}"),
+            _ => " GO!".into(),
+        }
+    }
+
+    /// Timer3: 目標ペースとの差を 20 マスで表示
+    fn indicator_cells(&self) -> [Color32; 20] {
+        let empty = FACE;
+        let mut cells = [empty; 20];
+        let (Some(target), Some(t)) = (self.settings.target_lap, self.trial.as_ref()) else {
+            return cells;
+        };
+        if self.phase != Phase::Running {
+            return cells;
+        }
+        let elapsed = self.elapsed_secs();
+        let expect = target / 50.0 * t.pos as f64;
+        if expect - elapsed < 0.0 {
+            // 遅れ: 1 秒ごとに 1 マス。10 マスまで黄色、それ以降は赤
+            let n = (((elapsed - expect) / 1.0) as usize).min(20);
+            for (i, c) in cells.iter_mut().enumerate().take(n) {
+                *c = if i < 10 { Color32::from_rgb(255, 255, 0x0F) } else { RED };
+            }
+        } else {
+            // 先行: 0.5 秒ごとに 1 マス、青
+            let n = (((expect - elapsed) / 0.5) as usize).min(20);
+            for c in cells.iter_mut().take(n) {
+                *c = Color32::from_rgb(0, 0, 255);
+            }
+        }
+        cells
+    }
+
+    fn target_message(&self) -> Option<(String, Color32)> {
+        let target = self.settings.target_lap?;
+        let r = self.result.as_ref()?;
+        let tm = r.time?;
+        if tm < target * 8.0 {
+            Some(("目標達成！".into(), RED))
+        } else {
+            Some((format!("目標まであと {:.3} 秒", tm - target * 8.0 + 0.001), Color32::BLACK))
+        }
+    }
+}
+
+/// ローマ字の色 (proc_557108 で g_6300AC にモードごとの色を入れている。値は BGR)
+pub(crate) fn romaji_color(m: crate::words::Mode) -> Color32 {
+    let bgr: u32 = match m {
+        crate::words::Mode::Kihon => 8388608,
+        crate::words::Mode::Katakana => 6371082,
+        crate::words::Mode::Kanji => 4866048,
+        crate::words::Mode::Kotowaza => 5767458,
+    };
+    Color32::from_rgb((bgr & 0xFF) as u8, ((bgr >> 8) & 0xFF) as u8, ((bgr >> 16) & 0xFF) as u8)
+}
+
+/// かなの色。None = 表示しない (未入力の区切り "_")
+fn kana_color(t: &crate::engine::Trial, k: usize, done: bool) -> Option<Color32> {
+    let s = &t.kana[k];
+    if done {
+        // 終了時 (proc_5286BC): 全部黒、ミスした文字は赤、区切りは非表示
+        if s == "_" {
+            return None;
+        }
+        return Some(if t.kana_missed[k] { RED } else { Color32::BLACK });
+    }
+    if k < t.kpos {
+        return Some(TYPED_KANA);
+    }
+    if s == "_" {
+        return None;
+    }
+    if k == t.kpos && t.t_miss[t.pos].is_some() {
+        return Some(RED);
+    }
+    if k >= t.reachable_kana {
+        return Some(UNREACH);
+    }
+    if t.kana_blue[k] {
+        return Some(BLUE_WORD);
+    }
+    Some(Color32::BLACK)
+}
+
+/// 太字にする「いま打っている語」の範囲 (lblMoji の FontBold, KeyPress の区切り処理)
+fn current_word(t: &crate::engine::Trial) -> (usize, usize) {
+    let mut s = t.pos.min(LEN - 1);
+    while s > 0 && t.exp[s - 1] != '_' {
+        s -= 1;
+    }
+    if t.exp[t.pos.min(LEN - 1)] == '_' {
+        // 区切りの上にいるときは次の語
+        s = t.pos + 1;
+    }
+    let mut e = s;
+    while e < LEN && t.exp[e] != '_' {
+        e += 1;
+    }
+    (s, e)
+}

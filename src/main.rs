@@ -1,0 +1,48 @@
+//! TWellJR — タイプウェル国語Ｒ (ver2.2.3) の Rust クロスプラットフォーム移植。
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod classic;
+mod detail;
+mod dialog;
+mod engine;
+mod fonts;
+mod ranking;
+mod records;
+mod settings;
+mod sougou;
+mod stats;
+mod views;
+mod words;
+
+use eframe::egui;
+
+fn data_dir() -> std::path::PathBuf {
+    // 実行ファイルの隣に "TWellJR-data" フォルダがあればそれを使う (ポータブル運用)
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let p = dir.join("TWellJR-data");
+        if p.is_dir() {
+            return p;
+        }
+    }
+    directories::ProjectDirs::from("", "", "TWellJR")
+        .map(|d| d.data_dir().to_path_buf())
+        .unwrap_or_else(|| std::path::PathBuf::from("TWellJR-data"))
+}
+
+fn main() -> eframe::Result {
+    let dir = data_dir();
+    let mut options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("タイプウェル国語Ｒ")
+            .with_inner_size([classic::CLIENT_W, classic::CLIENT_H + 24.0])
+            .with_resizable(false),
+        ..Default::default()
+    };
+    // 打鍵時刻が描画フレームに丸められないよう垂直同期を切る
+    options.wgpu_options.surface.present_mode = eframe::wgpu::PresentMode::AutoNoVsync;
+    options.wgpu_options.surface.desired_maximum_frame_latency = Some(1);
+    eframe::run_native("TWellJR", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, dir)))))
+}
