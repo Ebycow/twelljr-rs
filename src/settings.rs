@@ -158,6 +158,13 @@ pub struct Settings {
     pub detail_per_key: bool,
     /// 記録詳細のグラフに安定度を表示 (g_6300D0(101) = 1) [F4]
     pub detail_stability: bool,
+    /// 日別練習履歴を全種目で開く (g_6300D0(2) = 0)。false なら今のモードで開く
+    pub history_all: bool,
+    /// 日別練習履歴の並び順 (List4 の行): 0 = 時刻昇順, 1 = 時刻降順, 2 = タイム順 (g_6300D0(3))
+    pub history_sort: u8,
+    /// 月別起動履歴の並び順 (List2 の行): 0 = 日付昇順, 1 = 日付降順, 2 = 使用時間順,
+    /// 3 = 打切回数順, 4 = Esc 回数順 (g_6300D0(4))
+    pub boot_sort: u8,
 }
 
 impl Default for Settings {
@@ -190,6 +197,9 @@ impl Default for Settings {
             detail_view: 0,
             detail_per_key: false,
             detail_stability: false,
+            history_all: true,
+            history_sort: 1,
+            boot_sort: 1,
         }
     }
 }

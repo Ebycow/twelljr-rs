@@ -1,12 +1,10 @@
-//! メニューと各種ウィンドウ (TOP15・記録詳細・総合成績・練習実績・日別練習履歴・
-//! 月別起動履歴・苦手語句・カナ別成績・設定)。
+//! メニューと各種ウィンドウ (TOP15・記録詳細・総合成績・苦手語句・カナ別成績・設定)。
+//! 練習実績・日別練習履歴・月別起動履歴は history.rs。
 
 use crate::app::{App, BLUE, GRAY, Phase, RED};
 use crate::engine::LEN;
 use crate::records::{MissFilter, TrialRecord};
-use crate::stats;
 use crate::words::Mode;
-use chrono::{Datelike, NaiveDate};
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Vec2};
 use std::collections::BTreeMap;
 
@@ -14,10 +12,7 @@ use std::collections::BTreeMap;
 pub struct ViewState {
     pub top: crate::ranking::State,
     pub sougou: crate::sougou::State,
-    pub daily_mode: Option<Mode>,
-    pub history_day: Option<NaiveDate>,
-    pub history_sort: u8,
-    pub history_mode: Option<Mode>,
+    pub history: crate::history::State,
     pub kana_mode: Option<Mode>,
     pub detail: crate::detail::State,
     pub info: Option<String>,
@@ -297,9 +292,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     crate::ranking::show(app, ctx);
     crate::detail::show(app, ctx);
     crate::sougou::show(app, ctx);
-    daily(app, ctx);
-    history(app, ctx);
-    sessions(app, ctx);
+    crate::history::show(app, ctx);
     weak(app, ctx);
     kana(app, ctx);
     settings(app, ctx);
@@ -321,210 +314,6 @@ fn mode_tabs(ui: &mut egui::Ui, sel: &mut Mode) {
             ui.selectable_value(sel, m, m.name());
         }
     });
-}
-
-fn daily(app: &mut App, ctx: &egui::Context) {
-    if !app.windows.daily {
-        app.view.daily_mode = None;
-        return;
-    }
-    let mut open = app.windows.daily;
-    let mut mode = app.view.daily_mode.unwrap_or(app.mode);
-    egui::Window::new("練習実績").open(&mut open).default_height(500.0).show(ctx, |ui| {
-        mode_tabs(ui, &mut mode);
-        ui.separator();
-        let days = app.store.daily(mode);
-        let best = app.store.best(mode, MissFilter::All);
-        egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
-            egui::Grid::new("daily").striped(true).show(ui, |ui| {
-                for h in ["日付", "最高タイム", "レベル", "練習回数"] {
-                    ui.label(RichText::new(h).strong());
-                }
-                ui.end_row();
-                for (d, b, n, rec) in days.iter().rev().take(360) {
-                    let color = match (rec, b, best) {
-                        (true, Some(t), Some(bt)) if stats::ms(*t) == stats::ms(bt) => RED,
-                        (true, _, _) => BLUE,
-                        _ => Color32::BLACK,
-                    };
-                    ui.label(RichText::new(d.format("%Y/%m/%d").to_string()).color(color));
-                    ui.label(RichText::new(b.map(|t| format!("{:.3}", stats::round_ms(t))).unwrap_or("-".into())).color(color).monospace());
-                    ui.label(RichText::new(b.map(|t| stats::level(stats::round_ms(t))).unwrap_or("")).color(color));
-                    ui.label(format!("{}", n));
-                    ui.end_row();
-                }
-            });
-        });
-        ui.label(RichText::new("赤: 現在の最高記録を出した日 / 青: 自己記録を更新した日").size(11.0).color(GRAY));
-    });
-    app.windows.daily = open;
-    app.view.daily_mode = if open { Some(mode) } else { None };
-}
-
-fn history(app: &mut App, ctx: &egui::Context) {
-    if !app.windows.history {
-        app.view.history_day = None;
-        return;
-    }
-    let mut open = app.windows.history;
-    let mut days: Vec<NaiveDate> = Mode::ALL
-        .iter()
-        .flat_map(|m| app.store.modes[m].trials.iter().map(|t| t.date.date()))
-        .collect();
-    days.sort();
-    days.dedup();
-    let mut day = app.view.history_day.or(days.last().copied());
-    let mut sort = app.view.history_sort;
-    let mut mode = app.view.history_mode;
-    egui::Window::new("日別練習履歴").open(&mut open).default_width(700.0).show(ctx, |ui| {
-        if days.is_empty() {
-            ui.label("記録がありません。");
-            return;
-        }
-        ui.horizontal(|ui| {
-            let i = day.and_then(|d| days.iter().position(|x| *x == d)).unwrap_or(days.len() - 1);
-            if ui.add_enabled(i > 0, egui::Button::new("◀")).clicked() {
-                day = Some(days[i - 1]);
-            }
-            ui.label(RichText::new(day.unwrap().format("%Y/%m/%d").to_string()).strong());
-            if ui.add_enabled(i + 1 < days.len(), egui::Button::new("▶")).clicked() {
-                day = Some(days[i + 1]);
-            }
-            ui.separator();
-            ui.selectable_value(&mut mode, None, "全モード");
-            for m in Mode::ALL {
-                ui.selectable_value(&mut mode, Some(m), m.short());
-            }
-            ui.separator();
-            ui.selectable_value(&mut sort, 0, "時刻昇順");
-            ui.selectable_value(&mut sort, 1, "時刻降順");
-            ui.selectable_value(&mut sort, 2, "タイム順");
-        });
-        let d = day.unwrap();
-        let mut rows: Vec<&TrialRecord> = Mode::ALL
-            .iter()
-            .filter(|m| mode.is_none_or(|x| x == **m))
-            .flat_map(|m| app.store.modes[m].trials.iter())
-            .filter(|t| t.date.date() == d)
-            .collect();
-        match sort {
-            0 => rows.sort_by_key(|r| r.date),
-            1 => rows.sort_by_key(|r| std::cmp::Reverse(r.date)),
-            _ => rows.sort_by(|a, b| a.time.unwrap_or(f64::MAX).partial_cmp(&b.time.unwrap_or(f64::MAX)).unwrap()),
-        }
-        egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-            egui::Grid::new("hist").striped(true).show(ui, |ui| {
-                for h in ["時刻", "モード", "タイム", "Lv", "ミス", "Top", "Worst", "Stable"] {
-                    ui.label(RichText::new(h).strong());
-                }
-                ui.end_row();
-                for r in rows {
-                    ui.label(r.date.format("%H:%M:%S").to_string());
-                    ui.label(r.mode.short());
-                    match r.time {
-                        Some(t) => {
-                            ui.label(RichText::new(format!("{:.3}", t)).monospace());
-                            ui.label(stats::level(t));
-                        }
-                        None => {
-                            ui.label("中断");
-                            ui.label("");
-                        }
-                    }
-                    ui.label(format!("{}", r.misses));
-                    match r.speeds() {
-                        Some((a, b)) => {
-                            ui.label(format!("{:.0}", a));
-                            ui.label(format!("{:.0}", b));
-                        }
-                        None => {
-                            ui.label("");
-                            ui.label("");
-                        }
-                    }
-                    ui.label(if r.laps.len() == 8 { format!("{:.1}", stats::stability(&r.laps)) } else { String::new() });
-                    ui.end_row();
-                }
-            });
-        });
-        if ui.button("CSV に書き出す").clicked() {
-            let res = export_csv(app, d);
-            app.view.info = Some(match res {
-                Ok(p) => format!("出力しました: {}", p.display()),
-                Err(e) => format!("出力に失敗しました: {e}"),
-            });
-        }
-    });
-    app.windows.history = open;
-    app.view.history_day = if open { day } else { None };
-    app.view.history_sort = sort;
-    app.view.history_mode = mode;
-}
-
-fn export_csv(app: &App, d: NaiveDate) -> std::io::Result<std::path::PathBuf> {
-    let dir = app.store.dir().join("JR全履歴");
-    std::fs::create_dir_all(&dir)?;
-    let path = dir.join(format!("{}.txt", d.format("%y%m%d")));
-    let mut s = String::from("time,mode,total,miss,lap1,lap2,lap3,lap4,lap5,lap6,lap7,lap8\r\n");
-    for m in Mode::ALL {
-        for r in app.store.modes[&m].trials.iter().filter(|t| t.date.date() == d) {
-            s += &format!(
-                "{},{},{},{},{}\r\n",
-                r.date.format("%H:%M:%S"),
-                m.short(),
-                r.time.map(|t| format!("{:.3}", t)).unwrap_or("-".into()),
-                r.misses,
-                r.laps.iter().map(|l| format!("{:.3}", l)).collect::<Vec<_>>().join(",")
-            );
-        }
-    }
-    std::fs::write(&path, s)?;
-    Ok(path)
-}
-
-fn sessions(app: &mut App, ctx: &egui::Context) {
-    let mut open = app.windows.sessions;
-    egui::Window::new("月別起動履歴").open(&mut open).show(ctx, |ui| {
-        let mut all = app.store.sessions.clone();
-        let mut cur = app.store.current_session.clone();
-        cur.end = chrono::Local::now().naive_local();
-        all.push(cur);
-        let mut months: BTreeMap<(i32, u32), Vec<&crate::records::Session>> = BTreeMap::new();
-        for s in &all {
-            months.entry((s.start.year(), s.start.month())).or_default().push(s);
-        }
-        egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
-            for ((y, m), list) in months.iter().rev() {
-                let total: i64 = list.iter().map(|s| (s.end - s.start).num_seconds()).sum();
-                let completed: u32 = list.iter().map(|s| s.completed).sum();
-                egui::CollapsingHeader::new(format!(
-                    "{y}年{m}月   起動 {} 回  使用 {}時間{}分  打ち切り {} 回",
-                    list.len(),
-                    total / 3600,
-                    total / 60 % 60,
-                    completed
-                ))
-                .show(ui, |ui| {
-                    egui::Grid::new(format!("s{y}{m}")).striped(true).show(ui, |ui| {
-                        for h in ["起動", "終了", "使用時間", "打ち切り", "中断"] {
-                            ui.label(RichText::new(h).strong());
-                        }
-                        ui.end_row();
-                        for s in list {
-                            let d = (s.end - s.start).num_seconds();
-                            ui.label(s.start.format("%m/%d %H:%M").to_string());
-                            ui.label(s.end.format("%H:%M").to_string());
-                            ui.label(format!("{}:{:02}:{:02}", d / 3600, d / 60 % 60, d % 60));
-                            ui.label(format!("{}", s.completed));
-                            ui.label(format!("{}", s.trials.saturating_sub(s.completed)));
-                            ui.end_row();
-                        }
-                    });
-                });
-            }
-        });
-    });
-    app.windows.sessions = open;
 }
 
 fn weak(app: &mut App, ctx: &egui::Context) {

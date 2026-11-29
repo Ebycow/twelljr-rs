@@ -7,6 +7,7 @@ mod detail;
 mod dialog;
 mod engine;
 mod fonts;
+mod history;
 mod ranking;
 mod records;
 mod settings;

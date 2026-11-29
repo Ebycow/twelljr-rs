@@ -90,14 +90,6 @@ pub fn speed_window(d: &[f64], n: usize) -> Option<(f64, f64)> {
     Some((n as f64 / lo * 60.0, n as f64 / hi * 60.0))
 }
 
-/// ラップの安定度 (0..100)。ばらつきが大きいほど小さくなる。
-/// 元ソフトの "Stable" は式が未解析のため、変動係数から近似している。
-pub fn stability(laps: &[f64]) -> f64 {
-    let n = laps.len() as f64;
-    let mean = laps.iter().sum::<f64>() / n;
-    let var = laps.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / n;
-    (100.0 * (1.0 - var.sqrt() / mean)).clamp(0.0, 100.0)
-}
 
 #[cfg(test)]
 mod tests {

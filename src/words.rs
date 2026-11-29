@@ -33,15 +33,6 @@ impl Mode {
         }
     }
 
-    pub fn short(self) -> &'static str {
-        match self {
-            Mode::Kihon => "基本常用",
-            Mode::Katakana => "カタカナ",
-            Mode::Kanji => "漢字",
-            Mode::Kotowaza => "慣用こと",
-        }
-    }
-
     pub fn file_key(self) -> &'static str {
         match self {
             Mode::Kihon => "KHJY",
