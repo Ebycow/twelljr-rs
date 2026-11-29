@@ -259,6 +259,10 @@ impl App {
                 self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
             }
             State::Aborted(r) => {
+                use crate::engine::AbortReason as A;
+                if self.settings.save_miss_aborts && matches!(r, A::Miss | A::MissLimit(_) | A::TooManyMisses) {
+                    self.store.add_miss_abort(rec.clone());
+                }
                 if self.settings.save_aborted {
                     self.store.add(rec, false);
                 }

@@ -139,6 +139,8 @@ pub struct Settings {
     pub top99_by_date: bool,
     /// 練習で中断した記録も履歴に残す
     pub save_aborted: bool,
+    /// ミスで中断した記録を専用に残す (本家にない追加機能)
+    pub save_miss_aborts: bool,
     /// 苦手語句の判定: 最近の平均 (秒/打) がこの倍率 × 全体平均 を超える
     pub weak_ratio: f64,
     /// 苦手語句の判定: 最近10回のうちこの回数以上ミスした
@@ -178,6 +180,7 @@ impl Default for Settings {
             hide_misses: false,
             top99_by_date: false,
             save_aborted: false,
+            save_miss_aborts: true,
             weak_ratio: 1.3,
             weak_miss: 3,
             last_mode: crate::words::Mode::Kihon,

@@ -1,6 +1,6 @@
 //! 記録の保存と集計。保存形式は元ソフトのログとは互換ではなく JSON。
 
-use crate::engine::{Trial, LEN};
+use crate::engine::{State, Trial, LEN};
 use crate::stats;
 use crate::words::Mode;
 use chrono::{Local, NaiveDate, NaiveDateTime};
@@ -53,6 +53,9 @@ pub struct TrialRecord {
     /// 位置ごとのミスロス ms (m4800 = 最後にミスした時刻 − 直前の正打時刻)。ミスなしは -1
     #[serde(default)]
     pub loss_ms: Vec<i32>,
+    /// 練習したときのミス制限 (古い記録は None)
+    #[serde(default)]
+    pub miss_limit: Option<u32>,
 }
 
 impl TrialRecord {
@@ -71,7 +74,9 @@ impl TrialRecord {
                     keys += 1;
                 }
             }
-            if keys == 0 {
+            // 中断した記録では、1 打も打てずにミスした語も残す (どの語で中断したか分かるように)
+            let at_abort = t.state != State::Finished && (s.start..s.start + s.len).contains(&t.pos);
+            if keys == 0 && !at_abort {
                 continue;
             }
             let romaji: String = (s.start..(s.start + s.len).min(LEN)).map(|p| t.exp[p]).collect();
@@ -106,6 +111,7 @@ impl TrialRecord {
             loss_ms: (0..LEN)
                 .map(|p| t.t_miss[p].map_or(-1, |m| (m - t.t_ok[p]).round() as i32))
                 .collect(),
+            miss_limit: Some(t.opts.miss_limit),
         }
     }
 
@@ -179,6 +185,9 @@ pub struct ModeData {
     pub trials: Vec<TrialRecord>,
     #[serde(default)]
     pub word_stats: HashMap<usize, WordStats>,
+    /// ミスで中断した記録 (本家にない追加機能)。ミス傾向を各自で分析できるよう trials とは別に持つ
+    #[serde(default)]
+    pub miss_aborts: Vec<TrialRecord>,
 }
 
 pub struct Store {
@@ -226,7 +235,7 @@ impl Store {
         let m = rec.mode;
         let data = self.modes.get_mut(&m).unwrap();
         if rec.completed() || weak_keep {
-            for w in &rec.words {
+            for w in rec.words.iter().filter(|w| w.keys > 0) {
                 let e = data.word_stats.entry(w.word).or_default();
                 e.recent.push_back(((w.time / w.keys as f64) as f32, w.missed));
                 while e.recent.len() > 10 {
@@ -241,6 +250,14 @@ impl Store {
         data.trials.push(rec);
         write_json(&self.dir.join(format!("records_{}.json", m.file_key())), data);
         self.save_session();
+    }
+
+    /// ミスで中断した記録を専用のリストに残す (練習回数・苦手語句の集計には入れない)
+    pub fn add_miss_abort(&mut self, rec: TrialRecord) {
+        let m = rec.mode;
+        let data = self.modes.get_mut(&m).unwrap();
+        data.miss_aborts.push(rec);
+        write_json(&self.dir.join(format!("records_{}.json", m.file_key())), data);
     }
 
     /// 直前に追加した記録にメモを付ける
@@ -414,6 +431,7 @@ mod tests {
             memo: String::new(),
             pat: String::new(),
             loss_ms: vec![],
+            miss_limit: None,
         }
     }
 

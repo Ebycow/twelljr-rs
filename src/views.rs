@@ -765,6 +765,7 @@ fn settings(app: &mut App, ctx: &egui::Context) {
         ui.horizontal(|ui| {
             changed |= ui.add(egui::Slider::new(&mut s.miss_limit, 0..=99).text("回を超えたら中断 (99 = 100回目で中断)")).changed();
         });
+        changed |= ui.checkbox(&mut s.save_miss_aborts, "ミスで中断した記録を専用に保存する (records_*.json の miss_aborts)").changed();
         changed |= ui.checkbox(&mut s.backspace_mode, "ミスしたら BackSpace を押すまで進めない (記録に * が付きます)").changed();
         ui.separator();
         ui.horizontal(|ui| {
@@ -892,6 +893,7 @@ mod tests {
             memo: String::new(),
             pat: String::new(),
             loss_ms: vec![],
+            miss_limit: None,
         }
     }
 

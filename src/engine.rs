@@ -927,6 +927,23 @@ mod tests {
         assert_eq!(t.key(KeyIn::Char('q'), 0.0), Outcome::Aborted(AbortReason::Miss));
     }
 
+    /// ミスで中断した記録: 1 打も打てずにミスした語も残り、ミスの中身と制限回数が入る
+    #[test]
+    fn miss_abort_record_keeps_word_and_miss() {
+        let p = RomajiPrefs::default();
+        let mut t = single("あいさつ", "aisatsu", "1101t01", &p);
+        t.opts.miss_limit = 0;
+        t.slots = vec![Slot { word: 0, display: "あいさつ".into(), start: 0, len: 7 }];
+        t.key(KeyIn::Char('q'), 120.0);
+        let r = crate::records::TrialRecord::from_trial(&t, false);
+        assert_eq!(r.time, None);
+        assert_eq!(r.miss_limit, Some(0));
+        assert_eq!(r.miss_chars, vec![(0, 'a', 'q')]);
+        assert_eq!(r.words.len(), 1);
+        assert_eq!((r.words[0].display.as_str(), r.words[0].keys, r.words[0].missed), ("あいさつ", 0, true));
+        assert_eq!(r.replay, vec![(120, 'q', 2)]);
+    }
+
     #[test]
     fn backspace_mode() {
         let p = RomajiPrefs::default();
