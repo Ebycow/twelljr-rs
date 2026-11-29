@@ -8,7 +8,9 @@
 //!     メモ欄は使えず、1 位・15 位との差を出す
 //!   * 圏外 … 「残念でした。/ 100位以内に入らず」
 //!
-//! メモ欄 (Text1) には前回入力したメモ (g_630078) が入っている。OK か Enter で閉じる
+//! メモ欄 (Text1) には前回入力したメモ (g_630078) が入っている。元と違い、開いた時点では
+//! フォーカスを入れず、クリックしてから入力できる (打ち終わりの指の滑りで文字が入らないように)。
+//! OK か Enter で閉じる
 //! (Command1_Click / Text1_KeyDown)。半角換算 12 文字を超えると注意を出して閉じない。
 //! OK ボタンはスペースでは押せない (Command1_KeyPress)。
 
@@ -60,7 +62,6 @@ pub struct RankDialog {
     dots: HashMap<(i32, i32), Color32>,
     /// 別ウィンドウの位置 (開いたときに決める)
     pos: Option<Pos2>,
-    focused: bool,
 }
 
 impl RankDialog {
@@ -78,7 +79,6 @@ impl RankDialog {
             m64: 0,
             dots: HashMap::new(),
             pos: None,
-            focused: false,
         }
     }
 
@@ -255,11 +255,9 @@ fn body(d: &mut RankDialog, ui: &mut egui::Ui) -> bool {
         .interactive(enabled)
         .margin(Vec2::ZERO);
     let inner = Rect::from_min_max(tr.min + Vec2::new(4.0, 3.0), tr.max - Vec2::new(3.0, 2.0));
-    let resp = ui.put(inner, te);
-    if enabled && !d.focused {
-        resp.request_focus();
-        d.focused = true;
-    }
+    // 元ソフトは開いた時点で Text1 にフォーカスがあるが、打ち終わりの指の滑りで
+    // メモに文字が入ってしまうので、クリックするまでは入力を受け付けない
+    ui.put(inner, te);
 
     // ---- OK (Command1) ----
     let ok_clicked = button(ui, &g, g.r(4560.0, 1230.0, 1095.0, 375.0), "OK", true).clicked();
