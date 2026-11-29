@@ -89,6 +89,16 @@ impl App {
             .unwrap_or_default();
         settings.migrate();
         let store = Store::open(data_dir.clone());
+        // 確認用: TWELLJR_OPEN=daily,history,sessions で起動時にその画面を開く
+        let mut windows = Windows::default();
+        for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
+            match w.trim() {
+                "daily" => windows.daily = true,
+                "history" => windows.history = true,
+                "sessions" => windows.sessions = true,
+                _ => {}
+            }
+        }
         App {
             db: WordDb::load(),
             mode: settings.last_mode,
@@ -104,7 +114,7 @@ impl App {
             last_memo: String::new(),
             result: None,
             detail: None,
-            windows: Windows::default(),
+            windows,
             weak_pool: None,
             font_paths,
             data_dir,
