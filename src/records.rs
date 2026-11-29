@@ -56,6 +56,9 @@ pub struct TrialRecord {
     /// 練習したときのミス制限 (古い記録は None)
     #[serde(default)]
     pub miss_limit: Option<u32>,
+    /// 中断した記録の、スタートから中断までの秒数 (日別練習履歴の Escape 一覧に出す)
+    #[serde(default)]
+    pub abort_secs: Option<f64>,
 }
 
 impl TrialRecord {
@@ -112,6 +115,7 @@ impl TrialRecord {
                 .map(|p| t.t_miss[p].map_or(-1, |m| (m - t.t_ok[p]).round() as i32))
                 .collect(),
             miss_limit: Some(t.opts.miss_limit),
+            abort_secs: None,
         }
     }
 
@@ -172,6 +176,15 @@ pub struct Session {
     pub end: NaiveDateTime,
     pub trials: u32,
     pub completed: u32,
+    /// 完走した回のタイムの合計 (元の g_630118「打切時間」)
+    #[serde(default)]
+    pub done_secs: f64,
+    /// 中断した回の、スタートから中断までの秒数の合計 (g_630120「Esc時間」)
+    #[serde(default)]
+    pub esc_secs: f64,
+    /// 中断した記録を保存する設定だったか。false なら Esc 回数は「-」(mnuEscN)
+    #[serde(default)]
+    pub esc_saved: bool,
 }
 
 /// 苦手語句判定用: 語ごとに最近 10 回分 (秒/打, ミス)
@@ -223,7 +236,7 @@ impl Store {
             dir,
             modes,
             sessions,
-            current_session: Session { start: now, end: now, trials: 0, completed: 0 },
+            current_session: Session { start: now, end: now, ..Default::default() },
         }
     }
 
@@ -244,8 +257,11 @@ impl Store {
             }
         }
         self.current_session.trials += 1;
-        if rec.completed() {
+        if let Some(t) = rec.time {
             self.current_session.completed += 1;
+            self.current_session.done_secs += t;
+        } else if let Some(e) = rec.abort_secs {
+            self.current_session.esc_secs += e;
         }
         data.trials.push(rec);
         write_json(&self.dir.join(format!("records_{}.json", m.file_key())), data);
@@ -432,6 +448,7 @@ mod tests {
             pat: String::new(),
             loss_ms: vec![],
             miss_limit: None,
+            abort_secs: None,
         }
     }
 

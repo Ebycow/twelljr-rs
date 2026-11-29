@@ -235,7 +235,8 @@ impl App {
     fn finish_trial(&mut self) {
         let Some(t) = &self.trial else { return };
         self.shown_time = self.elapsed_secs();
-        let rec = TrialRecord::from_trial(t, self.settings.backspace_mode);
+        let mut rec = TrialRecord::from_trial(t, self.settings.backspace_mode);
+        self.store.current_session.esc_saved = self.settings.save_aborted;
         match t.state {
             State::Finished => {
                 let time = rec.time.unwrap();
@@ -264,6 +265,8 @@ impl App {
                     self.store.add_miss_abort(rec.clone());
                 }
                 if self.settings.save_aborted {
+                    // 中断までの秒数 (元の Esc 時間 = timeGetTime − スタート時刻)
+                    rec.abort_secs = Some(self.shown_time);
                     self.store.add(rec, false);
                 }
                 self.reset_screen();
@@ -494,6 +497,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        self.store.current_session.esc_saved = self.settings.save_aborted;
         self.store.save_session();
         self.save_settings();
     }

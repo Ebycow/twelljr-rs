@@ -894,6 +894,7 @@ mod tests {
             pat: String::new(),
             loss_ms: vec![],
             miss_limit: None,
+            abort_secs: None,
         }
     }
 
