@@ -8,6 +8,7 @@ mod dialog;
 mod engine;
 mod fonts;
 mod history;
+mod kana;
 mod ranking;
 mod records;
 mod settings;

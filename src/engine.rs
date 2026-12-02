@@ -164,6 +164,8 @@ pub struct Trial {
     pub t_ok: Vec<f64>,
     /// m240: その位置で最後にミスした時刻
     pub t_miss: Vec<Option<f64>>,
+    /// m548: 「ジャ」を zya と打って y を読み飛ばした位置 (exp は za に戻る。カナ別成績で「ジャ」と数える)
+    pub zy_skip: Vec<bool>,
     pub miss_log: Vec<MissEvent>,
     pub key_log: Vec<KeyEvent>,
     /// 秒
@@ -404,6 +406,7 @@ impl Trial {
             saved_char: '\0',
             t_ok: vec![0.0; LEN + 1],
             t_miss: vec![None; CAP],
+            zy_skip: vec![false; CAP],
             miss_log: Vec::new(),
             key_log: Vec::new(),
             laps: [None; 8],
@@ -577,6 +580,7 @@ impl Trial {
         if ch == 'y' && self.pat[p] == 'Z' {
             self.exp[p] = self.saved_char;
             self.pat[p] = self.saved_pat;
+            self.zy_skip[p] = true;
             self.log(now, ch, KeyKind::Ignored);
             return Outcome::Ignored;
         }
@@ -850,6 +854,21 @@ mod tests {
         let t = single("ムンムン", "munnmunn", "01n101u1", &p);
         let s: String = t.exp[..word_len(&t)].iter().collect();
         assert_eq!(s, "munmun");
+    }
+
+    #[test]
+    fn zya_marks_skipped_y() {
+        // ジャを zya と打つと y は読み飛ばされ、出題は za になる (m548 = 255)
+        let p = RomajiPrefs::default();
+        let mut t = single("じゃがいも", "zyagaimo", "e1101101", &p);
+        typed(&mut t, "zyagaimo");
+        let s: String = t.exp[..word_len(&t)].iter().collect();
+        assert_eq!(s, "zagaimo");
+        assert!(t.zy_skip[1]);
+        assert_eq!(t.zy_skip.iter().filter(|&&b| b).count(), 1);
+        let mut t = single("じゃがいも", "zyagaimo", "e1101101", &p);
+        typed(&mut t, "jagaimo");
+        assert!(!t.zy_skip.iter().any(|&b| b));
     }
 
     #[test]

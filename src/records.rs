@@ -59,6 +59,9 @@ pub struct TrialRecord {
     /// 中断した記録の、スタートから中断までの秒数 (日別練習履歴の Escape 一覧に出す)
     #[serde(default)]
     pub abort_secs: Option<f64>,
+    /// m548: 「ジャ・ジュ・ジョ」を zya 系で打って y を読み飛ばした位置 (古い記録は None。リプレイから復元する)
+    #[serde(default)]
+    pub zy_skip: Option<Vec<u16>>,
 }
 
 impl TrialRecord {
@@ -116,6 +119,7 @@ impl TrialRecord {
                 .collect(),
             miss_limit: Some(t.opts.miss_limit),
             abort_secs: None,
+            zy_skip: Some((0..LEN).filter(|&p| t.zy_skip[p]).map(|p| p as u16).collect()),
         }
     }
 
@@ -148,6 +152,31 @@ impl TrialRecord {
             return matches!(p, '1' | '2');
         }
         !matches!(text.get(i + 1), Some('a' | 'i' | 'u' | 'e' | 'o' | 'y'))
+    }
+
+    /// zya 読み飛ばしの位置ごとのフラグ。古い記録は「直前の正打が z のときに読み飛ばした y」から復元する
+    pub fn zy_flags(&self) -> Vec<bool> {
+        let mut out = vec![false; LEN];
+        if let Some(v) = &self.zy_skip {
+            for &p in v {
+                if let Some(f) = out.get_mut(p as usize) {
+                    *f = true;
+                }
+            }
+            return out;
+        }
+        let (mut pos, mut last_ok) = (0usize, '\0');
+        for &(_, ch, kind) in &self.replay {
+            match kind {
+                0 => {
+                    pos += 1;
+                    last_ok = ch;
+                }
+                1 if ch == 'y' && last_ok == 'z' && pos < LEN => out[pos] = true,
+                _ => {}
+            }
+        }
+        out
     }
 
     pub fn completed(&self) -> bool {
@@ -420,6 +449,7 @@ mod tests {
             loss_ms: vec![],
             miss_limit: None,
             abort_secs: None,
+            zy_skip: None,
         }
     }
 
@@ -430,6 +460,18 @@ mod tests {
         assert_eq!(r.first(), Some(0.001));
         r.key_ms = vec![125, 100];
         assert_eq!(r.first(), Some(0.125));
+    }
+
+    #[test]
+    fn zy_flags_fall_back_to_replay() {
+        let mut r = dummy(0);
+        // z (正打) → y (読み飛ばし) → a (正打)、j (正打) → y (読み飛ばし: zya ではない)
+        r.replay = vec![(0, 'z', 0), (10, 'y', 1), (20, 'a', 0), (30, 'j', 0), (40, 'y', 1), (50, 'a', 0)];
+        let f = r.zy_flags();
+        assert!(f[1]);
+        assert_eq!(f.iter().filter(|&&b| b).count(), 1);
+        r.zy_skip = Some(vec![7]);
+        assert!(r.zy_flags()[7] && !r.zy_flags()[1]);
     }
 
     #[test]

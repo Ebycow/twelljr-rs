@@ -12,7 +12,6 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 pub const RED: Color32 = Color32::from_rgb(230, 0, 0);
-pub const BLUE: Color32 = Color32::from_rgb(0, 0, 192);
 pub const GRAY: Color32 = Color32::from_rgb(128, 128, 128);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -79,7 +78,7 @@ impl App {
         settings.migrate();
         apply_skin(&cc.egui_ctx, settings.skin);
         let store = Store::open(data_dir.clone());
-        // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall で起動時にその画面を開く
+        // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall,kana で起動時にその画面を開く
         let mut windows = Windows::default();
         for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
             match w.trim() {
@@ -88,6 +87,7 @@ impl App {
                 "sessions" => windows.sessions = true,
                 "top15" => windows.top15 = true,
                 "overall" => windows.overall = true,
+                "kana" => windows.kana = true,
                 _ => {}
             }
         }
