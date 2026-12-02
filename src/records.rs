@@ -5,7 +5,7 @@ use crate::stats;
 use crate::words::Mode;
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -216,17 +216,12 @@ pub struct Session {
     pub esc_saved: bool,
 }
 
-/// 苦手語句判定用: 語ごとに最近 10 回分 (秒/打, ミス)
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct WordStats {
-    pub recent: VecDeque<(f32, bool)>,
-}
-
 #[derive(Default, Serialize, Deserialize)]
 pub struct ModeData {
     pub trials: Vec<TrialRecord>,
+    /// 苦手語句用の語ごとの最近 10 回 (元の Poor*.log)。None は古いデータで、開くときに完走記録から作り直す
     #[serde(default)]
-    pub word_stats: HashMap<usize, WordStats>,
+    pub poor: Option<HashMap<usize, crate::nigate::Poor>>,
     /// ミスで中断した記録 (本家にない追加機能)。ミス傾向を各自で分析できるよう trials とは別に持つ
     #[serde(default)]
     pub miss_aborts: Vec<TrialRecord>,
@@ -257,7 +252,11 @@ impl Store {
         let _ = std::fs::create_dir_all(&dir);
         let mut modes = BTreeMap::new();
         for m in Mode::ALL {
-            modes.insert(m, read_json(&dir.join(format!("records_{}.json", m.file_key()))));
+            let mut data: ModeData = read_json(&dir.join(format!("records_{}.json", m.file_key())));
+            if data.poor.is_none() {
+                data.poor = Some(crate::nigate::rebuild(data.trials.iter()));
+            }
+            modes.insert(m, data);
         }
         let sessions = read_json(&dir.join("sessions.json"));
         let now = Local::now().naive_local();
@@ -273,18 +272,11 @@ impl Store {
         &self.dir
     }
 
-    pub fn add(&mut self, rec: TrialRecord, weak_keep: bool) {
+    pub fn add(&mut self, rec: TrialRecord) {
         let m = rec.mode;
         let data = self.modes.get_mut(&m).unwrap();
-        if rec.completed() || weak_keep {
-            for w in rec.words.iter().filter(|w| w.keys > 0) {
-                let e = data.word_stats.entry(w.word).or_default();
-                e.recent.push_back(((w.time / w.keys as f64) as f32, w.missed));
-                while e.recent.len() > 10 {
-                    e.recent.pop_front();
-                }
-            }
-        }
+        // 完走したら苦手語句のデータを更新する (frmMain.proc_51D7FC)
+        crate::nigate::update(data.poor.get_or_insert_with(HashMap::new), &rec);
         self.current_session.trials += 1;
         if let Some(t) = rec.time {
             self.current_session.completed += 1;
@@ -376,26 +368,19 @@ impl Store {
             .collect()
     }
 
-    /// 苦手語句: (語番号, 表示, 平均 秒/打, ミス回数, 回数)
-    pub fn weak_words(&self, m: Mode, ratio: f64, miss_n: u32) -> Vec<(usize, f64, u32, usize)> {
-        let data = &self.modes[&m];
-        let all: Vec<f64> = data.word_stats.values().flat_map(|w| w.recent.iter().map(|x| x.0 as f64)).collect();
-        if all.is_empty() {
-            return vec![];
+    /// 苦手語句用の語ごとの最近 10 回
+    pub fn poor(&self, m: Mode) -> &HashMap<usize, crate::nigate::Poor> {
+        static EMPTY: std::sync::OnceLock<HashMap<usize, crate::nigate::Poor>> = std::sync::OnceLock::new();
+        self.modes[&m].poor.as_ref().unwrap_or_else(|| EMPTY.get_or_init(HashMap::new))
+    }
+
+    /// 克服した語の 10 回分を 0 にして保存する (frmNigate.proc_511590)
+    pub fn clear_poor(&mut self, m: Mode, word: usize) {
+        let data = self.modes.get_mut(&m).unwrap();
+        if let Some(e) = data.poor.get_or_insert_with(HashMap::new).get_mut(&word) {
+            *e = crate::nigate::Poor::default();
         }
-        let mean = all.iter().sum::<f64>() / all.len() as f64;
-        let mut v: Vec<(usize, f64, u32, usize)> = data
-            .word_stats
-            .iter()
-            .filter_map(|(&w, s)| {
-                let n = s.recent.len();
-                let avg = s.recent.iter().map(|x| x.0 as f64).sum::<f64>() / n as f64;
-                let miss = s.recent.iter().filter(|x| x.1).count() as u32;
-                if avg > mean * ratio || miss >= miss_n { Some((w, avg, miss, n)) } else { None }
-            })
-            .collect();
-        v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-        v
+        write_json(&self.dir.join(format!("records_{}.json", m.file_key())), data);
     }
 
     /// トップ99 を JRTOP99 フォルダへ書き出して開く (frmMain.proc_5B2CB4)

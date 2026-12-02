@@ -12,6 +12,8 @@ pub struct ViewState {
     pub sougou: crate::sougou::State,
     pub history: crate::history::State,
     pub kana: crate::kana::State,
+    pub nigate: crate::nigate::State,
+    pub settei: crate::nigate::Settei,
     pub detail: crate::detail::State,
     pub info: Option<String>,
     pub title: String,
@@ -52,14 +54,14 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     Mode::Kanji => "漢　字",
                     _ => m.name(),
                 };
-                if ui.button(check(app.mode == *m && app.weak_pool.is_none(), &format!("{label}({})    Ctrl+F{}", i + 1, i + 1))).clicked() {
+                if ui.button(check(app.mode == *m, &format!("{label}({})    Ctrl+F{}", i + 1, i + 1))).clicked() {
                     app.set_mode(*m);
                     ui.close();
                 }
             }
             ui.separator();
-            if ui.add_enabled(!busy, egui::Button::new(check(app.weak_pool.is_some(), "苦手語句練習(N)...   Ctrl+N"))).clicked() {
-                app.windows.weak = true;
+            if ui.add_enabled(!busy, egui::Button::new(check(false, "苦手語句練習(N)...   Ctrl+N"))).clicked() {
+                app.open_nigate();
                 ui.close();
             }
         });
@@ -260,7 +262,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     ui.close();
                 }
                 if ui.button("苦手語句設定(N)...").clicked() {
-                    app.windows.weak = true;
+                    app.open_nigate_settei();
                     ui.close();
                 }
                 if ui.button("ミス制限設定(U)...").clicked() {
@@ -303,7 +305,8 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     crate::detail::show(app, ctx);
     crate::sougou::show(app, ctx);
     crate::history::show(app, ctx);
-    weak(app, ctx);
+    crate::nigate::show(app, ctx);
+    crate::nigate::show_settei(app, ctx);
     crate::kana::show(app, ctx);
     settings(app, ctx);
     about(app, ctx);
@@ -315,62 +318,6 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         if !open {
             app.view.info = None;
         }
-    }
-}
-
-fn weak(app: &mut App, ctx: &egui::Context) {
-    let mut open = app.windows.weak;
-    let mut start = false;
-    let mode = app.mode;
-    egui::Window::new("苦手語句").open(&mut open).default_width(420.0).show(ctx, |ui| {
-        ui.label(RichText::new(mode.name()).strong());
-        ui.horizontal(|ui| {
-            ui.label("平均の");
-            if ui.add(egui::DragValue::new(&mut app.settings.weak_ratio).range(1.0..=3.0).speed(0.05)).changed() {
-                app.save_settings();
-            }
-            ui.label("倍より遅い、または最近10回で");
-            if ui.add(egui::DragValue::new(&mut app.settings.weak_miss).range(1..=10)).changed() {
-                app.save_settings();
-            }
-            ui.label("回以上ミス");
-        });
-        let list = app.store.weak_words(mode, app.settings.weak_ratio, app.settings.weak_miss);
-        ui.label(format!("苦手語句 {} 語", list.len()));
-        egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-            egui::Grid::new("weak").striped(true).show(ui, |ui| {
-                for h in ["語句", "ローマ字", "秒/打", "ミス", "回数"] {
-                    ui.label(RichText::new(h).strong());
-                }
-                ui.end_row();
-                let words = app.db.words(mode);
-                for (w, avg, miss, n) in &list {
-                    ui.label(&words[*w].display);
-                    ui.label(RichText::new(words[*w].romaji_for(app.settings.romaji.cha)).monospace());
-                    ui.label(format!("{:.3}", avg));
-                    ui.label(RichText::new(format!("{miss}")).color(if *miss > 0 { RED } else { Color32::BLACK }));
-                    ui.label(format!("{n}"));
-                    ui.end_row();
-                }
-            });
-        });
-        ui.separator();
-        ui.horizontal(|ui| {
-            if ui.add_enabled(list.len() >= 2, egui::Button::new("苦手語句だけで練習する")).clicked() {
-                app.weak_pool = Some(list.iter().map(|x| x.0).collect());
-                start = true;
-            }
-            if app.weak_pool.is_some() && ui.button("通常練習に戻る").clicked() {
-                app.weak_pool = None;
-                start = true;
-            }
-        });
-        ui.label(RichText::new("苦手語句練習の記録も通常の記録として保存されます。最近10回の平均で判定し、克服すると一覧から消えます。").size(11.0).color(GRAY));
-    });
-    app.windows.weak = open && !start;
-    if start {
-        app.phase = Phase::Idle;
-        app.trial = None;
     }
 }
 

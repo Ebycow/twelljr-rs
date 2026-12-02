@@ -143,10 +143,8 @@ pub struct Settings {
     pub save_miss_aborts: bool,
     /// 画面の見た目 (モダン / クラシック)
     pub skin: crate::classic::Skin,
-    /// 苦手語句の判定: 最近の平均 (秒/打) がこの倍率 × 全体平均 を超える
-    pub weak_ratio: f64,
-    /// 苦手語句の判定: 最近10回のうちこの回数以上ミスした
-    pub weak_miss: u32,
+    /// 苦手語句の閾値 (g_6300A0): 1 位の記録の 秒/打 よりこの秒数以上遅い語を苦手語句にする (0.01〜0.50)
+    pub weak_threshold: f32,
     pub last_mode: crate::words::Mode,
     /// 流れる文字を表示する (mnuBigY / mnuBigN)
     pub flow_box: bool,
@@ -191,8 +189,7 @@ impl Default for Settings {
             save_aborted: false,
             save_miss_aborts: true,
             skin: Default::default(),
-            weak_ratio: 1.3,
-            weak_miss: 3,
+            weak_threshold: crate::nigate::DEFAULT_THRESHOLD,
             last_mode: crate::words::Mode::Kihon,
             flow_box: true,
             show_detail: true,
@@ -220,6 +217,9 @@ impl Settings {
         self.countdown = self.countdown.min(3);
         self.indicator_ahead_step = self.indicator_ahead_step.clamp(0.1, 2.0);
         self.indicator_behind_step = self.indicator_behind_step.clamp(0.1, 2.0);
+        if !(0.01..=0.5).contains(&self.weak_threshold) {
+            self.weak_threshold = crate::nigate::DEFAULT_THRESHOLD;
+        }
     }
 
     pub fn target(&self, mode: Mode) -> Target {

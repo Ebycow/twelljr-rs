@@ -262,11 +262,7 @@ impl App {
         // モード名 (Label7: proc_557108 で g_6300AC のモード色にする)
         // Left = (ScaleWidth - Width) / 2
         let mode_color = romaji_color(self.mode);
-        let mode_header = if self.weak_pool.is_some() {
-            format!("【 {} (苦手語句) 】", self.mode.name())
-        } else {
-            format!("【 {} 】", self.mode.name())
-        };
+        let mode_header = format!("【 {} 】", self.mode.name());
         g.text(
             g.r((9840.0 - 4200.0) / 2.0, 390.0, 4200.0, 240.0),
             &mode_header,

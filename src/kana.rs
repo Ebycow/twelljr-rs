@@ -423,7 +423,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
 }
 
 /// CommandButton (Enabled = False は灰色の浮き彫り文字で押せない)
-fn button(ui: &mut egui::Ui, g: &P, r: Rect, label: &str, enabled: bool, default: bool) -> bool {
+pub(crate) fn button(ui: &mut egui::Ui, g: &P, r: Rect, label: &str, enabled: bool, default: bool) -> bool {
     if enabled {
         return crate::detail::button(ui, g, r, label, default).clicked();
     }

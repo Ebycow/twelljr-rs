@@ -132,6 +132,15 @@ pub struct ListState {
 }
 
 impl ListState {
+    /// 行 i が見えるようにスクロールする (ListIndex を設定したとき)
+    pub(crate) fn reveal(&mut self, i: usize, rows: usize) {
+        if i < self.top {
+            self.top = i;
+        } else if i >= self.top + rows {
+            self.top = i + 1 - rows;
+        }
+    }
+
     fn select(&mut self, i: Option<usize>) {
         self.sel = i;
         if i.is_none() {
@@ -140,11 +149,11 @@ impl ListState {
     }
 }
 
-struct ListOut {
+pub(crate) struct ListOut {
     /// クリックかキーで選択が変わった (VB の Click イベント)
-    changed: bool,
+    pub changed: bool,
     /// リストの中をクリックした (フォーカスが移る)
-    clicked: bool,
+    pub clicked: bool,
 }
 
 /// 縦スクロールバーの矢印
@@ -161,7 +170,7 @@ fn sb_arrow(g: &P, r: Rect, up: bool, pressed: bool) {
 
 /// VB の ListBox (IntegralHeight: 行の高さ = 文字の高さ)。項目が収まらないときは縦スクロールバーを出す
 #[allow(clippy::too_many_arguments)]
-fn listbox(
+pub(crate) fn listbox(
     ui: &mut egui::Ui,
     g: &P,
     r: Rect,

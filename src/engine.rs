@@ -171,6 +171,8 @@ pub struct Trial {
     /// 秒
     pub laps: [Option<f64>; 8],
     lap_mark: [f64; 8],
+    /// ラップを取らない (苦手語句練習。frmNigate のキー処理にはラップがない)
+    lap_off: bool,
     pub state: State,
 }
 
@@ -360,6 +362,44 @@ impl Trial {
         last.expect("generate")
     }
 
+    /// 苦手語句練習の出題 (frmNigate.List2_Click): 1 語を `times` 回、区切り "_" を挟んで並べる。
+    /// かなは表示文字列 + "_" の繰り返し。最後の "_" まで打つと exp[pos] が '\0' になる
+    pub fn repeat_word(mode: Mode, opts: EngineOpts, word: &crate::words::Word, idx: usize, prefs: &RomajiPrefs, times: usize) -> Trial {
+        let mut exp = vec!['\0'; CAP];
+        let mut pat = vec!['\0'; CAP];
+        let mut word_slot = vec![None; CAP];
+        let mut slots = Vec::new();
+        let mut kana = Vec::new();
+        let mut kana_blue = Vec::new();
+        let units = expand(word.romaji_for(prefs.cha), &word.pattern, prefs);
+        let mut rpos = 0usize;
+        for slot in 0..times {
+            for ch in word.display.chars() {
+                kana.push(ch.to_string());
+                kana_blue.push(false);
+            }
+            kana.push("_".into());
+            kana_blue.push(false);
+            let start = rpos;
+            for &(e, c) in &units {
+                if rpos >= LEN - 1 {
+                    break;
+                }
+                exp[rpos] = e;
+                pat[rpos] = c;
+                word_slot[rpos] = Some(slot);
+                rpos += 1;
+            }
+            slots.push(Slot { word: idx, display: word.display.clone(), start, len: rpos - start });
+            exp[rpos] = '_';
+            word_slot[rpos] = None;
+            rpos += 1;
+        }
+        let mut t = Trial::from_parts(mode, opts, exp, pat, word_slot, slots, kana, kana_blue);
+        t.lap_off = true;
+        t
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn from_parts(
         mode: Mode,
@@ -411,6 +451,7 @@ impl Trial {
             key_log: Vec::new(),
             laps: [None; 8],
             lap_mark: [0.0; 8],
+            lap_off: false,
             state: State::Running,
         }
     }
@@ -758,6 +799,9 @@ impl Trial {
     /// KeyPress の loc_359D 以降: 時刻記録とラップ判定
     fn after_advance(&mut self, now: f64) -> Outcome {
         self.t_ok[self.pos] = now;
+        if self.lap_off {
+            return Outcome::Correct;
+        }
         for i in 0..8 {
             if self.pos == LAP_KEYS * (i + 1) && self.laps[i].is_none() {
                 return self.lap(i, now);

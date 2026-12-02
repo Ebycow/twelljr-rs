@@ -9,6 +9,7 @@ mod engine;
 mod fonts;
 mod history;
 mod kana;
+mod nigate;
 mod ranking;
 mod records;
 mod settings;
