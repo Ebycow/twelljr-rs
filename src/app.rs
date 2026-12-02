@@ -75,6 +75,24 @@ impl App {
         cc.egui_ctx.global_style_mut(|s| {
             s.visuals.panel_fill = FACE;
             s.visuals.window_fill = FACE;
+            // メニュー・ポップアップ・ボタンを少しだけ今風に (角丸・淡い影・落ち着いた選択色)
+            let v = &mut s.visuals;
+            v.window_corner_radius = egui::CornerRadius::same(8);
+            v.menu_corner_radius = egui::CornerRadius::same(6);
+            v.window_stroke = egui::Stroke::new(1.0, crate::classic::LINE);
+            v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(28) };
+            v.window_shadow = egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(30) };
+            v.selection.bg_fill = Color32::from_rgb(0xD6, 0xE4, 0xFB);
+            v.selection.stroke = egui::Stroke::new(1.0, crate::classic::ACCENT);
+            v.hyperlink_color = crate::classic::ACCENT;
+            for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+                w.corner_radius = egui::CornerRadius::same(4);
+            }
+            v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, crate::classic::LINE);
+            v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0xE6, 0xEA, 0xF0);
+            v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
+            v.widgets.active.weak_bg_fill = Color32::from_rgb(0xDA, 0xE0, 0xE8);
+            v.widgets.open.weak_bg_fill = Color32::from_rgb(0xE6, 0xEA, 0xF0);
             // 元のメニュー・ダイアログ相当の文字サイズ (9pt = 12px)
             for (ts, f) in s.text_styles.iter_mut() {
                 if matches!(ts, egui::TextStyle::Body | egui::TextStyle::Button) {
@@ -89,13 +107,15 @@ impl App {
             .unwrap_or_default();
         settings.migrate();
         let store = Store::open(data_dir.clone());
-        // 確認用: TWELLJR_OPEN=daily,history,sessions で起動時にその画面を開く
+        // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall で起動時にその画面を開く
         let mut windows = Windows::default();
         for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
             match w.trim() {
                 "daily" => windows.daily = true,
                 "history" => windows.history = true,
                 "sessions" => windows.sessions = true,
+                "top15" => windows.top15 = true,
+                "overall" => windows.overall = true,
                 _ => {}
             }
         }

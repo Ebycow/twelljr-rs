@@ -34,7 +34,7 @@ const DARK: Color32 = bgr(0x400000);
 const GRAY40: Color32 = bgr(0x404040);
 const GRAY_BOX: Color32 = bgr(0xE0E0E0);
 /// 選択行 (Wine の既定の強調色)
-const HILITE: Color32 = Color32::from_rgb(0x33, 0x99, 0xFF);
+const HILITE: Color32 = crate::classic::ACCENT;
 
 /// 元ソフトの日付 (Format "mmm.dd.yy")
 fn mmm(d: NaiveDateTime) -> String {
@@ -80,24 +80,7 @@ fn boxed(g: &P, r: Rect, bg: Color32, s: &str, fam: &str, pt: f32, c: Color32, a
 
 /// 出っ張った 3D の縁 (CommandButton・スクロールバーのつまみ)
 fn raised(g: &P, r: Rect, pressed: bool) {
-    g.fill(r, FACE);
-    let s = |a: Pos2, b: Pos2, c: Color32| g.p.line_segment([a, b], Stroke::new(1.0, c));
-    let (l, t, rr, bb) = (r.left() + 0.5, r.top() + 0.5, r.right() - 0.5, r.bottom() - 0.5);
-    if pressed {
-        s(Pos2::new(l, t), Pos2::new(rr, t), Color32::from_gray(160));
-        s(Pos2::new(l, t), Pos2::new(l, bb), Color32::from_gray(160));
-        s(Pos2::new(l, bb), Pos2::new(rr, bb), Color32::from_gray(160));
-        s(Pos2::new(rr, t), Pos2::new(rr, bb), Color32::from_gray(160));
-        return;
-    }
-    s(Pos2::new(l, t), Pos2::new(rr, t), Color32::from_gray(227));
-    s(Pos2::new(l, t), Pos2::new(l, bb), Color32::from_gray(227));
-    s(Pos2::new(l, bb), Pos2::new(rr, bb), Color32::from_gray(105));
-    s(Pos2::new(rr, t), Pos2::new(rr, bb), Color32::from_gray(105));
-    s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(rr - 1.0, t + 1.0), WHITE);
-    s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(l + 1.0, bb - 1.0), WHITE);
-    s(Pos2::new(l + 1.0, bb - 1.0), Pos2::new(rr - 1.0, bb - 1.0), Color32::from_gray(160));
-    s(Pos2::new(rr - 1.0, t + 1.0), Pos2::new(rr - 1.0, bb - 1.0), Color32::from_gray(160));
+    g.button_face(r, pressed, false, false);
 }
 
 /// 点線のフォーカス枠

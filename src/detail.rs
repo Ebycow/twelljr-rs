@@ -14,7 +14,7 @@
 //! グラフは proc_522590 / proc_547104 / proc_51ED78、リプレイは proc_51818C / Timer2、
 //! 語句やローマ字のクリックによる強調は GW / BW / lblMojinarabi_MouseDown から。
 
-use crate::classic::{Al, FACE, P, px, romaji_color};
+use crate::classic::{Al, FACE, LINE, P, RADIUS, px, romaji_color};
 use crate::engine::LEN;
 use crate::fonts::{GOTHIC, PGOTHIC};
 use crate::records::{MissFilter, Store, TrialRecord};
@@ -1123,17 +1123,7 @@ pub(crate) fn frame(g: &P, r: Rect, caption: Option<&str>) {
 /// Frame (見出しの色を指定)
 pub(crate) fn frame_c(g: &P, r: Rect, caption: Option<&str>, cap_color: Color32) {
     let r = Rect::from_min_max(Pos2::new(r.left(), r.top() + 6.0), r.max);
-    let dark = Color32::from_gray(160);
-    let s = |a: Pos2, b: Pos2, c: Color32| g.p.line_segment([a, b], Stroke::new(1.0, c));
-    let (l, t, rr, b) = (r.left() + 0.5, r.top() + 0.5, r.right() - 1.5, r.bottom() - 1.5);
-    s(Pos2::new(l, t), Pos2::new(rr, t), dark);
-    s(Pos2::new(l, t), Pos2::new(l, b), dark);
-    s(Pos2::new(l, b), Pos2::new(rr, b), dark);
-    s(Pos2::new(rr, t), Pos2::new(rr, b), dark);
-    s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(rr - 1.0, t + 1.0), Color32::WHITE);
-    s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(l + 1.0, b - 1.0), Color32::WHITE);
-    s(Pos2::new(l, b + 1.0), Pos2::new(rr + 1.0, b + 1.0), Color32::WHITE);
-    s(Pos2::new(rr + 1.0, t), Pos2::new(rr + 1.0, b + 1.0), Color32::WHITE);
+    g.p.rect_stroke(r.shrink(0.5), RADIUS + 1.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
     if let Some(c) = caption {
         let font = egui::FontId::new(12.0, egui::FontFamily::Name(PGOTHIC.into()));
         let w = g.p.layout_no_wrap(c.to_string(), font, cap_color).size().x;
@@ -1146,41 +1136,14 @@ pub(crate) fn frame_c(g: &P, r: Rect, caption: Option<&str>, cap_color: Color32)
 /// 白い区切り線 (Line2 / Line3 / Line4)
 fn white_line(g: &P, r: Rect) {
     let y = r.top() + 0.5;
-    g.p.line_segment([Pos2::new(r.left(), y), Pos2::new(r.right(), y)], Stroke::new(1.0, Color32::WHITE));
+    g.p.line_segment([Pos2::new(r.left(), y), Pos2::new(r.right(), y)], Stroke::new(1.0, LINE));
 }
 
 /// CommandButton
 pub(crate) fn button(ui: &mut egui::Ui, g: &P, r: Rect, label: &str, default: bool) -> egui::Response {
     let resp = ui.interact(r, ui.scope_id().with(("btn", label, r.min.x as i32, r.min.y as i32)), Sense::click());
     let pressed = resp.is_pointer_button_down_on();
-    g.fill(r, FACE);
-    let s = |a: Pos2, b: Pos2, c: Color32| g.p.line_segment([a, b], Stroke::new(1.0, c));
-    let mut b = r;
-    if default {
-        g.p.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Inside);
-        b = r.shrink(1.0);
-    }
-    let (l, t, rr, bb) = (b.left() + 0.5, b.top() + 0.5, b.right() - 0.5, b.bottom() - 0.5);
-    let (hi, lo) = if pressed { (Color32::from_gray(105), Color32::WHITE) } else { (Color32::WHITE, Color32::from_gray(105)) };
-    s(Pos2::new(l, t), Pos2::new(rr, t), hi);
-    s(Pos2::new(l, t), Pos2::new(l, bb), hi);
-    s(Pos2::new(l, bb), Pos2::new(rr, bb), lo);
-    s(Pos2::new(rr, t), Pos2::new(rr, bb), lo);
-    s(Pos2::new(l + 1.0, bb - 1.0), Pos2::new(rr - 1.0, bb - 1.0), Color32::from_gray(160));
-    s(Pos2::new(rr - 1.0, t + 1.0), Pos2::new(rr - 1.0, bb - 1.0), Color32::from_gray(160));
-    if default {
-        // フォーカス枠
-        let fr = b.shrink(3.0);
-        let mut x = fr.left();
-        while x < fr.right() {
-            g.p.line_segment([Pos2::new(x, fr.top() + 0.5), Pos2::new((x + 1.0).min(fr.right()), fr.top() + 0.5)], Stroke::new(1.0, Color32::BLACK));
-            g.p.line_segment(
-                [Pos2::new(x, fr.bottom() - 0.5), Pos2::new((x + 1.0).min(fr.right()), fr.bottom() - 0.5)],
-                Stroke::new(1.0, Color32::BLACK),
-            );
-            x += 2.0;
-        }
-    }
+    g.button_face(r, pressed, resp.hovered(), default);
     let tr = Rect::from_min_size(r.min + Vec2::new(0.0, (r.height() - 16.0) / 2.0), r.size());
     g.text(tr, label, PGOTHIC, 9.0, Color32::BLACK, Al::C, false);
     resp
