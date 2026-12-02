@@ -199,6 +199,17 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                         }
                     }
                 });
+                menu(ui, "スキン(L)", |ui| {
+                    use crate::classic::Skin;
+                    for (v, l) in [(Skin::Modern, "モダン(M)"), (Skin::Classic, "クラシック(C)")] {
+                        if ui.button(check(s.skin == v, l)).clicked() {
+                            s.skin = v;
+                            crate::app::apply_skin(ui.ctx(), v);
+                            changed = true;
+                            ui.close();
+                        }
+                    }
+                });
                 menu(ui, "流れる文字設定(B)", |ui| {
                     for (v, l) in [(true, "流れる文字を表示する(Y)"), (false, "流れる文字を表示しない(N)")] {
                         if ui.button(check(s.flow_box == v, l)).clicked() {

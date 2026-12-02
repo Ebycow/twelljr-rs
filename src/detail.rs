@@ -14,7 +14,7 @@
 //! グラフは proc_522590 / proc_547104 / proc_51ED78、リプレイは proc_51818C / Timer2、
 //! 語句やローマ字のクリックによる強調は GW / BW / lblMojinarabi_MouseDown から。
 
-use crate::classic::{Al, FACE, LINE, P, RADIUS, px, romaji_color};
+use crate::classic::{Al, LINE, P, face, px, romaji_color};
 use crate::engine::LEN;
 use crate::fonts::{GOTHIC, PGOTHIC};
 use crate::records::{MissFilter, Store, TrialRecord};
@@ -494,7 +494,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
         if ui.input(|i| i.viewport().close_requested()) {
             close = true;
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(FACE)).show(ui, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
             if body(app, ui) {
                 close = true;
             }
@@ -511,7 +511,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(CLIENT_W, CLIENT_H), Sense::hover());
     let painter = ui.painter_at(rect);
     let g = P { p: &painter, o: rect.min };
-    g.fill(rect, FACE);
+    g.fill(rect, face());
     let st = &mut app.view.detail;
     let Some(d) = st.data.as_ref() else {
         g.text(g.r(360.0, 240.0, 8000.0, 300.0), "まだ記録がありません。", PGOTHIC, 9.0, Color32::BLACK, Al::L, false);
@@ -780,7 +780,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     g.fill(g.r(7635.0, 3675.0, 180.0, 195.0), SLOW_BG);
     g.text(g.r(8100.0, 3675.0, 1260.0, 180.0), "遅く打った語句", GOTHIC, 9.0, Color32::BLACK, Al::L, false);
     let rm = g.r(7635.0, 3900.0, 195.0, 210.0);
-    g.sunken(rm, FACE);
+    g.sunken(rm, face());
     g.text(rm.translate(Vec2::new(0.0, 1.0)), "M", PGOTHIC, 9.0, RED, Al::C, false);
     g.text(g.r(8100.0, 3915.0, 1080.0, 180.0), "ミスした文字", GOTHIC, 9.0, Color32::BLACK, Al::L, false);
     g.text(g.r(7635.0, 4200.0, 900.0, 180.0), "タイムロス", GOTHIC, 9.0, RED, Al::L, false);
@@ -1123,12 +1123,26 @@ pub(crate) fn frame(g: &P, r: Rect, caption: Option<&str>) {
 /// Frame (見出しの色を指定)
 pub(crate) fn frame_c(g: &P, r: Rect, caption: Option<&str>, cap_color: Color32) {
     let r = Rect::from_min_max(Pos2::new(r.left(), r.top() + 6.0), r.max);
-    g.p.rect_stroke(r.shrink(0.5), RADIUS + 1.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
+    if crate::classic::modern() {
+        g.p.rect_stroke(r.shrink(0.5), 3.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
+    } else {
+        let dark = Color32::from_gray(160);
+        let s = |a: Pos2, b: Pos2, c: Color32| g.p.line_segment([a, b], Stroke::new(1.0, c));
+        let (l, t, rr, b) = (r.left() + 0.5, r.top() + 0.5, r.right() - 1.5, r.bottom() - 1.5);
+        s(Pos2::new(l, t), Pos2::new(rr, t), dark);
+        s(Pos2::new(l, t), Pos2::new(l, b), dark);
+        s(Pos2::new(l, b), Pos2::new(rr, b), dark);
+        s(Pos2::new(rr, t), Pos2::new(rr, b), dark);
+        s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(rr - 1.0, t + 1.0), Color32::WHITE);
+        s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(l + 1.0, b - 1.0), Color32::WHITE);
+        s(Pos2::new(l, b + 1.0), Pos2::new(rr + 1.0, b + 1.0), Color32::WHITE);
+        s(Pos2::new(rr + 1.0, t), Pos2::new(rr + 1.0, b + 1.0), Color32::WHITE);
+    }
     if let Some(c) = caption {
         let font = egui::FontId::new(12.0, egui::FontFamily::Name(PGOTHIC.into()));
         let w = g.p.layout_no_wrap(c.to_string(), font, cap_color).size().x;
         let cr = Rect::from_min_size(Pos2::new(r.left() + 7.0, r.top() - 7.0), Vec2::new(w + 2.0, 14.0));
-        g.fill(cr, FACE);
+        g.fill(cr, face());
         g.text(cr.translate(Vec2::new(1.0, 0.0)), c, PGOTHIC, 9.0, cap_color, Al::L, false);
     }
 }
@@ -1136,7 +1150,7 @@ pub(crate) fn frame_c(g: &P, r: Rect, caption: Option<&str>, cap_color: Color32)
 /// 白い区切り線 (Line2 / Line3 / Line4)
 fn white_line(g: &P, r: Rect) {
     let y = r.top() + 0.5;
-    g.p.line_segment([Pos2::new(r.left(), y), Pos2::new(r.right(), y)], Stroke::new(1.0, LINE));
+    g.p.line_segment([Pos2::new(r.left(), y), Pos2::new(r.right(), y)], Stroke::new(1.0, if crate::classic::modern() { LINE } else { Color32::WHITE }));
 }
 
 /// CommandButton

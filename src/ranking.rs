@@ -15,7 +15,7 @@
 //!
 //! OK (Command1_Click) で閉じ、今回の記録から開いたときは記録詳細へ進む。
 
-use crate::classic::{Al, FACE, P, romaji_color};
+use crate::classic::{Al, face, P, romaji_color};
 use crate::detail::{button, frame, level_font};
 use crate::fonts::{GOTHIC, PGOTHIC};
 use crate::records::{MissFilter, Store, TrialRecord};
@@ -227,7 +227,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
         if ui.input(|i| i.viewport().close_requested()) {
             close = true;
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(FACE)).show(ui, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
             if body(app, ui) {
                 ok = true;
             }
@@ -293,7 +293,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(CLIENT_W, CLIENT_H), Sense::hover());
     let painter = ui.painter_at(rect);
     let g = P { p: &painter, o: rect.min };
-    g.fill(rect, FACE);
+    g.fill(rect, face());
     let mode = app.mode;
     let st = &mut app.view.top;
     let key: Key = {
@@ -359,7 +359,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     label(&g, g.r(2640.0, 330.0, 2775.0, 270.0), None, "TOP 15  RANKING", PGOTHIC, 14.25, Color32::WHITE, Al::L, true, false);
     label(&g, g.r(5940.0, 360.0, 2460.0, 270.0), None, mode.name(), GOTHIC, 11.25, Color32::WHITE, Al::L, true, false);
     label(&g, g.r(615.0, 390.0, 315.0, 180.0), None, "[F1]", PGOTHIC, 9.0, Color32::WHITE, Al::L, false, false);
-    g.sunken(g.r(270.0, 645.0, 9300.0, 270.0), FACE);
+    g.sunken(g.r(270.0, 645.0, 9300.0, 270.0), face());
     let heads: [(f32, &str); 14] = [
         (390.0, "Rk"),
         (930.0, "Name etc."),
@@ -396,7 +396,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let mut inner = Vec::new();
     for &(bl, bw, _, _) in &cols {
         let b = g.r(bl, 885.0, bw, 3465.0);
-        g.sunken(b, FACE);
+        g.sunken(b, face());
         inner.push(b.shrink(2.0));
     }
     let cell = |c: usize, row: usize| -> Rect {
@@ -451,7 +451,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     if st.lap_view != LapView::FirstSpeed {
         label(&g, g.r(7965.0, 4605.0, 315.0, 180.0), None, "[F3]", PGOTHIC, 9.0, Color32::WHITE, Al::L, false, false);
     }
-    g.sunken(g.r(270.0, 4845.0, 8100.0, 270.0), FACE);
+    g.sunken(g.r(270.0, 4845.0, 8100.0, 270.0), face());
     // Label2: 同じ値が続くときは同じ番号
     let caps: Vec<String> = (0..10).map(|i| tb.lap_caption(st.lap_view, i)).collect();
     let mut nums = vec![String::from("1")];
@@ -473,7 +473,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     };
     for i in 0..10 {
         let b = g.r(270.0 + 690.0 * i as f32, 5100.0, 690.0, 330.0);
-        g.sunken(b, FACE);
+        g.sunken(b, face());
         let r = g.r(345.0 + 690.0 * i as f32, 5175.0, 570.0, 195.0);
         let c = match st.lap_view {
             LapView::TopLap if red[i] => RED,
@@ -490,8 +490,8 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     }
     let b8 = g.r(7200.0, 5100.0, 795.0, 330.0);
     let b9 = g.r(7995.0, 5100.0, 375.0, 330.0);
-    g.sunken(b8, FACE);
-    g.sunken(b9, FACE);
+    g.sunken(b8, face());
+    g.sunken(b9, face());
     if let Some(p) = tb.possible() {
         label(&g, g.r(7215.0, 5175.0, 735.0, 195.0), Some(b8), &format!("{p:.3}"), PGOTHIC, 9.75, POSSIBLE, Al::R, false, false);
         label(&g, g.r(8055.0, 5175.0, 255.0, 195.0), Some(b9), level(p), level_font(p), 9.75, POSSIBLE, Al::C, false, false);

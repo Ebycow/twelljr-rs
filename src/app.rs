@@ -1,6 +1,6 @@
 //! アプリ本体: 状態管理と入力処理。描画は classic.rs (メイン画面) と views.rs (各ウィンドウ)。
 
-use crate::classic::{CLIENT_H, CLIENT_W, FACE, FlowBox};
+use crate::classic::{CLIENT_H, CLIENT_W, FlowBox, Skin, face};
 use crate::engine::{EngineOpts, KeyIn, Outcome, State, Trial};
 use crate::records::{Store, TrialRecord};
 use crate::settings::Settings;
@@ -72,40 +72,12 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, data_dir: PathBuf) -> Self {
         let font_paths = crate::fonts::install(&cc.egui_ctx, &data_dir);
         cc.egui_ctx.set_theme(egui::Theme::Light);
-        cc.egui_ctx.global_style_mut(|s| {
-            s.visuals.panel_fill = FACE;
-            s.visuals.window_fill = FACE;
-            // メニュー・ポップアップ・ボタンを少しだけ今風に (角丸・淡い影・落ち着いた選択色)
-            let v = &mut s.visuals;
-            v.window_corner_radius = egui::CornerRadius::same(8);
-            v.menu_corner_radius = egui::CornerRadius::same(6);
-            v.window_stroke = egui::Stroke::new(1.0, crate::classic::LINE);
-            v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(28) };
-            v.window_shadow = egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(30) };
-            v.selection.bg_fill = Color32::from_rgb(0xD6, 0xE4, 0xFB);
-            v.selection.stroke = egui::Stroke::new(1.0, crate::classic::ACCENT);
-            v.hyperlink_color = crate::classic::ACCENT;
-            for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-                w.corner_radius = egui::CornerRadius::same(4);
-            }
-            v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, crate::classic::LINE);
-            v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0xE6, 0xEA, 0xF0);
-            v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
-            v.widgets.active.weak_bg_fill = Color32::from_rgb(0xDA, 0xE0, 0xE8);
-            v.widgets.open.weak_bg_fill = Color32::from_rgb(0xE6, 0xEA, 0xF0);
-            // 元のメニュー・ダイアログ相当の文字サイズ (9pt = 12px)
-            for (ts, f) in s.text_styles.iter_mut() {
-                if matches!(ts, egui::TextStyle::Body | egui::TextStyle::Button) {
-                    f.size = 12.5;
-                }
-            }
-            s.spacing.button_padding = egui::vec2(5.0, 1.0);
-        });
         let mut settings: Settings = std::fs::read_to_string(data_dir.join("settings.json"))
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
         settings.migrate();
+        apply_skin(&cc.egui_ctx, settings.skin);
         let store = Store::open(data_dir.clone());
         // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall で起動時にその画面を開く
         let mut windows = Windows::default();
@@ -490,6 +462,45 @@ impl App {
     }
 }
 
+/// スキンを切り替え、メニューやポップアップなど egui の部品の見た目もそれに合わせる
+pub fn apply_skin(ctx: &egui::Context, skin: Skin) {
+    crate::classic::set_skin(skin);
+    ctx.global_style_mut(|s| apply_skin_style(s, skin));
+}
+
+fn apply_skin_style(s: &mut egui::Style, skin: Skin) {
+    s.visuals = egui::Visuals::light();
+    s.visuals.panel_fill = face();
+    s.visuals.window_fill = face();
+    if skin == Skin::Modern {
+        // メニュー・ポップアップ・ボタンを少しだけ今風に (角丸・淡い影・落ち着いた選択色)
+        let v = &mut s.visuals;
+        v.window_corner_radius = egui::CornerRadius::same(8);
+        v.menu_corner_radius = egui::CornerRadius::same(6);
+        v.window_stroke = egui::Stroke::new(1.0, crate::classic::LINE);
+        v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(28) };
+        v.window_shadow = egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(30) };
+        v.selection.bg_fill = Color32::from_rgb(0xD6, 0xE4, 0xFB);
+        v.selection.stroke = egui::Stroke::new(1.0, crate::classic::ACCENT);
+        v.hyperlink_color = crate::classic::ACCENT;
+        for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+            w.corner_radius = egui::CornerRadius::same(4);
+        }
+        v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, crate::classic::LINE);
+        v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0xE6, 0xEA, 0xF0);
+        v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
+        v.widgets.active.weak_bg_fill = Color32::from_rgb(0xDA, 0xE0, 0xE8);
+        v.widgets.open.weak_bg_fill = Color32::from_rgb(0xE6, 0xEA, 0xF0);
+    }
+    // 元のメニュー・ダイアログ相当の文字サイズ (9pt = 12px)
+    for (ts, f) in s.text_styles.iter_mut() {
+        if matches!(ts, egui::TextStyle::Body | egui::TextStyle::Button) {
+            f.size = 12.5;
+        }
+    }
+    s.spacing.button_padding = egui::vec2(5.0, 1.0);
+}
+
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if self.busy() {
@@ -517,7 +528,7 @@ impl eframe::App for App {
         egui::Panel::top("menu").show(ui, |ui| {
             crate::views::menu_bar(self, ui);
         });
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(FACE)).show(ui, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
             if self.classic(ui) {
                 self.start();
             }

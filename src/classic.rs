@@ -8,14 +8,39 @@ use crate::engine::{LEN, State};
 use crate::fonts::{GOTHIC, PGOTHIC};
 use crate::stats;
 use eframe::egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub const CLIENT_W: f32 = 9840.0 / 15.0;
 pub const CLIENT_H: f32 = 5430.0 / 15.0;
 
-/// 背景色。元の 3D 灰色 (240,240,240) をほんの少し青みに寄せる
-pub const FACE: Color32 = Color32::from_rgb(0xF2, 0xF3, 0xF5);
-/// 枠線・区切り線の色 (元の 3D 枠の代わりに 1px の細い線で囲む)
+/// 画面の見た目 (スキン)。配置・フォント・判定は共通で、部品の描き方と色だけが変わる
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Skin {
+    /// 細枠・角丸・落ち着いた配色 (既定)
+    #[default]
+    Modern,
+    /// 元ソフトどおりの 3D 枠と原色
+    Classic,
+}
+
+static MODERN: AtomicBool = AtomicBool::new(true);
+
+/// 描画に使うスキンを切り替える (全ウィンドウ共通)
+pub fn set_skin(skin: Skin) {
+    MODERN.store(skin == Skin::Modern, Ordering::Relaxed);
+}
+
+/// モダンスキンで描くか
+pub fn modern() -> bool {
+    MODERN.load(Ordering::Relaxed)
+}
+
+/// 背景色。モダンは元の 3D 灰色 (240,240,240) をほんの少し青みに寄せる
+pub fn face() -> Color32 {
+    if modern() { Color32::from_rgb(0xF2, 0xF3, 0xF5) } else { Color32::from_rgb(240, 240, 240) }
+}
+/// 枠線・区切り線の色 (モダンは元の 3D 枠の代わりに 1px の細い線で囲む)
 pub const LINE: Color32 = Color32::from_rgb(0xD0, 0xD4, 0xDA);
 /// ボタンの枠線
 pub const BTN_LINE: Color32 = Color32::from_rgb(0xC2, 0xC7, 0xCF);
@@ -23,12 +48,20 @@ pub const BTN_LINE: Color32 = Color32::from_rgb(0xC2, 0xC7, 0xCF);
 pub const ACCENT: Color32 = Color32::from_rgb(0x3B, 0x6F, 0xD8);
 /// 黒地のラベルは真っ黒ではなく濃いスレート色にする
 pub const INK: Color32 = Color32::from_rgb(0x2B, 0x30, 0x38);
-/// 枠の角丸 (px)
-pub const RADIUS: f32 = 2.0;
+/// 枠の角丸 (px)。クラシックは 0
+pub fn radius() -> f32 {
+    if modern() { 2.0 } else { 0.0 }
+}
+/// 選択行・差し色 (クラシックは Wine の既定の強調色)
+pub fn accent() -> Color32 {
+    if modern() { ACCENT } else { Color32::from_rgb(0x33, 0x99, 0xFF) }
+}
 const TYPED_KANA: Color32 = Color32::from_rgb(0xC0, 0xC0, 0xC0);
 const TYPED_ROMAJI: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
 const UNREACH: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
-const RED: Color32 = Color32::from_rgb(0xE5, 0x20, 0x20);
+fn red() -> Color32 {
+    if modern() { Color32::from_rgb(0xE5, 0x20, 0x20) } else { Color32::from_rgb(255, 0, 0) }
+}
 const BLUE_WORD: Color32 = Color32::from_rgb(0, 0, 0xC0);
 
 /// 流れる文字の枠 (Picture1) の Top。200 打を過ぎると 3990 → 3270 へ 90 ずつ上がる (Timer1)
@@ -83,22 +116,47 @@ impl P<'_> {
     pub fn fill(&self, r: Rect, c: Color32) {
         self.p.rect_filled(r, 0.0, c);
     }
-    /// BorderStyle=1 のラベル。元は 3D の凹み枠だが、角を少し丸めた 1px の細枠で描く
+    /// BorderStyle=1 のラベル。クラシックは 3D の凹み枠、モダンは角を少し丸めた 1px の細枠
     pub fn sunken(&self, r: Rect, bg: Color32) {
+        if !modern() {
+            self.fill(r, bg);
+            let s = |a: Pos2, b: Pos2, c: Color32| self.p.line_segment([a, b], Stroke::new(1.0, c));
+            let (l, t, rr, b) = (r.left() + 0.5, r.top() + 0.5, r.right() - 0.5, r.bottom() - 0.5);
+            s(Pos2::new(l, t), Pos2::new(rr, t), Color32::from_gray(160));
+            s(Pos2::new(l, t), Pos2::new(l, b), Color32::from_gray(160));
+            s(Pos2::new(l, b), Pos2::new(rr, b), Color32::WHITE);
+            s(Pos2::new(rr, t), Pos2::new(rr, b), Color32::WHITE);
+            s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(rr - 1.0, t + 1.0), Color32::from_gray(105));
+            s(Pos2::new(l + 1.0, t + 1.0), Pos2::new(l + 1.0, b - 1.0), Color32::from_gray(105));
+            return;
+        }
         let bg = if bg == Color32::BLACK { INK } else { bg };
         let dark = (bg.r() as u32 + bg.g() as u32 + bg.b() as u32) < 300;
-        self.p.rect_filled(r, RADIUS, bg);
+        self.p.rect_filled(r, radius(), bg);
         if !dark {
-            self.p.rect_stroke(r, RADIUS, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
+            self.p.rect_stroke(r, radius(), Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
         }
     }
-    /// 横の区切り線 (元は 2 本線の彫り込み)
+    /// 横の区切り線 (クラシックは 2 本線の彫り込み)
     pub fn etched_h(&self, r: Rect) {
         let y = r.top() + 0.5;
+        if !modern() {
+            self.p.line_segment([Pos2::new(r.left(), y), Pos2::new(r.right(), y)], Stroke::new(1.0, Color32::from_gray(160)));
+            self.p.line_segment(
+                [Pos2::new(r.left(), y + 1.0), Pos2::new(r.right(), y + 1.0)],
+                Stroke::new(1.0, Color32::WHITE),
+            );
+            return;
+        }
         self.p.line_segment([Pos2::new(r.left(), y), Pos2::new(r.right(), y)], Stroke::new(1.0, LINE));
     }
-    /// ボタンの面 (CommandButton・スクロールバーのつまみ)。白地に細枠と下側の薄い影
+    /// ボタンの面 (CommandButton・スクロールバーのつまみ)。
+    /// クラシックは 3D の出っ張り (既定ボタンは黒枠と点線のフォーカス枠)、モダンは白地に細枠と下側の薄い影
     pub fn button_face(&self, r: Rect, pressed: bool, hovered: bool, default: bool) {
+        if !modern() {
+            self.classic_button_face(r, pressed, default);
+            return;
+        }
         let fill = if pressed {
             Color32::from_rgb(0xE4, 0xE7, 0xEB)
         } else if hovered {
@@ -107,11 +165,39 @@ impl P<'_> {
             Color32::WHITE
         };
         if !pressed {
-            self.p.rect_filled(r.translate(Vec2::new(0.0, 1.0)), RADIUS + 1.0, Color32::from_black_alpha(14));
+            self.p.rect_filled(r.translate(Vec2::new(0.0, 1.0)), radius() + 1.0, Color32::from_black_alpha(14));
         }
-        self.p.rect_filled(r, RADIUS + 1.0, fill);
+        self.p.rect_filled(r, radius() + 1.0, fill);
         let st = if default { Stroke::new(1.5, ACCENT) } else { Stroke::new(1.0, BTN_LINE) };
-        self.p.rect_stroke(r, RADIUS + 1.0, st, egui::StrokeKind::Inside);
+        self.p.rect_stroke(r, radius() + 1.0, st, egui::StrokeKind::Inside);
+    }
+    fn classic_button_face(&self, r: Rect, pressed: bool, default: bool) {
+        self.fill(r, face());
+        let s = |a: Pos2, b: Pos2, c: Color32| self.p.line_segment([a, b], Stroke::new(1.0, c));
+        let mut b = r;
+        if default {
+            self.p.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Inside);
+            b = r.shrink(1.0);
+        }
+        let (l, t, rr, bb) = (b.left() + 0.5, b.top() + 0.5, b.right() - 0.5, b.bottom() - 0.5);
+        let (hi, lo) = if pressed { (Color32::from_gray(105), Color32::WHITE) } else { (Color32::WHITE, Color32::from_gray(105)) };
+        s(Pos2::new(l, t), Pos2::new(rr, t), hi);
+        s(Pos2::new(l, t), Pos2::new(l, bb), hi);
+        s(Pos2::new(l, bb), Pos2::new(rr, bb), lo);
+        s(Pos2::new(rr, t), Pos2::new(rr, bb), lo);
+        s(Pos2::new(l + 1.0, bb - 1.0), Pos2::new(rr - 1.0, bb - 1.0), Color32::from_gray(160));
+        s(Pos2::new(rr - 1.0, t + 1.0), Pos2::new(rr - 1.0, bb - 1.0), Color32::from_gray(160));
+        if default {
+            // フォーカス枠 (点線)
+            let fr = b.shrink(3.0);
+            let mut x = fr.left();
+            while x < fr.right() {
+                let x2 = (x + 1.0).min(fr.right());
+                s(Pos2::new(x, fr.top() + 0.5), Pos2::new(x2, fr.top() + 0.5), Color32::BLACK);
+                s(Pos2::new(x, fr.bottom() - 0.5), Pos2::new(x2, fr.bottom() - 0.5), Color32::BLACK);
+                x += 2.0;
+            }
+        }
     }
     #[allow(clippy::too_many_arguments)]
     pub fn text(&self, r: Rect, s: &str, fam: &str, pt: f32, c: Color32, al: Al, bold: bool) {
@@ -135,7 +221,7 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(Vec2::new(CLIENT_W, CLIENT_H), Sense::hover());
         let painter = ui.painter_at(rect);
         let g = P { p: &painter, o: rect.min };
-        g.fill(rect, FACE);
+        g.fill(rect, face());
         let running = self.phase == Phase::Running;
         let counting = self.phase == Phase::Countdown;
         let t = self.trial.as_ref();
@@ -150,8 +236,8 @@ impl App {
         g.sunken(r3, Color32::WHITE);
         let (cd, cdc) = match self.phase {
             Phase::Countdown => (self.countdown_text(), Color32::BLACK),
-            Phase::Running => (" GO!".to_string(), RED),
-            Phase::Done if self.trial.is_some() => (" GO!".to_string(), RED),
+            Phase::Running => (" GO!".to_string(), red()),
+            Phase::Done if self.trial.is_some() => (" GO!".to_string(), red()),
             _ => (String::new(), Color32::BLACK),
         };
         g.text(r3.shrink2(Vec2::new(2.0, 1.0)), &cd, PGOTHIC, 15.75, cdc, Al::L, false);
@@ -194,19 +280,33 @@ impl App {
         g.text(g.r(7530.0, 375.0, 570.0, 240.0), "Time", GOTHIC, 12.0, Color32::BLACK, Al::L, true);
         let rk = g.r(8280.0, 315.0, 1155.0, 360.0);
         let hide_elapsed = running && self.settings.hide_elapsed;
-        g.sunken(rk, if hide_elapsed { FACE } else { Color32::WHITE });
+        g.sunken(rk, if hide_elapsed { face() } else { Color32::WHITE });
         let elapsed = if running { self.elapsed_secs() } else { self.shown_time };
         if !hide_elapsed {
             g.text(rk.shrink2(Vec2::new(4.0, 1.0)), &format!("{:.1} ", elapsed), PGOTHIC, 15.75, Color32::BLACK, Al::R, true);
         }
 
-        // かな欄 (Line / Shape / Label1)。元の上下の黒線の代わりに細枠の白いカードにする
-        let card = Rect::from_min_max(g.r(270.0, 900.0, 0.0, 0.0).min, g.r(9585.0, 2415.0, 0.0, 0.0).min);
-        painter.rect_filled(card, RADIUS + 2.0, Color32::WHITE);
-        painter.rect_stroke(card, RADIUS + 2.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
-        for i in 0..5 {
-            let y = 945.0 + 240.0 * i as f32 + 225.0;
-            g.fill(g.r(300.0, y, 9270.0, 15.0), Color32::from_rgb(0xEE, 0xF0, 0xF3));
+        // かな欄 (Line / Shape / Label1)。モダンは元の上下の黒線の代わりに細枠の白いカードにする
+        if modern() {
+            let card = Rect::from_min_max(g.r(270.0, 900.0, 0.0, 0.0).min, g.r(9585.0, 2415.0, 0.0, 0.0).min);
+            painter.rect_filled(card, radius() + 2.0, Color32::WHITE);
+            painter.rect_stroke(card, radius() + 2.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
+            for i in 0..5 {
+                let y = 945.0 + 240.0 * i as f32 + 225.0;
+                g.fill(g.r(300.0, y, 9270.0, 15.0), Color32::from_rgb(0xEE, 0xF0, 0xF3));
+            }
+        } else {
+            g.fill(g.r(270.0, 915.0, 9315.0, 1500.0), Color32::WHITE);
+            for i in 0..5 {
+                let y = 945.0 + 240.0 * i as f32 + 225.0;
+                g.fill(g.r(300.0, y, 9270.0, 15.0), Color32::from_gray(232));
+            }
+            for y in [900.0, 2400.0] {
+                painter.line_segment(
+                    [g.o + Vec2::new(px(285.0) - 2.0, px(y)), g.o + Vec2::new(px(9550.0) + 2.0, px(y))],
+                    Stroke::new(1.0, Color32::BLACK),
+                );
+            }
         }
         if let Some(t) = t {
             if !counting {
@@ -224,10 +324,15 @@ impl App {
         let ind = self.indicator_cells();
         for (i, c) in ind.iter().enumerate() {
             let r = g.r(300.0 + 150.0 * i as f32, 2580.0, 135.0, 150.0);
-            let lit = *c != FACE;
-            painter.rect_filled(r, 2.0, if lit { *c } else { Color32::WHITE });
-            if !lit {
-                painter.rect_stroke(r, 2.0, Stroke::new(1.0, BTN_LINE), egui::StrokeKind::Inside);
+            if modern() {
+                let lit = *c != face();
+                painter.rect_filled(r, 2.0, if lit { *c } else { Color32::WHITE });
+                if !lit {
+                    painter.rect_stroke(r, 2.0, Stroke::new(1.0, BTN_LINE), egui::StrokeKind::Inside);
+                }
+            } else {
+                g.fill(r, *c);
+                painter.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::from_gray(110)), egui::StrokeKind::Inside);
             }
         }
         g.text(g.r(7710.0, 2550.0, 555.0, 240.0), "Level", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
@@ -243,13 +348,13 @@ impl App {
         if let Some(msg) = &tmsg {
             g.text(g.r(3960.0, 2550.0, 3135.0, 255.0), &msg.0, PGOTHIC, 9.75, msg.1, Al::L, false);
         } else if wait_bs {
-            g.text(g.r(4920.0, 2550.0, 2055.0, 255.0), "BackSpace で戻ってください", PGOTHIC, 9.75, RED, Al::L, false);
+            g.text(g.r(4920.0, 2550.0, 2055.0, 255.0), "BackSpace で戻ってください", PGOTHIC, 9.75, red(), Al::L, false);
         } else {
             let target = self.settings.target(self.mode);
             let secs = if running { self.trial_target_secs } else { self.current_target_secs() };
             if let (Some(cap), Some(secs)) = (target.caption(), secs) {
                 let r8 = g.r(4920.0, 2550.0, 2055.0, 255.0);
-                g.text(r8, &cap, PGOTHIC, 9.75, RED, Al::L, false);
+                g.text(r8, &cap, PGOTHIC, 9.75, red(), Al::L, false);
                 ui.interact(r8, ui.scope_id().with("target_label"), Sense::hover())
                     .on_hover_text(target.tooltip(secs));
             }
@@ -286,9 +391,9 @@ impl App {
                         ch.to_string()
                     };
                     let c = if i < t.pos {
-                        if done && missed { RED } else { TYPED_ROMAJI }
+                        if done && missed { red() } else { TYPED_ROMAJI }
                     } else if cur_miss {
-                        RED
+                        red()
                     } else {
                         mode_color
                     };
@@ -299,7 +404,7 @@ impl App {
                 let hide_laps = running && self.settings.hide_laps;
                 for i in 0..8 {
                     let r = g.r(8850.0, 2895.0 + 240.0 * i as f32, 735.0, 240.0);
-                    g.sunken(r, if hide_laps { FACE } else { Color32::WHITE });
+                    g.sunken(r, if hide_laps { face() } else { Color32::WHITE });
                     if !hide_laps
                         && let Some(v) = t.laps[i]
                     {
@@ -320,7 +425,7 @@ impl App {
                             Vec2::new(px(330.0), px(345.0)),
                         );
                         if j == 3 {
-                            painter.rect_stroke(r, 2.0, Stroke::new(1.0, INK), egui::StrokeKind::Inside);
+                            painter.rect_stroke(r, radius(), Stroke::new(1.0, if modern() { INK } else { Color32::BLACK }), egui::StrokeKind::Inside);
                         }
                         if k < 0 || k as usize >= t.kana.len().min(264) {
                             continue;
@@ -335,7 +440,7 @@ impl App {
             }
             _ => {
                 // 待機中はモード色の面 (proc_557108: lblMoji(400).BackColor = g_6300AC)
-                painter.rect_filled(g.r(270.0, 2880.0, 9300.0, 1935.0), RADIUS + 2.0, mode_color);
+                painter.rect_filled(g.r(270.0, 2880.0, 9300.0, 1935.0), radius() * 2.0, mode_color);
             }
         }
 
@@ -359,10 +464,10 @@ impl App {
     /// Timer3: 目標ペースとの差を 20 マスで表示
     fn indicator_cells(&self) -> [Color32; 20] {
         let (Some(target_secs), Some(t)) = (self.trial_target_secs, self.trial.as_ref()) else {
-            return [FACE; 20];
+            return [face(); 20];
         };
         if self.phase != Phase::Running {
-            return [FACE; 20];
+            return [face(); 20];
         }
         indicator_cells_for(
             target_secs,
@@ -382,25 +487,29 @@ impl App {
 }
 
 /// インジケーターの色 (元は 0000FF / FFFF0F。原色を少しだけ落ち着かせる)
-const AHEAD_BLUE: Color32 = Color32::from_rgb(0x25, 0x5D, 0xF0);
-const AHEAD_YELLOW: Color32 = Color32::from_rgb(0xF7, 0xD0, 0x2C);
+fn ahead_blue() -> Color32 {
+    if modern() { Color32::from_rgb(0x25, 0x5D, 0xF0) } else { Color32::from_rgb(0, 0, 255) }
+}
+fn behind_yellow() -> Color32 {
+    if modern() { Color32::from_rgb(0xF7, 0xD0, 0x2C) } else { Color32::from_rgb(255, 255, 0x0F) }
+}
 
 /// Timer3_Timer 相当: 目標タイム (合計秒) と現在打数・経過秒から 20 マスの色を決める。
 /// 元ソフトは `For i = 0 To Int(diff / step)` で 0..=n を塗るため (diff / step).floor() + 1 マス点灯する。
 fn indicator_cells_for(target_secs: f64, pos: usize, elapsed: f64, ahead_step: f64, behind_step: f64) -> [Color32; 20] {
-    let mut cells = [FACE; 20];
+    let mut cells = [face(); 20];
     let expect = target_secs / LEN as f64 * pos as f64;
     if expect - elapsed < 0.0 {
         // 遅れ: behind_step 秒ごとに 1 マス。10 マスまで黄色、それ以降は赤
         let n = (((elapsed - expect) / behind_step.max(0.1)) as usize + 1).min(20);
         for (i, c) in cells.iter_mut().enumerate().take(n) {
-            *c = if i < 10 { AHEAD_YELLOW } else { RED };
+            *c = if i < 10 { behind_yellow() } else { red() };
         }
     } else {
         // 先行: ahead_step 秒ごとに 1 マス、青
         let n = (((expect - elapsed) / ahead_step.max(0.1)) as usize + 1).min(20);
         for c in cells.iter_mut().take(n) {
-            *c = AHEAD_BLUE;
+            *c = ahead_blue();
         }
     }
     cells
@@ -409,7 +518,7 @@ fn indicator_cells_for(target_secs: f64, pos: usize, elapsed: f64, ahead_step: f
 fn target_message_for(target_secs: f64, tm: f64) -> (String, Color32) {
     let ms = |t: f64| (t * 1000.0).round() as i64;
     if ms(tm) < ms(target_secs) {
-        ("目標達成！".into(), RED)
+        ("目標達成！".into(), red())
     } else {
         (format!("目標まであと {:.3} 秒", (tm - target_secs).max(0.0) + 0.001), Color32::BLACK)
     }
@@ -434,13 +543,13 @@ fn kana_color(t: &crate::engine::Trial, k: usize, done: bool) -> Option<Color32>
         if s == "_" {
             return None;
         }
-        return Some(if t.kana_missed[k] { RED } else { Color32::BLACK });
+        return Some(if t.kana_missed[k] { red() } else { Color32::BLACK });
     }
     if k < t.kpos {
         return Some(TYPED_KANA);
     }
     if k == t.kpos && t.cur_missed {
-        return Some(RED);
+        return Some(red());
     }
     if s == "_" {
         return None;
@@ -477,8 +586,8 @@ mod tests {
 
     #[test]
     fn indicator_matches_vb6_cells() {
-        let blue = AHEAD_BLUE;
-        let yellow = AHEAD_YELLOW;
+        let blue = ahead_blue();
+        let yellow = behind_yellow();
 
         // 目標 40.0 秒、200 打時点の期待経過は 20.0 秒
         // 0.2 秒先行 -> 青 1 マス (0..=0)
@@ -496,7 +605,7 @@ mod tests {
         // 10.5 秒遅れ -> 黄 10 マス + 赤 1 マス
         let c = indicator_cells_for(40.0, 200, 30.5, 0.5, 1.0);
         assert_eq!(c.iter().filter(|&&x| x == yellow).count(), 10);
-        assert_eq!(c.iter().filter(|&&x| x == RED).count(), 1);
+        assert_eq!(c.iter().filter(|&&x| x == red()).count(), 1);
     }
 
     #[test]

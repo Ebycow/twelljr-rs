@@ -11,7 +11,7 @@
 //!
 //! キー操作 (Form_KeyDown): F2 で 通常 → ミス１％以内 → ノーミス を切り替える。
 
-use crate::classic::{Al, FACE, P, romaji_color};
+use crate::classic::{Al, face, P, romaji_color};
 use crate::detail::{button, frame_c, level_font};
 use crate::fonts::{GOTHIC, PGOTHIC};
 use crate::records::{MissFilter, Store};
@@ -215,7 +215,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
         if ui.input(|i| i.viewport().close_requested()) {
             close = true;
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(FACE)).show(ui, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
             if body(app, ui) {
                 close = true;
             }
@@ -242,7 +242,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(CLIENT_W, CLIENT_H), Sense::hover());
     let painter = ui.painter_at(rect);
     let g = P { p: &painter, o: rect.min };
-    g.fill(rect, FACE);
+    g.fill(rect, face());
     let st = &mut app.view.sougou;
     if ui.input(|i| i.key_pressed(egui::Key::F2)) {
         st.view = (st.view + 1) % 3;
@@ -265,7 +265,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         let font = FontId::new(12.0, FontFamily::Name(PGOTHIC.into()));
         let w = g.p.layout_no_wrap(s.to_string(), font, black).size().x;
         let r = at(4350.0, 15.0, 0.0, 180.0);
-        g.fill(Rect::from_min_size(r.min, Vec2::new(w, 14.0)), FACE);
+        g.fill(Rect::from_min_size(r.min, Vec2::new(w, 14.0)), face());
         text(&g, r, s, PGOTHIC, 9.0, black, Al::L, false);
     }
     let time_x = [420.0, 2250.0, 4080.0, 5910.0];
@@ -280,7 +280,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         g.sunken(at(x0, 390.0, 1830.0, 375.0), c);
         text(&g, at(x0 + 60.0, 480.0, 1710.0, 240.0), names[i], GOTHIC, 9.0, Color32::WHITE, Al::C, false);
         let bx = at(x0, 750.0, 1830.0, 1020.0);
-        g.sunken(bx, FACE);
+        g.sunken(bx, face());
         let cell = &sum.cells[i];
         let (t, lv, lv_font) = match cell.time {
             Some(t) if t > 0.0 && t < 999.0 => {
@@ -313,7 +313,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         _ => "ノーミス総合成績",
     };
     frame_c(&g, g.r(fx, fy, 6690.0, 1725.0), Some(cap), black);
-    g.sunken(at(270.0, 360.0, 1335.0, 1110.0), FACE);
+    g.sunken(at(270.0, 360.0, 1335.0, 1110.0), face());
     text(&g, at(420.0, 540.0, 765.0, 180.0), "【ポイント】", PGOTHIC, 9.0, black, Al::L, false);
     let tr = at(390.0, 810.0, 1095.0, 300.0);
     g.sunken(tr, Color32::WHITE);

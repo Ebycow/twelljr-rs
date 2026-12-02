@@ -14,7 +14,7 @@
 //! (Command1_Click / Text1_KeyDown)。半角換算 12 文字を超えると注意を出して閉じない。
 //! OK ボタンはスペースでは押せない (Command1_KeyPress)。
 
-use crate::classic::{Al, FACE, P};
+use crate::classic::{Al, face, P};
 use crate::detail::{button, frame};
 use crate::fonts::{GOTHIC, PGOTHIC};
 use eframe::egui::{self, Color32, FontFamily, FontId, Pos2, Rect, Sense, Vec2};
@@ -160,7 +160,7 @@ pub fn show(d: &mut RankDialog, ctx: &egui::Context) -> Option<Option<String>> {
         if ui.input(|i| i.viewport().close_requested()) {
             result = Some(None);
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(FACE)).show(ui, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
             if body(d, ui) {
                 result = Some(Some(d.memo.clone()));
             }
@@ -184,7 +184,7 @@ fn body(d: &mut RankDialog, ui: &mut egui::Ui) -> bool {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(CLIENT_W, CLIENT_H), Sense::hover());
     let painter = ui.painter_at(rect);
     let g = P { p: &painter, o: rect.min };
-    g.fill(rect, FACE);
+    g.fill(rect, face());
     let navy = bgr(0x400000);
     let enabled = d.memo_enabled();
 
@@ -246,7 +246,7 @@ fn body(d: &mut RankDialog, ui: &mut egui::Ui) -> bool {
 
     // ---- Text1 ----
     let tr = g.r(360.0, 1260.0, 2415.0, 300.0);
-    g.sunken(tr, if enabled { Color32::WHITE } else { FACE });
+    g.sunken(tr, if enabled { Color32::WHITE } else { face() });
     let font = FontId::new(9.75 * 96.0 / 72.0, FontFamily::Name(GOTHIC.into()));
     let te = egui::TextEdit::singleline(&mut d.memo)
         .frame(egui::Frame::NONE)
