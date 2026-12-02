@@ -11,8 +11,10 @@ mod history;
 mod ranking;
 mod records;
 mod settings;
+mod shell;
 mod sougou;
 mod stats;
+mod top99;
 mod views;
 mod words;
 

@@ -167,10 +167,10 @@ impl App {
 
     /// トップ99 をテキストに書き出す
     pub fn export_top99(&mut self) {
-        self.view.info = Some(match self.store.export_top99(self.mode, self.settings.top99_by_date) {
-            Ok(p) => format!("出力しました: {}", p.display()),
-            Err(e) => format!("出力に失敗しました: {e}"),
-        });
+        // 原版は書き出したファイルを開くだけで、メッセージは出さない
+        if let Err(e) = self.store.export_top99(self.mode, self.settings.top99_by_date) {
+            self.view.info = Some(format!("トップ99 の出力に失敗しました: {e}"));
+        }
     }
 
     /// 現在モードの目標タイム合計 (秒、m196 * 8)。自己ベスト系は最新の 1 位記録から毎回算出する

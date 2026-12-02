@@ -369,39 +369,10 @@ impl Store {
         v
     }
 
+    /// トップ99 を JRTOP99 フォルダへ書き出して開く (frmMain.proc_5B2CB4)
     pub fn export_top99(&self, m: Mode, by_date: bool) -> std::io::Result<PathBuf> {
-        let dir = self.dir.join("JR TOP99");
-        std::fs::create_dir_all(&dir)?;
-        let fname = if by_date {
-            format!("TOP99_{}_{}.txt", m.file_key(), Local::now().format("%y%m%d"))
-        } else {
-            format!("TOP99_{}.txt", m.file_key())
-        };
-        let path = dir.join(fname);
-        let mut s = format!("国語Ｒ{} TOP99\r\n\r\n", m.name());
-        s += " No.    Time  Lv   Miss  Lap1   Lap2   Lap3   Lap4   Lap5   Lap6   Lap7   Lap8   Date\r\n";
-        let mut prev_ms = None;
-        let mut rank = 0usize;
-        for (i, r) in self.top(m, 99, MissFilter::All).iter().enumerate() {
-            let t = stats::round_ms(r.time.unwrap());
-            let t_ms = stats::ms(t);
-            if prev_ms != Some(t_ms) {
-                rank = i + 1;
-                prev_ms = Some(t_ms);
-            }
-            s += &format!(
-                "{:>3}  {:>7.3}  {:<3} {:>4}  {}  {}{}\r\n",
-                rank,
-                t,
-                stats::level(t),
-                r.misses,
-                r.laps.iter().map(|l| format!("{:>6.3}", stats::round_ms(*l))).collect::<Vec<_>>().join(" "),
-                r.date.format("%Y/%m/%d %H:%M"),
-                if r.backspace { " *" } else { "" }
-            );
-        }
-        std::fs::write(&path, s)?;
-        Ok(path)
+        let top = self.top(m, 99, MissFilter::All);
+        crate::top99::export(&self.dir, m, &top, by_date.then(|| Local::now().date_naive()))
     }
 }
 
