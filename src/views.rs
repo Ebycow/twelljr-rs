@@ -16,6 +16,7 @@ pub struct ViewState {
     pub settei: crate::nigate::Settei,
     pub detail: crate::detail::State,
     pub reference: crate::reference::State,
+    pub heavy: crate::heavy::State,
     pub info: Option<String>,
     pub title: String,
 }
@@ -315,6 +316,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     }
     crate::ranking::show(app, ctx);
     crate::detail::show(app, ctx);
+    crate::heavy::show(app, ctx);
     crate::sougou::show(app, ctx);
     crate::history::show(app, ctx);
     crate::nigate::show(app, ctx);

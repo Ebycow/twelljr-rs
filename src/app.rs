@@ -37,6 +37,8 @@ pub struct Windows {
     pub kana: bool,
     /// 参考指標一覧 (frmReference)
     pub reference: bool,
+    /// 補足データ (frmHeavy)
+    pub heavy: bool,
     pub settings: bool,
     pub about: bool,
 }
@@ -145,6 +147,15 @@ impl App {
         }
         if app.windows.reference {
             app.open_reference();
+        }
+        if std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "heavy")) {
+            app.open_detail(crate::detail::Kind::Last);
+            if let Some(r) = app.detail.clone() {
+                let title = app.view.detail.kind.title(r.mode);
+                app.view.heavy.open(&r, &title);
+                app.view.heavy.fetch(&app.store, r.mode);
+                app.windows.heavy = true;
+            }
         }
         app.debug_menu = std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "menu"));
         app
@@ -370,6 +381,7 @@ impl App {
             || self.windows.nigate_settei
             || self.windows.kana
             || self.windows.reference
+            || self.windows.heavy
             || self.windows.about
     }
 

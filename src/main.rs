@@ -7,6 +7,7 @@ mod detail;
 mod dialog;
 mod engine;
 mod fonts;
+mod heavy;
 mod history;
 mod kana;
 mod nigate;

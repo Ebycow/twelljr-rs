@@ -448,6 +448,8 @@ pub struct State {
     f7: u8,
     /// F5 で数えた順位 (100 位より下のとき)
     deep: Option<DeepRank>,
+    /// F6: 補足データ (frmHeavy) を開く
+    heavy_req: bool,
 }
 
 /// F5 の結果 (FormD.proc_52B86C)
@@ -538,6 +540,13 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
         app.windows.detail = false;
         app.view.detail.clear();
     }
+    if std::mem::take(&mut app.view.detail.heavy_req)
+        && let Some(r) = &app.detail
+    {
+        let title = app.view.detail.kind.title(r.mode);
+        app.view.heavy.open(r, &title);
+        app.windows.heavy = true;
+    }
 }
 
 /// 中身を描く。OK で閉じるとき true
@@ -571,13 +580,14 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let replaying = replay_n.is_some();
 
     // キー操作 (Form_KeyDown)
-    let (k_r, k_f1, k_f3, k_f4, k_f5, k_f7, k_close) = ui.input(|i| {
+    let (k_r, k_f1, k_f3, k_f4, k_f5, k_f6, k_f7, k_close) = ui.input(|i| {
         (
             i.key_pressed(egui::Key::R),
             i.key_pressed(egui::Key::F1),
             i.key_pressed(egui::Key::F3),
             i.key_pressed(egui::Key::F4),
             i.key_pressed(egui::Key::F5),
+            i.key_pressed(egui::Key::F6),
             i.key_pressed(egui::Key::F7),
             i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::Escape),
         )
@@ -598,6 +608,10 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     // F5: リプレイ中でなく、順位が「- 位」のときだけ
     if k_f5 && !replaying && d.rank.is_none() && st.deep.is_none() {
         st.deep = Some(deep_rank(&app.store, d.mode, d.time));
+    }
+    // F6: リプレイ中でなく、日別履歴が 30 日分以上・TOP100 が埋まっているとき (FormD の KeyDown)
+    if k_f6 && !replaying && crate::heavy::can_open(&app.store, d.mode) {
+        st.heavy_req = true;
     }
     if k_f7 && !replaying {
         st.f7 = (st.f7 + 1) % 3;
