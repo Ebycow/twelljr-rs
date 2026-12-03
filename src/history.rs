@@ -671,7 +671,8 @@ fn rireki_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     }
     g.text(g.r(480.0, 5235.0, 900.0, 180.0), "総通算回数", PGOTHIC, 9.0, BLACK, Al::L, false);
     let total: usize = log.counts.iter().sum();
-    boxed(&g, g.r(1560.0, 5175.0, 855.0, 255.0), WHITE, &total.to_string(), PGOTHIC, 11.25, BLACK, Al::R);
+    // Label2 (総通算回数。高さは 300 twips)
+    boxed(&g, g.r(1560.0, 5175.0, 855.0, 300.0), WHITE, &total.to_string(), PGOTHIC, 11.25, BLACK, Al::R);
 
     // ---- ページ (lblBunshi) ----
     let page = st.off / 15 + 1;
