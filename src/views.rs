@@ -363,7 +363,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     ui.close();
                 }
                 if font_changed {
-                    app.font_paths = crate::fonts::install(ui.ctx(), &app.store.dir(), app.settings.font_set);
+                    app.font_paths = crate::fonts::install(ui.ctx(), app.store.dir(), app.settings.font_set);
                 }
                 if changed {
                     app.save_settings();
@@ -905,8 +905,9 @@ pub fn key_guide(ui: &mut egui::Ui, next: Option<char>, need_bs: bool) {
     fn vb(c: u32) -> Color32 {
         Color32::from_rgb((c & 0xFF) as u8, (c >> 8 & 0xFF) as u8, (c >> 16) as u8)
     }
-    // (文字, 左, 上, 幅, 色) 。色 None はボタンの地の色
-    let mut keys: Vec<(char, &str, f32, f32, f32, Option<u32>)> = Vec::new();
+    // (文字, 表示, 左, 上, 幅, 色) 。色 None はボタンの地の色
+    type Key<'a> = (char, &'a str, f32, f32, f32, Option<u32>);
+    let mut keys: Vec<Key> = Vec::new();
     let finger_num = [0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 7, 7, 7];
     for (i, c) in "1234567890-^\\".chars().enumerate() {
         keys.push((c, "", 240.0 + 300.0 * i as f32, 120.0, 255.0, Some(C[finger_num[i]])));
