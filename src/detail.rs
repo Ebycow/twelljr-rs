@@ -511,6 +511,13 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
         if st.key != Some(key) {
             st.key = Some(key);
             st.data = Data::new(r, &app.store, app.settings.uppercase);
+            // 前回・最高 (と完走直後) は保存した時点の順位を出す。ノーミス・1-4ミスは今の上位 100 から探す
+            // (FormD.Form_Load: g_6300C8 < 2 なら m8844 + 1、それ以外は TimeXXX.log をタイムで検索)
+            if let (Some(d), Some(k)) = (st.data.as_mut(), r.rank_at)
+                && matches!(st.kind, Kind::Auto | Kind::Last | Kind::Best)
+            {
+                d.rank = (k < 100).then_some(k as usize + 1);
+            }
             st.reset_view();
         }
     } else if st.key.is_some() || st.data.is_some() {

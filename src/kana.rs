@@ -591,6 +591,7 @@ mod tests {
             loss_ms: vec![-1; LEN],
             miss_limit: None,
             abort_secs: None,
+            rank_at: None,
             zy_skip: Some(vec![]),
         }
     }

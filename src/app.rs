@@ -324,6 +324,8 @@ impl App {
                 let diff = |i: usize| prev.get(i).map_or(0.0, |&t| (me - t) as f64 / 1000.0);
                 let diff = (diff(0), diff(14));
                 self.shown_time = time;
+                // 保存時点の順位 (frmMain: m324(0).m8844 = g_630048 または g_630048 − g_630049)
+                rec.rank_at = Some(tie.map_or(rank, |k| k - 1).min(100) as u16);
                 let day = crate::history::DayFile { date: rec.date.date(), escape: false };
                 self.store.add(rec.clone());
                 crate::history::write_day_file(&self.store, day);

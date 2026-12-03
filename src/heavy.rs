@@ -508,6 +508,7 @@ mod tests {
             loss_ms: vec![],
             miss_limit: None,
             abort_secs: None,
+            rank_at: None,
             zy_skip: None,
         }
     }
