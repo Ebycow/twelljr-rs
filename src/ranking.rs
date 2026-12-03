@@ -319,9 +319,10 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     // 見出しの帯 (Label1) はボタンより下に描く
     g.sunken(g.r(270.0, 285.0, 9300.0, 390.0), theme);
     g.sunken(g.r(270.0, 4530.0, 8100.0, 345.0), theme);
-    let b1 = button(ui, &g, g.r(360.0, 375.0, 210.0, 210.0), "", false).clicked();
-    let b2 = button(ui, &g, g.r(360.0, 4605.0, 195.0, 195.0), "", false).clicked();
-    let b3 = !first_speed && button(ui, &g, g.r(7725.0, 4605.0, 195.0, 195.0), "", false).clicked();
+    // Command2 / Command3 / Command4 (ToolTipText "表示切替")
+    let b1 = button(ui, &g, g.r(360.0, 375.0, 210.0, 210.0), "", false).on_hover_text("表示切替").clicked();
+    let b2 = button(ui, &g, g.r(360.0, 4605.0, 195.0, 195.0), "", false).on_hover_text("表示切替").clicked();
+    let b3 = !first_speed && button(ui, &g, g.r(7725.0, 4605.0, 195.0, 195.0), "", false).on_hover_text("表示切替").clicked();
     if k1 || b1 {
         st.speed = !st.speed;
     }
