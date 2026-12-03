@@ -68,7 +68,7 @@ impl Kind {
             Kind::FewMiss => "1-4ミス最高記録詳細",
             Kind::NoMiss => "ノーミス最高記録詳細",
         };
-        format!("{k} 〔 {} 〕", m.name())
+        format!("{k} 〔 {} 〕", m.label())
     }
 }
 

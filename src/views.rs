@@ -132,10 +132,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 let has_few = app.store.top(app.mode, 1, MissFilter::OneToFour).first().is_some();
                 let has_nomiss = app.store.top(app.mode, 1, MissFilter::NoMiss).first().is_some();
                 // 見出しはモードごとに変わる (frmMain.proc_557108: mnuTopL / mnuTop99 の Caption)
-                let mode_label = match app.mode {
-                    Mode::Kanji => "漢　字",
-                    m => m.name(),
-                };
+                let mode_label = app.mode.label();
                 if ui.add_enabled(has_any, egui::Button::new(format!("{mode_label}トップ15(T)...             F5"))).clicked() {
                     app.open_top15(false);
                     ui.close();

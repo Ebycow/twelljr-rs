@@ -33,6 +33,14 @@ impl Mode {
         }
     }
 
+    /// 画面に出すモード名 (原版は漢字モードだけ「漢　字」と全角スペースを入れる)
+    pub fn label(self) -> &'static str {
+        match self {
+            Mode::Kanji => "漢\u{3000}字",
+            m => m.name(),
+        }
+    }
+
     pub fn file_key(self) -> &'static str {
         match self {
             Mode::Kihon => "KHJY",

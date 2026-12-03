@@ -209,11 +209,7 @@ impl State {
 }
 
 fn title(mode: Mode) -> String {
-    let name = match mode {
-        Mode::Kanji => "漢\u{3000}字",
-        m => m.name(),
-    };
-    format!("Reference 〔 {name} 〕")
+    format!("Reference 〔 {} 〕", mode.label())
 }
 
 pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {

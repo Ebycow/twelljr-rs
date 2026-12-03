@@ -358,7 +358,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
 
     // ---- 上段の見出し ----
     label(&g, g.r(2640.0, 330.0, 2775.0, 270.0), None, "TOP 15  RANKING", PGOTHIC, 14.25, Color32::WHITE, Al::L, true, false);
-    label(&g, g.r(5940.0, 360.0, 2460.0, 270.0), None, mode.name(), GOTHIC, 11.25, Color32::WHITE, Al::L, true, false);
+    label(&g, g.r(5940.0, 360.0, 2460.0, 270.0), None, mode.label(), GOTHIC, 11.25, Color32::WHITE, Al::L, true, false);
     label(&g, g.r(615.0, 390.0, 315.0, 180.0), None, "[F1]", PGOTHIC, 9.0, Color32::WHITE, Al::L, false, false);
     g.sunken(g.r(270.0, 645.0, 9300.0, 270.0), face());
     let heads: [(f32, &str); 14] = [
@@ -447,7 +447,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
 
     // ---- 下段: TOP Lap 10 ----
     label(&g, g.r(2640.0, 4560.0, 2055.0, 270.0), None, st.lap_view.title(), PGOTHIC, 12.0, Color32::WHITE, Al::L, true, false);
-    label(&g, g.r(4920.0, 4605.0, 1200.0, 195.0), None, mode.name(), GOTHIC, 9.75, Color32::WHITE, Al::L, false, false);
+    label(&g, g.r(4920.0, 4605.0, 1200.0, 195.0), None, mode.label(), GOTHIC, 9.75, Color32::WHITE, Al::L, false, false);
     label(&g, g.r(600.0, 4605.0, 315.0, 180.0), None, "[F2]", PGOTHIC, 9.0, Color32::WHITE, Al::L, false, false);
     if st.lap_view != LapView::FirstSpeed {
         label(&g, g.r(7965.0, 4605.0, 315.0, 180.0), None, "[F3]", PGOTHIC, 9.0, Color32::WHITE, Al::L, false, false);
