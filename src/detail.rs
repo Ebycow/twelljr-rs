@@ -589,7 +589,8 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
             i.key_pressed(egui::Key::F5),
             i.key_pressed(egui::Key::F6),
             i.key_pressed(egui::Key::F7),
-            i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::Escape),
+            // FormD には Cancel ボタンも KeyCode 27 の処理もないので Esc では閉じない
+            i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space),
         )
     });
     let mut toggle_replay = k_r;
