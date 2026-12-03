@@ -457,6 +457,7 @@ impl App {
                         }
                     }
                     Key::F6 if !self.busy() && !self.is_modal() => self.open_sougou(),
+                    Key::F7 if (modifiers.ctrl || modifiers.shift) && self.settings.is_smallest() => {}
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.windows.history = true,
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.shift => self.windows.sessions = true,
                     Key::F7 if !self.busy() && !self.is_modal() => self.windows.daily = true,

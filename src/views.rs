@@ -190,12 +190,14 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     app.open_sougou();
                     ui.close();
                 }
-                for (flag, label) in [
-                    (&mut app.windows.daily, "練習実績(R)                  F7"),
-                    (&mut app.windows.history, "日別練習履歴(D)      Ctrl+F7"),
-                    (&mut app.windows.sessions, "月別起動履歴(M)     Shift+F7"),
+                // 画面サイズ「最小」では日別練習履歴・月別起動履歴が使えない (proc_551C48)
+                let big = !app.settings.is_smallest();
+                for (flag, label, on) in [
+                    (&mut app.windows.daily, "練習実績(R)                  F7", true),
+                    (&mut app.windows.history, "日別練習履歴(D)      Ctrl+F7", big),
+                    (&mut app.windows.sessions, "月別起動履歴(M)     Shift+F7", big),
                 ] {
-                    if ui.button(label).clicked() {
+                    if ui.add_enabled(on, egui::Button::new(label)).clicked() {
                         *flag = true;
                         ui.close();
                     }

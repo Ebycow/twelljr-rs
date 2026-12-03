@@ -208,6 +208,11 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// 文字・画面サイズが原版の「最小」(93.1%) か
+    pub fn is_smallest(&self) -> bool {
+        self.zoom < 0.95
+    }
+
     /// データフォルダの settings.json を読む (なければ既定値)
     pub fn load(dir: &std::path::Path) -> Settings {
         let mut s: Settings = std::fs::read_to_string(dir.join("settings.json"))
