@@ -1426,6 +1426,12 @@ fn show_kidou(app: &mut crate::app::App, ctx: &egui::Context) {
     let st = &mut app.view.history.kidou;
     if !st.open {
         *st = Kidou { open: true, ..Default::default() };
+        // 元の frmKidou.Form_Load は当月の JR起動ログ\yymmBoot.txt がなければ空で作る
+        let dir = app.store.dir().join("JR起動ログ");
+        let path = dir.join(format!("{}Boot.txt", today.format("%y%m")));
+        if !path.exists() && std::fs::create_dir_all(&dir).is_ok() {
+            let _ = std::fs::write(&path, "");
+        }
         st.month = boot_months(&app.store, today)[0];
         st.months.sel = Some(0);
         st.sort = (app.settings.boot_sort as usize).min(4);
