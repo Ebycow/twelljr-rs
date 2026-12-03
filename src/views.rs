@@ -220,12 +220,28 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 });
                 ui.separator();
                 menu(ui, "文字・画面サイズ設定(S)", |ui| {
-                    for (z, l) in [(1.0, "通常 (100%)"), (1.25, "125%"), (1.5, "150%"), (2.0, "200%")] {
+                    // 原版の 5 段階 (mnuPoint(1〜5)。proc_54CD78 などでフォームを 9840×5430 twips の何倍にするか)。
+                    // 「小」が 100%。下の 125% / 150% / 200% は Mac 版で足した倍率
+                    let steps: [(f32, &str); 5] = [
+                        (1.357, "最大(G)  136%"),
+                        (1.286, "大(L)    129%"),
+                        (1.143, "中(M)    114%"),
+                        (1.0, "小(S)    100%"),
+                        (0.931, "最小(A)   93%"),
+                    ];
+                    let mut item = |ui: &mut egui::Ui, z: f32, l: &str| {
                         if ui.button(check((s.zoom - z).abs() < 1e-3, l)).clicked() {
                             s.zoom = z;
                             changed = true;
                             ui.close();
                         }
+                    };
+                    for (z, l) in steps {
+                        item(ui, z, l);
+                    }
+                    ui.separator();
+                    for (z, l) in [(1.25, "125%"), (1.5, "150%"), (2.0, "200%")] {
+                        item(ui, z, l);
                     }
                 });
                 menu(ui, "スキン(L)", |ui| {

@@ -622,7 +622,7 @@ impl App {
     }
 
     fn apply_zoom(&mut self, ctx: &egui::Context) {
-        let z = self.settings.zoom.clamp(1.0, 3.0);
+        let z = self.settings.zoom.clamp(0.9, 3.0); // 原版の「最小」は 93.1%
         if (z - self.applied_zoom).abs() > 1e-3 {
             ctx.set_zoom_factor(z);
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(CLIENT_W * z, (CLIENT_H + 24.0) * z)));
