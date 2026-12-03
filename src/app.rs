@@ -44,6 +44,8 @@ pub struct Windows {
     pub keika: bool,
     /// 目標インジケーター設定 (frmIndicator)
     pub indicator: bool,
+    /// ミス制限設定 (frmMiss)
+    pub miss: bool,
     pub about: bool,
 }
 
@@ -110,6 +112,7 @@ impl App {
                 "daily" => windows.daily = true,
                 "keika" => windows.keika = true,
                 "indicator" => windows.indicator = true,
+                "miss" => windows.miss = true,
                 "history" => windows.history = true,
                 "sessions" => windows.sessions = true,
                 "top15" => windows.top15 = true,
@@ -399,6 +402,7 @@ impl App {
             || self.windows.settings
             || self.windows.keika
             || self.windows.indicator
+            || self.windows.miss
             || self.windows.detail
             || self.windows.top15
             || self.windows.overall

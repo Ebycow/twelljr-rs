@@ -10,8 +10,10 @@ use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Vec2};
 pub struct ViewState {
     /// 経過タイム等表示設定の編集中の値 (経過タイム・ラップ・ミス回数を「表示する」か)。OK で反映
     pub keika_draft: Option<[bool; 3]>,
-    /// 目標インジケーター設定の編集中の値 (Text1 / Text2 の文字列)。OK で反映
-    pub indicator_draft: Option<(String, String)>,
+    /// 目標インジケーター設定の編集中の値 (Text1 / Text2 の文字列、Label3 のエラー文)。OK で反映
+    pub indicator_draft: Option<(String, String, Option<&'static str>)>,
+    /// ミス制限設定の編集中の値 (Text1、Check1、Label2 のエラー文)。OK で反映
+    pub miss_draft: Option<(String, bool, Option<&'static str>)>,
     /// キーのガイドを開いた位置 (開いたときだけメイン画面に合わせる)
     pub key_guide_at: Option<egui::Pos2>,
     pub top: crate::ranking::State,
@@ -336,7 +338,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     ui.close();
                 }
                 if ui.button("ミス制限設定(U)...").clicked() {
-                    app.windows.settings = true;
+                    app.windows.miss = true;
                     ui.close();
                 }
                 if changed {
@@ -407,6 +409,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     settings(app, ctx);
     keika(app, ctx);
     indicator(app, ctx);
+    miss(app, ctx);
     about(app, ctx);
     if let Some(msg) = app.view.info.clone() {
         let mut open = true;
@@ -575,6 +578,29 @@ fn keika(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+/// 設定ダイアログの数値欄の検査 (frmMiss.proc_513874 / frmIndicator.proc_51A780):
+/// 文字数が多過ぎる・空・範囲外ならエラー。数値でなければ「数値を入れてください。」
+fn check_num(t: &str, max_len: usize, lo: f64, hi: f64, range_msg: &'static str) -> Result<f64, &'static str> {
+    let n = t.chars().count();
+    match t.trim().parse::<f64>() {
+        Err(_) => Err("数値を入れてください。"),
+        Ok(v) if n > max_len || n < 1 || v < lo || v > hi => Err(range_msg),
+        Ok(v) => Ok(v),
+    }
+}
+
+/// 説明の行 (Label2 / Label3)。エラー時は赤 (ForeColor 255) でエラー文に変わる。通常は &H800000 (紺)
+fn hint(ui: &mut egui::Ui, normal: &str, err: Option<&str>) {
+    let (t, c) = match err {
+        Some(e) => (e, Color32::from_rgb(0xFF, 0, 0)),
+        None => (normal, Color32::from_rgb(0, 0, 0x80)),
+    };
+    ui.label(RichText::new(t).color(c));
+}
+
+const INDICATOR_RANGE: &str = "0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。";
+const MISS_RANGE: &str = "0回 ～ 99回の間で設定してください。";
+
 /// 目標インジケーター設定 (frmIndicator): 1 ブロックが目標との差何秒か (0.1〜2.0 秒、小数第 1 位まで)
 fn indicator(app: &mut App, ctx: &egui::Context) {
     if !app.windows.indicator {
@@ -585,8 +611,7 @@ fn indicator(app: &mut App, ctx: &egui::Context) {
     let d = app
         .view
         .indicator_draft
-        .get_or_insert_with(|| (format!("{:.1}", s.indicator_ahead_step), format!("{:.1}", s.indicator_behind_step)));
-    let parse = |t: &str| t.trim().parse::<f64>().ok().filter(|v| (0.1..=2.0).contains(v)).map(|v| (v * 10.0).round() / 10.0);
+        .get_or_insert_with(|| (format!("{:.1}", s.indicator_ahead_step), format!("{:.1}", s.indicator_behind_step), None));
     let mut result = None;
     egui::Window::new("目標インジケーター設定")
         .collapsible(false)
@@ -597,7 +622,7 @@ fn indicator(app: &mut App, ctx: &egui::Context) {
             ui.label("目標インジケーターによって、目標スピードと現在のスピードとの差をリアルタイムで確認することができます。");
             ui.label("インジケーターの１ブロックが、目標との差何秒に相当するかを設定します。");
             egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.label(RichText::new("0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。").color(Color32::from_rgb(0, 0, 0x80)));
+                hint(ui, INDICATOR_RANGE, d.2);
                 // Shape1: 先行は青 4 マス、遅れは黄 2 マス + 赤 2 マス (frmIndicator の見本)
                 let blocks = |ui: &mut egui::Ui, cols: [Color32; 4]| {
                     let (r, _) = ui.allocate_exact_size(Vec2::new(40.0, 10.0), Sense::hover());
@@ -631,17 +656,75 @@ fn indicator(app: &mut App, ctx: &egui::Context) {
         });
     match result {
         Some(true) => {
-            if let (Some(a), Some(b)) = (parse(&d.0), parse(&d.1)) {
-                app.settings.indicator_ahead_step = a;
-                app.settings.indicator_behind_step = b;
-                app.save_settings();
-                app.windows.indicator = false;
-            } else {
-                // 範囲外は閉じずに入力し直してもらう
-                app.view.info = Some("0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。".to_string());
+            // Text1 を確かめて保存してから Text2 (原版も Text1 だけ先に g_6300A4 へ入る)
+            match check_num(&d.0, 3, 0.1, 2.0, INDICATOR_RANGE) {
+                Err(e) => {
+                    d.0.clear();
+                    d.2 = Some(e);
+                }
+                Ok(a) => {
+                    app.settings.indicator_ahead_step = (a * 10.0).round() / 10.0;
+                    match check_num(&d.1, 3, 0.1, 2.0, INDICATOR_RANGE) {
+                        Err(e) => {
+                            d.1.clear();
+                            d.2 = Some(e);
+                        }
+                        Ok(b) => {
+                            app.settings.indicator_behind_step = (b * 10.0).round() / 10.0;
+                            app.windows.indicator = false;
+                        }
+                    }
+                    app.save_settings();
+                }
             }
         }
         Some(false) => app.windows.indicator = false,
+        None => {}
+    }
+}
+
+/// ミス制限設定 (frmMiss): ミスできる回数の上限 (0〜99) と BackSpace を使うか
+fn miss(app: &mut App, ctx: &egui::Context) {
+    if !app.windows.miss {
+        app.view.miss_draft = None;
+        return;
+    }
+    let s = &app.settings;
+    let d = app.view.miss_draft.get_or_insert_with(|| (s.miss_limit.to_string(), s.backspace_mode, None));
+    let mut result = None;
+    egui::Window::new("ミス制限設定")
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .show(ctx, |ui| {
+            ui.set_width(270.0);
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.label("ミスできる回数の上限を設定します。");
+                hint(ui, MISS_RANGE, d.2);
+                ui.horizontal(|ui| {
+                    ui.label("デフォルトは 99回です。");
+                    ui.add(egui::TextEdit::singleline(&mut d.0).desired_width(45.0));
+                    ui.label("回");
+                });
+            });
+            ui.checkbox(&mut d.1, "ミスした時 [BackSpace] を使用します。");
+            ui.add_space(6.0);
+            result = ok_cancel(ui);
+        });
+    match result {
+        Some(true) => match check_num(&d.0, 2, 0.0, 99.0, MISS_RANGE) {
+            Err(e) => {
+                d.0.clear();
+                d.2 = Some(e);
+            }
+            Ok(v) => {
+                app.settings.miss_limit = v as u32;
+                app.settings.backspace_mode = d.1;
+                app.save_settings();
+                app.windows.miss = false;
+            }
+        },
+        Some(false) => app.windows.miss = false,
         None => {}
     }
 }
@@ -717,5 +800,21 @@ pub fn key_guide(ui: &mut egui::Ui, next: Option<char>, need_bs: bool) {
             let fid = FontId::new(9.0 * 96.0 / 72.0, egui::FontFamily::Name(crate::fonts::PGOTHIC.into()));
             p.text(r.center(), Align2::CENTER_CENTER, text, fid, if hit { Color32::WHITE } else { Color32::BLACK });
         }
+    }
+}
+
+#[cfg(test)]
+mod check_num_tests {
+    use super::*;
+    #[test]
+    fn check_num_like_original() {
+        assert_eq!(check_num("99", 2, 0.0, 99.0, MISS_RANGE), Ok(99.0));
+        assert_eq!(check_num("100", 2, 0.0, 99.0, MISS_RANGE), Err(MISS_RANGE));
+        assert_eq!(check_num("ab", 2, 0.0, 99.0, MISS_RANGE), Err("数値を入れてください。"));
+        assert_eq!(check_num("", 2, 0.0, 99.0, MISS_RANGE), Err("数値を入れてください。"));
+        assert_eq!(check_num("0.5", 3, 0.1, 2.0, INDICATOR_RANGE), Ok(0.5));
+        // 3 文字を超える (小数第 2 位) は範囲外の扱い
+        assert_eq!(check_num("0.55", 3, 0.1, 2.0, INDICATOR_RANGE), Err(INDICATOR_RANGE));
+        assert_eq!(check_num("2.1", 3, 0.1, 2.0, INDICATOR_RANGE), Err(INDICATOR_RANGE));
     }
 }
