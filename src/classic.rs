@@ -308,10 +308,14 @@ impl App {
         if let Some(t) = t {
             if !counting {
                 for (k, s) in t.kana.iter().enumerate().take(264) {
-                    let r = g.r(300.0 + 210.0 * (k % 44) as f32, 945.0 + 240.0 * (k / 44) as f32, 225.0, 225.0);
+                    // lblKana(0〜263): 幅 240 (行末だけ 225)・中央寄せ。Start_Click で
+                    // み・の・ぬ・か・ふ・へ・が・ぶ・べ だけ Alignment = 0 (左寄せ) にする
+                    let w = if k % 44 == 43 { 225.0 } else { 240.0 };
+                    let r = g.r(300.0 + 210.0 * (k % 44) as f32, 945.0 + 240.0 * (k / 44) as f32, w, 225.0);
+                    let al = if ["み", "の", "ぬ", "か", "ふ", "へ", "が", "ぶ", "べ"].contains(&s.as_str()) { Al::L } else { Al::C };
                     let c = kana_color(t, k, done);
                     if let Some(c) = c {
-                        g.text(r, s, PGOTHIC, 11.0, c, Al::L, false);
+                        g.text(r, s, PGOTHIC, 11.0, c, al, false);
                     }
                 }
             }
