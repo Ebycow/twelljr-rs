@@ -162,7 +162,8 @@
 - Rust対象: `src/views.rs`（または新規 `src/key_guide.rs`）, `src/app.rs`
 - 作業内容:
   - [ ] メイン画面内の `egui::Window` ではなく、メイン画面直下に配置される独立 Viewport ウィンドウ（最前面・フォーカス奪取しない）として実装する
-  - [ ] 省略されている `\`・`\_`・左右 Shift キーを含む全 52 キー配列および元ソフトの指別配色を再現する
+  - [x] 省略されている `\`・`\_`・左右 Shift キーを含む全 52 キー配列および元ソフトの指別配色を再現する（forms.txt の Key(0〜51) の位置・幅・BackColor をそのまま使う。スクラッチの架空データで表示を確認済み）
+  - [ ] Shift が要る文字で左右 Shift (Key 48 / 49) を点ける（`Module1.proc_52F7B4` の判定が未解析）
   - [x] `key_guide_miss_only` + `backspace_mode` でミスしたとき、「ミスした文字キー」と「`BS` キー」の両方を赤く点灯させる（pseudo.txt L9892-9903。全文字ガイドでも BS 待ちの間は文字キーを消さない。Shift キー (Key 48/49) の点灯は 52 キー配列の項目と一緒に）
 
 ### [B-09] 設定ダイアログ群の個別化・元 UI 再現 (`frmSetting` / `frmIndicator` / `frmMiss` / `frmKeikaTime` / `frmKeikoku`)

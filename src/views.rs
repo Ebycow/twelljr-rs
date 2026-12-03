@@ -484,49 +484,48 @@ fn about(app: &mut App, ctx: &egui::Context) {
 }
 
 /// キーのガイド: 次に打つキー (または BackSpace 待ち時の BS) を強調表示
+/// キーのガイド (KeyGuid)。キーの位置・大きさ・指別の色は forms.txt の Key(0〜51) のまま (twips)
 pub fn key_guide(ui: &mut egui::Ui, next: Option<char>, need_bs: bool) {
-    const ROWS: [&str; 4] = ["1234567890-^", "qwertyuiop@[", "asdfghjkl;:]", "zxcvbnm,./"];
-    // 指: 0=左小 1=左薬 2=左中 3=左人 4=右人 5=右中 6=右薬 7=右小
-    fn finger(c: char) -> usize {
-        match c {
-            '1' | 'q' | 'a' | 'z' => 0,
-            '2' | 'w' | 's' | 'x' => 1,
-            '3' | 'e' | 'd' | 'c' => 2,
-            '4' | '5' | 'r' | 't' | 'f' | 'g' | 'v' | 'b' => 3,
-            '6' | '7' | 'y' | 'u' | 'h' | 'j' | 'n' | 'm' => 4,
-            '8' | 'i' | 'k' | ',' => 5,
-            '9' | 'o' | 'l' | '.' => 6,
-            _ => 7,
-        }
+    // 指別の色 (VB の &H00BBGGRR)
+    const C: [u32; 8] = [0xBAF0F3, 0xA7F1C1, 0xCDE191, 0xD3BA89, 0xF4AEDE, 0x80C0FF, 0xA7B6EF, 0xCEADFC];
+    fn vb(c: u32) -> Color32 {
+        Color32::from_rgb((c & 0xFF) as u8, (c >> 8 & 0xFF) as u8, (c >> 16) as u8)
     }
-    let colors = [
-        Color32::from_rgb(255, 200, 200),
-        Color32::from_rgb(255, 230, 180),
-        Color32::from_rgb(255, 255, 180),
-        Color32::from_rgb(200, 255, 200),
-        Color32::from_rgb(190, 235, 255),
-        Color32::from_rgb(210, 210, 255),
-        Color32::from_rgb(240, 200, 255),
-        Color32::from_rgb(230, 230, 230),
-    ];
-    let k = 30.0f32;
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(14.5 * k, 5.0 * k), Sense::hover());
-    let p = ui.painter();
-    let next = next.map(|c| if c == '_' { ' ' } else { c });
-    for (r, row) in ROWS.iter().enumerate() {
-        for (i, c) in row.chars().enumerate() {
-            let pos = rect.min + Vec2::new(r as f32 * k * 0.5 + i as f32 * k, r as f32 * k);
-            let rr = egui::Rect::from_min_size(pos, Vec2::new(k - 3.0, k - 3.0));
-            let hit = next == Some(c);
-            p.rect_filled(rr, 3.0, if hit { RED } else { colors[finger(c)] });
-            p.text(rr.center(), Align2::CENTER_CENTER, c.to_ascii_uppercase().to_string(), FontId::monospace(14.0), if hit { Color32::WHITE } else { Color32::BLACK });
-        }
+    // (文字, 左, 上, 幅, 色) 。色 None はボタンの地の色
+    let mut keys: Vec<(char, &str, f32, f32, f32, Option<u32>)> = Vec::new();
+    let finger_num = [0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 7, 7, 7];
+    for (i, c) in "1234567890-^\\".chars().enumerate() {
+        keys.push((c, "", 240.0 + 300.0 * i as f32, 120.0, 255.0, Some(C[finger_num[i]])));
     }
-    // BackSpace キー (右端)
-    let bs = egui::Rect::from_min_size(rect.min + Vec2::new(12.0 * k, 0.0), Vec2::new(2.2 * k, k - 3.0));
-    p.rect_filled(bs, 3.0, if need_bs { RED } else { colors[7] });
-    p.text(bs.center(), Align2::CENTER_CENTER, "BS", FontId::monospace(13.0), if need_bs { Color32::WHITE } else { Color32::BLACK });
+    let finger_row = [0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 7, 7];
+    for (i, c) in "qwertyuiop@[".chars().enumerate() {
+        keys.push((c, "", 360.0 + 300.0 * i as f32, 420.0, 255.0, Some(C[finger_row[i]])));
+    }
+    for (i, c) in "asdfghjkl;:]".chars().enumerate() {
+        keys.push((c, "", 480.0 + 300.0 * i as f32, 720.0, 255.0, Some(C[finger_row[i]])));
+    }
+    // Key(47) は「ろ」(\_) のキーで表示なし
+    for (i, c) in "zxcvbnm,./\u{0}".chars().enumerate() {
+        keys.push((c, if c == '\u{0}' { " " } else { "" }, 600.0 + 300.0 * i as f32, 1020.0, 255.0, Some(C[finger_row[i]])));
+    }
+    keys.push(('\u{1}', " ", 120.0, 1020.0, 435.0, None)); // 左 Shift (Key 48)
+    keys.push(('\u{1}', " ", 3900.0, 1020.0, 435.0, None)); // 右 Shift (Key 49)
+    keys.push((' ', " ", 1800.0, 1320.0, 855.0, None)); // スペース (Key 50)
+    keys.push(('\u{8}', "BS", 4140.0, 120.0, 360.0, Some(0xFFFFFF))); // Key 51
 
-    let sp = egui::Rect::from_min_size(rect.min + Vec2::new(3.0 * k, 4.0 * k), Vec2::new(6.0 * k, k - 3.0));
-    p.rect_filled(sp, 3.0, if next == Some(' ') { RED } else { Color32::from_gray(230) });
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(4620.0 / 15.0, 1665.0 / 15.0), Sense::hover());
+    let p = ui.painter();
+    let face = Color32::from_rgb(0xF0, 0xF0, 0xF0);
+    let next = next.map(|c| if c == '_' { ' ' } else { c });
+    for (c, label, x, y, w, col) in keys {
+        let r = egui::Rect::from_min_size(rect.min + Vec2::new(x / 15.0, y / 15.0), Vec2::new(w / 15.0, 255.0 / 15.0));
+        let hit = if c == '\u{8}' { need_bs } else { next == Some(c) };
+        p.rect_filled(r, 0.0, if hit { RED } else { col.map_or(face, vb) });
+        p.rect_stroke(r, 0.0, egui::Stroke::new(1.0, Color32::from_gray(110)), egui::StrokeKind::Inside);
+        let text = if label.is_empty() { c.to_ascii_uppercase().to_string() } else { label.trim().to_string() };
+        if !text.is_empty() {
+            let fid = FontId::new(9.0 * 96.0 / 72.0, egui::FontFamily::Name(crate::fonts::PGOTHIC.into()));
+            p.text(r.center(), Align2::CENTER_CENTER, text, fid, if hit { Color32::WHITE } else { Color32::BLACK });
+        }
+    }
 }
