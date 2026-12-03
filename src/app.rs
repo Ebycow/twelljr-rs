@@ -2,7 +2,7 @@
 
 use crate::classic::{CLIENT_H, CLIENT_W, FlowBox, Skin, face};
 use crate::engine::{EngineOpts, KeyIn, Outcome, State, Trial};
-use crate::records::{Store, TrialRecord};
+use crate::records::{MissFilter, Store, TrialRecord};
 use crate::settings::Settings;
 use crate::words::{Mode, WordDb};
 use eframe::egui::{self, Color32, Key};
@@ -184,6 +184,11 @@ impl App {
     pub fn open_nigate_settei(&mut self) {
         self.view.settei.open(self.settings.weak_threshold);
         self.windows.nigate_settei = true;
+    }
+
+    /// 現在モードに条件に合う完走記録があるか (結果表示メニューの有効・無効と同じ条件)
+    pub fn has_record(&self, f: MissFilter) -> bool {
+        !self.store.top(self.mode, 1, f).is_empty()
     }
 
     /// トップ99 をテキストに書き出す
@@ -373,7 +378,9 @@ impl App {
                         };
                         self.set_mode(m);
                     }
-                    // 結果表示メニューのショートカット (frmMain のメニュー定義の Shortcut)
+                    // 結果表示メニューのショートカット (frmMain のメニュー定義の Shortcut)。
+                    // メニューが無効 (記録なし) のときはショートカットも効かない
+                    Key::F5 if !self.has_record(MissFilter::All) && !self.windows.top15 => {}
                     Key::F5 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.export_top99(),
                     Key::F5 if !self.busy() && (!self.is_modal() || self.windows.top15) => {
                         if self.windows.top15 {
@@ -389,12 +396,15 @@ impl App {
                     Key::N if !self.busy() && modifiers.ctrl && !self.is_modal() => self.open_nigate(),
                     Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !self.is_modal() => {
                         use crate::detail::Kind;
-                        self.open_detail(match key {
-                            Key::S => Kind::Last,
-                            Key::B => Kind::Best,
-                            Key::F => Kind::FewMiss,
-                            _ => Kind::NoMiss,
-                        });
+                        let (k, f) = match key {
+                            Key::S => (Kind::Last, MissFilter::All),
+                            Key::B => (Kind::Best, MissFilter::All),
+                            Key::F => (Kind::FewMiss, MissFilter::OneToFour),
+                            _ => (Kind::NoMiss, MissFilter::NoMiss),
+                        };
+                        if self.has_record(f) {
+                            self.open_detail(k);
+                        }
                     }
                     _ => {}
                 },
