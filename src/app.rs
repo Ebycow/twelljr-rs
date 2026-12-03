@@ -55,8 +55,10 @@ pub struct App {
     go: Option<Instant>,
     /// GO 時点の壁時計 (原版 m576 = VB の Timer 関数)。完走時に計測時計とのずれを調べる
     go_wall: Option<std::time::SystemTime>,
-    /// 中断メッセージ (frmKeikoku)
+    /// 中断メッセージ (frmKeikoku) と MsgBox
     pub message: Option<String>,
+    /// message が frmKeikoku (中断の警告。文字が赤) なら true、MsgBox なら false
+    message_keikoku: bool,
     /// 完了後の順位ダイアログ (frmDialog)
     pub rank_dialog: Option<crate::dialog::RankDialog>,
     /// 前回入力したメモ (g_630078)。次のダイアログの入力欄に入れておく
@@ -124,6 +126,7 @@ impl App {
             countdown_start: None,
             go: None,
             go_wall: None,
+            message_keikoku: false,
             message: None,
             rank_dialog: None,
             last_memo: String::new(),
@@ -311,6 +314,7 @@ impl App {
                     self.reset_screen();
                     self.go = None;
                     self.message = Some("動作が不安定になっています。記録の保存に失敗しました。".to_string());
+                    self.message_keikoku = false;
                     return;
                 }
                 // 順位 (frmMain.proc_543D18): 同タイムは前の記録の後ろに入る
@@ -358,6 +362,7 @@ impl App {
                 self.go = None;
                 if r != crate::engine::AbortReason::User {
                     self.message = Some(r.message());
+                    self.message_keikoku = true;
                 }
                 return;
             }
@@ -514,7 +519,9 @@ impl App {
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                 .show(ctx, |ui| {
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new(&msg).size(15.0));
+                    // frmKeikoku の Label1: ＭＳ Ｐゴシック 9.75pt、ForeColor &H000000C0 (赤)
+                    let text = egui::RichText::new(&msg).size(9.75 * 96.0 / 72.0).family(egui::FontFamily::Name(crate::fonts::PGOTHIC.into()));
+                    ui.label(if self.message_keikoku { text.color(egui::Color32::from_rgb(0xC0, 0, 0)) } else { text });
                     ui.add_space(8.0);
                     ui.vertical_centered(|ui| {
                         if ui.button("   OK   ").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
@@ -524,6 +531,7 @@ impl App {
                 });
             if close {
                 self.message = None;
+                self.message_keikoku = false;
                 if self.quit_on_ok {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -536,6 +544,7 @@ impl App {
             self.quit_pending = false;
             self.quit_on_ok = true;
             self.message = Some("終了します。".to_string());
+            self.message_keikoku = false;
         }
         if let Some(d) = &mut self.rank_dialog
             && let Some(opt_memo) = crate::dialog::show(d, ctx)
