@@ -1057,10 +1057,16 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
 
     // ---- List1 ----
     let help_text: Vec<String> = HELP.iter().map(|s| s.to_string()).collect();
-    let items = if st.help { &help_text } else { &lst.text };
-    let o1 = listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 2760.0), items, GOTHIC, 9.0, &mut st.list, st.focus == 1, "list1");
-    if o1.clicked {
-        st.focus = 1;
+    if st.help {
+        // ? ボタン (Command2_Click): List1.Enabled = False にしてヘルプ文に入れ替えるだけ。
+        // 選択中の記録は覚えたままで、下の個別記録欄もそのまま
+        let mut dummy = ListState::default();
+        listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 2760.0), &help_text, GOTHIC, 9.0, &mut dummy, false, "list1help");
+    } else {
+        let o1 = listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 2760.0), &lst.text, GOTHIC, 9.0, &mut st.list, st.focus == 1, "list1");
+        if o1.clicked {
+            st.focus = 1;
+        }
     }
 
     // ---- Average (Label12 / Label13 / Label14) ----
@@ -1092,7 +1098,9 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     g.text(g.r(300.0, 3810.0, 1335.0, 180.0), "日別履歴ファイル", PGOTHIC, 9.0, DARK, Al::L, false);
     if button(ui, &g, g.r(1680.0, 3780.0, 240.0, 240.0), "?", false).clicked() {
         st.help = true;
-        st.list = ListState::default();
+        if st.focus == 1 {
+            st.focus = 0;
+        }
     }
     let labels: Vec<String> = files.iter().map(|f| f.label()).collect();
     st.files.sel = st.file.and_then(|f| files.iter().position(|x| *x == f)).filter(|_| st.files.sel.is_some());
@@ -1138,7 +1146,7 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     g.fill(g.r(3240.0, 3765.0, 3600.0, 300.0), GRAY_BOX);
     g.fill(g.r(7020.0, 3765.0, 1200.0, 300.0), WHITE);
     g.fill(g.r(8340.0, 3765.0, 1200.0, 300.0), WHITE);
-    let sel = (!st.help).then(|| st.list.sel.and_then(|k| lst.order.get(k).copied())).flatten();
+    let sel = st.list.sel.and_then(|k| lst.order.get(k).copied());
     let line = sel.map(|i| &st.lines[i]);
     let total = st.lines.len();
     let no = sel.map_or(0, |i| i + 1);
