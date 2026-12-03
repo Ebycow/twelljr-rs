@@ -572,8 +572,23 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        // 計測中に閉じたら、やり直しと同じく中断として数える (frmMain.Form_Unload: Timer1 が動いていれば proc_52C9B0)
+        if self.busy() {
+            self.abort();
+        }
         self.store.current_session.esc_saved = self.settings.save_aborted;
         self.store.save_session();
+        // 元と同じく JR起動ログ\yymmBoot.txt に 1 行足す (失敗しても終了は続ける)
+        let s = &self.store.current_session;
+        let line = crate::history::boot_line(s, s.done_secs);
+        let dir = self.data_dir.join("JR起動ログ");
+        if std::fs::create_dir_all(&dir).is_ok() {
+            use std::io::Write;
+            let path = dir.join(format!("{}Boot.txt", s.end.format("%y%m")));
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = write!(f, "{line}\r\n");
+            }
+        }
         self.save_settings();
     }
 }
