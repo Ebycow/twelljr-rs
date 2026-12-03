@@ -90,11 +90,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, data_dir: PathBuf) -> Self {
         let font_paths = crate::fonts::install(&cc.egui_ctx, &data_dir);
         cc.egui_ctx.set_theme(egui::Theme::Light);
-        let mut settings: Settings = std::fs::read_to_string(data_dir.join("settings.json"))
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
-        settings.migrate();
+        let settings = Settings::load(&data_dir);
         apply_skin(&cc.egui_ctx, settings.skin);
         let store = Store::open(data_dir.clone());
         // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall,kana で起動時にその画面を開く
@@ -665,6 +661,11 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.apply_zoom(&ctx);
+        // 終了時に保存する位置 (拡大率 1 の論理座標にしておく)
+        if let Some(r) = ctx.input(|i| i.viewport().outer_rect) {
+            let z = ctx.zoom_factor();
+            self.settings.window_pos = Some([r.min.x * z, r.min.y * z]);
+        }
         self.update_title(&ctx);
         egui::Panel::top("menu").show(ui, |ui| {
             crate::views::menu_bar(self, ui);

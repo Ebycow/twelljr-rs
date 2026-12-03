@@ -152,6 +152,8 @@ pub struct Settings {
     pub show_detail: bool,
     /// 画面の拡大率
     pub zoom: f32,
+    /// メイン画面の位置 (前回終了したときの左上。拡大率 1 の論理座標)。元の frmMain は Left / Top を保存する
+    pub window_pos: Option<[f32; 2]>,
     /// 記録詳細の [F1] 表示切替 (g_6300D0(5)): 0 = 語句, 1 = グラフ, 2 = 速度メーター
     pub detail_view: u8,
     /// 記録詳細の平均を 秒/打 で表示 (g_6300D0(100) = 1)。false は 打/秒 [F3]
@@ -194,6 +196,7 @@ impl Default for Settings {
             flow_box: true,
             show_detail: true,
             zoom: 1.0,
+            window_pos: None,
             detail_view: 0,
             detail_per_key: false,
             detail_stability: false,
@@ -205,6 +208,16 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// データフォルダの settings.json を読む (なければ既定値)
+    pub fn load(dir: &std::path::Path) -> Settings {
+        let mut s: Settings = std::fs::read_to_string(dir.join("settings.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        s.migrate();
+        s
+    }
+
     /// 旧形式 (target_label / target_lap) で保存された設定をモード別の targets へ移行する
     pub fn migrate(&mut self) {
         if self.targets.is_empty() && !self.legacy_target_label.is_empty() {
