@@ -8,6 +8,10 @@ use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Vec2};
 
 #[derive(Default)]
 pub struct ViewState {
+    /// 経過タイム等表示設定の編集中の値 (経過タイム・ラップ・ミス回数を「表示する」か)。OK で反映
+    pub keika_draft: Option<[bool; 3]>,
+    /// 目標インジケーター設定の編集中の値 (Text1 / Text2 の文字列)。OK で反映
+    pub indicator_draft: Option<(String, String)>,
     /// キーのガイドを開いた位置 (開いたときだけメイン画面に合わせる)
     pub key_guide_at: Option<egui::Pos2>,
     pub top: crate::ranking::State,
@@ -314,8 +318,17 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     }
                 });
                 ui.separator();
+                // mnuQQ の下: 経過タイム等表示設定 / ローマ字表示設定 / 目標インジケーター設定
+                if ui.button("経過タイム等表示設定(Q)...").clicked() {
+                    app.windows.keika = true;
+                    ui.close();
+                }
                 if ui.button("ローマ字表示設定(R)...").clicked() {
                     app.windows.settings = true;
+                    ui.close();
+                }
+                if ui.button("目標インジケーター設定(M)...").clicked() {
+                    app.windows.indicator = true;
                     ui.close();
                 }
                 if ui.button("苦手語句設定(N)...").clicked() {
@@ -392,6 +405,8 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     crate::kana::show(app, ctx);
     crate::reference::show(app, ctx);
     settings(app, ctx);
+    keika(app, ctx);
+    indicator(app, ctx);
     about(app, ctx);
     if let Some(msg) = app.view.info.clone() {
         let mut open = true;
@@ -491,6 +506,144 @@ fn settings(app: &mut App, ctx: &egui::Context) {
         app.save_settings();
     }
     app.windows.settings = open;
+}
+
+/// OK / キャンセルの行。Enter は OK、Esc はキャンセル (Command2 が Cancel ボタン)
+fn ok_cancel(ui: &mut egui::Ui) -> Option<bool> {
+    let mut r = None;
+    ui.horizontal(|ui| {
+        ui.add_space(60.0);
+        if ui.add_sized([65.0, 25.0], egui::Button::new("OK")).clicked() {
+            r = Some(true);
+        }
+        ui.add_space(14.0);
+        if ui.add_sized([65.0, 25.0], egui::Button::new("ｷｬﾝｾﾙ")).clicked() {
+            r = Some(false);
+        }
+    });
+    if r.is_none() {
+        ui.input(|i| {
+            if i.key_pressed(egui::Key::Escape) {
+                r = Some(false);
+            } else if i.key_pressed(egui::Key::Enter) {
+                r = Some(true);
+            }
+        });
+    }
+    r
+}
+
+/// 経過タイム等表示設定 (frmKeikaTime): 経過タイム・経過ラップタイム・経過ミス回数を「表示する / 表示しない」
+fn keika(app: &mut App, ctx: &egui::Context) {
+    if !app.windows.keika {
+        app.view.keika_draft = None;
+        return;
+    }
+    let s = &app.settings;
+    let d = app.view.keika_draft.get_or_insert([!s.hide_elapsed, !s.hide_laps, !s.hide_misses]);
+    let mut result = None;
+    egui::Window::new("経過タイム等表示設定")
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .show(ctx, |ui| {
+            for (k, title) in ["経過タイム", "経過ラップタイム", "経過ミス回数"].iter().enumerate() {
+                egui::Frame::group(ui.style()).show(ui, |ui| {
+                    ui.set_width(190.0);
+                    ui.label(*title);
+                    ui.horizontal(|ui| {
+                        ui.add_space(12.0);
+                        ui.radio_value(&mut d[k], true, "表示する");
+                        ui.add_space(20.0);
+                        ui.radio_value(&mut d[k], false, "表示しない");
+                    });
+                });
+            }
+            ui.add_space(6.0);
+            result = ok_cancel(ui);
+        });
+    if let Some(ok) = result {
+        if ok {
+            let [a, b, c] = *d;
+            app.settings.hide_elapsed = !a;
+            app.settings.hide_laps = !b;
+            app.settings.hide_misses = !c;
+            app.save_settings();
+        }
+        app.windows.keika = false;
+        app.view.keika_draft = None;
+    }
+}
+
+/// 目標インジケーター設定 (frmIndicator): 1 ブロックが目標との差何秒か (0.1〜2.0 秒、小数第 1 位まで)
+fn indicator(app: &mut App, ctx: &egui::Context) {
+    if !app.windows.indicator {
+        app.view.indicator_draft = None;
+        return;
+    }
+    let s = &app.settings;
+    let d = app
+        .view
+        .indicator_draft
+        .get_or_insert_with(|| (format!("{:.1}", s.indicator_ahead_step), format!("{:.1}", s.indicator_behind_step)));
+    let parse = |t: &str| t.trim().parse::<f64>().ok().filter(|v| (0.1..=2.0).contains(v)).map(|v| (v * 10.0).round() / 10.0);
+    let mut result = None;
+    egui::Window::new("目標インジケーター設定")
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .show(ctx, |ui| {
+            ui.set_width(270.0);
+            ui.label("目標インジケーターによって、目標スピードと現在のスピードとの差をリアルタイムで確認することができます。");
+            ui.label("インジケーターの１ブロックが、目標との差何秒に相当するかを設定します。");
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.label(RichText::new("0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。").color(Color32::from_rgb(0, 0, 0x80)));
+                // Shape1: 先行は青 4 マス、遅れは黄 2 マス + 赤 2 マス (frmIndicator の見本)
+                let blocks = |ui: &mut egui::Ui, cols: [Color32; 4]| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::new(40.0, 10.0), Sense::hover());
+                    for (i, c) in cols.iter().enumerate() {
+                        let b = egui::Rect::from_min_size(r.min + Vec2::new(10.0 * i as f32, 0.0), Vec2::splat(9.0));
+                        ui.painter().rect_filled(b, 0.0, *c);
+                        ui.painter().rect_stroke(b, 0.0, egui::Stroke::new(1.0, Color32::from_gray(0x80)), egui::StrokeKind::Inside);
+                    }
+                };
+                let blue = Color32::from_rgb(0, 0, 0xFF);
+                let (yellow, red) = (Color32::from_rgb(0xFF, 0xFF, 0), Color32::from_rgb(0xFF, 0, 0));
+                for (k, label, cols, def) in [
+                    (0, "目標を上回っている場合", [blue; 4], "（デフォルトは 0.5秒）"),
+                    (1, "目標を下回っている場合", [yellow, yellow, red, red], "（デフォルトは 1.0秒）"),
+                ] {
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.label(label);
+                        let t = if k == 0 { &mut d.0 } else { &mut d.1 };
+                        ui.add(egui::TextEdit::singleline(t).desired_width(45.0));
+                        ui.label("秒");
+                    });
+                    ui.horizontal(|ui| {
+                        blocks(ui, cols);
+                        ui.label(def);
+                    });
+                }
+            });
+            ui.add_space(6.0);
+            result = ok_cancel(ui);
+        });
+    match result {
+        Some(true) => {
+            if let (Some(a), Some(b)) = (parse(&d.0), parse(&d.1)) {
+                app.settings.indicator_ahead_step = a;
+                app.settings.indicator_behind_step = b;
+                app.save_settings();
+                app.windows.indicator = false;
+            } else {
+                // 範囲外は閉じずに入力し直してもらう
+                app.view.info = Some("0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。".to_string());
+            }
+        }
+        Some(false) => app.windows.indicator = false,
+        None => {}
+    }
 }
 
 fn about(app: &mut App, ctx: &egui::Context) {

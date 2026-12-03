@@ -40,6 +40,10 @@ pub struct Windows {
     /// 補足データ (frmHeavy)
     pub heavy: bool,
     pub settings: bool,
+    /// 経過タイム等表示設定 (frmKeikaTime)
+    pub keika: bool,
+    /// 目標インジケーター設定 (frmIndicator)
+    pub indicator: bool,
     pub about: bool,
 }
 
@@ -104,6 +108,8 @@ impl App {
         for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
             match w.trim() {
                 "daily" => windows.daily = true,
+                "keika" => windows.keika = true,
+                "indicator" => windows.indicator = true,
                 "history" => windows.history = true,
                 "sessions" => windows.sessions = true,
                 "top15" => windows.top15 = true,
@@ -391,6 +397,8 @@ impl App {
             || self.rank_dialog.is_some()
             || self.view.info.is_some()
             || self.windows.settings
+            || self.windows.keika
+            || self.windows.indicator
             || self.windows.detail
             || self.windows.top15
             || self.windows.overall

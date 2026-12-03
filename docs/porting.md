@@ -170,10 +170,10 @@
 - 元解析: `../analysis/forms/forms.txt` (`frmSetting`, `frmIndicator`, `frmMiss`, `frmKeikaTime`, `frmKeikoku`), `../analysis/pseudo.txt`
 - Rust対象: `src/views.rs`, `src/app.rs`
 - 作業内容:
-  - [ ] オプションメニューに「経過タイム等表示設定(&Q)...」「目標インジケーター設定(&M)...」の直接項目を追加する
+  - [x] オプションメニューに「経過タイム等表示設定(&Q)...」「目標インジケーター設定(&M)...」の直接項目を追加する。原版の並び (mnuQQ の下に 経過タイム等 / ローマ字 / 目標インジケーター) で、それぞれ OK / キャンセル付きの別ダイアログ (`views::keika` / `views::indicator`)。Enter = OK・Esc = キャンセル。インジケーターの範囲外入力は閉じずにお知らせを出す (原版の挙動は未確認)。確認用 `TWELLJR_OPEN=keika,indicator`
   - [ ] 各設定ダイアログで OK / キャンセル（`Esc` で変更破棄）を実装する
   - [ ] `frmSetting`（ローマ字表示設定）で、固定表示だが複数表記可能な28カナ一覧と、大文字/小文字切替時のリアルタイムプレビューを再現する
-  - [ ] `frmIndicator`（目標インジケーター設定）の色ブロック見本を再現する
+  - [x] `frmIndicator`（目標インジケーター設定）の色ブロック見本を再現する（Shape1: 上回りは青 4 マス、下回りは黄 2 + 赤 2）
   - [x] `frmKeikoku`（警告ダイアログ）を元と同じ赤文字 (`#C00000`)・ＭＳ Ｐゴシック相当 9.75pt にする。中断メッセージだけ赤く、「終了します。」などの MsgBox は黒のまま (`App::message_keikoku`)。画面での見た目は未確認
   - [ ] `frmKeikoku` の枠を egui::Window ではなく元の寸法（クライアント 4305×1320 twips、OK ボタン 1620,720 1095×375）の専用ダイアログにする
 
