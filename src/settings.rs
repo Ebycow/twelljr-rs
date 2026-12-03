@@ -119,6 +119,9 @@ pub struct Settings {
     pub countdown: u32,
     /// g_630092 = 0 でミス時にビープ
     pub miss_beep: bool,
+    /// フォント設定 (g_6300EC): 0 = ゴシック、1 = 明朝、2 = UI Gothic
+    #[serde(default)]
+    pub font_set: u8,
     /// モードごとの目標設定 (m196 / m200)
     pub targets: BTreeMap<Mode, Target>,
     /// 旧 settings.json からの移行用 (読み込み専用)
@@ -152,6 +155,8 @@ pub struct Settings {
     pub show_detail: bool,
     /// 画面の拡大率
     pub zoom: f32,
+    /// メイン画面の位置 (前回終了したときの左上。拡大率 1 の論理座標)。元の frmMain は Left / Top を保存する
+    pub window_pos: Option<[f32; 2]>,
     /// 記録詳細の [F1] 表示切替 (g_6300D0(5)): 0 = 語句, 1 = グラフ, 2 = 速度メーター
     pub detail_view: u8,
     /// 記録詳細の平均を 秒/打 で表示 (g_6300D0(100) = 1)。false は 打/秒 [F3]
@@ -176,6 +181,7 @@ impl Default for Settings {
             backspace_mode: false,
             countdown: 3,
             miss_beep: true,
+            font_set: 0,
             targets: BTreeMap::new(),
             legacy_target_label: String::new(),
             indicator_ahead_step: 0.5,
@@ -194,6 +200,7 @@ impl Default for Settings {
             flow_box: true,
             show_detail: true,
             zoom: 1.0,
+            window_pos: None,
             detail_view: 0,
             detail_per_key: false,
             detail_stability: false,
@@ -205,6 +212,21 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// 文字・画面サイズが原版の「最小」(93.1%) か
+    pub fn is_smallest(&self) -> bool {
+        self.zoom < 0.95
+    }
+
+    /// データフォルダの settings.json を読む (なければ既定値)
+    pub fn load(dir: &std::path::Path) -> Settings {
+        let mut s: Settings = std::fs::read_to_string(dir.join("settings.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        s.migrate();
+        s
+    }
+
     /// 旧形式 (target_label / target_lap) で保存された設定をモード別の targets へ移行する
     pub fn migrate(&mut self) {
         if self.targets.is_empty() && !self.legacy_target_label.is_empty() {

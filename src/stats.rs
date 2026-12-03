@@ -75,19 +75,45 @@ pub fn level(t: f64) -> &'static str {
     "-"
 }
 
+/// 目標設定メニューの段階的解放 (frmMain.proc_55312C)。
+/// `best` は最高記録の秒数 (0 なら 300 扱い、記録なしは 999.9)。
+/// レベル項目は自分のレベルより 2 段以上速いと選べなくなる (J は常に選べる)。
+/// 入れ子のサブメニュー (レベル - Z / X / S) は最後の項目 (ZJ / XJ / SJ) と同じ扱い。
+pub fn target_locked(name: &str, best: f64) -> bool {
+    let t = if best == 0.0 { 300.0 } else { best };
+    match LEVELS.iter().position(|(_, n)| *n == name) {
+        Some(i) => LEVELS.get(i + 1).is_some_and(|(next, _)| t >= *next),
+        None => false,
+    }
+}
+
+/// 目標設定メニューで、このレベル項目 (またはサブメニュー) の直後に区切り線を出すか
+/// (mnuMokuHyouLine*。今の自分のレベルの直前に 1 本だけ出る)
+pub fn target_line_after(name: &str, best: f64) -> bool {
+    let t = if best == 0.0 { 300.0 } else { best };
+    match LEVELS.iter().position(|(_, n)| *n == name) {
+        Some(i) if i + 1 < LEVELS.len() => LEVELS[i].0 <= t && t < LEVELS[i + 1].0,
+        _ => false,
+    }
+}
+
 /// 連続 20 打の最速・最遅 (打/分)
 pub fn speed_window(d: &[f64], n: usize) -> Option<(f64, f64)> {
-    if d.len() < n {
+    if d.len() < n || n == 0 {
         return None;
     }
-    let mut s: f64 = d[..n].iter().sum();
+    // 打鍵間隔は ms 単位なので整数で足し引きする (f64 の足し引きを繰り返すと誤差が残る)。
+    // 20 打が 0ms になることはまずないが、記録詳細 (1200000 / ms.max(1)) と同じく 0 除算は避ける
+    let ms: Vec<i64> = d.iter().map(|&x| (x * 1000.0).round() as i64).collect();
+    let mut s: i64 = ms[..n].iter().sum();
     let (mut lo, mut hi) = (s, s);
-    for k in n..d.len() {
-        s += d[k] - d[k - n];
+    for k in n..ms.len() {
+        s += ms[k] - ms[k - n];
         lo = lo.min(s);
         hi = hi.max(s);
     }
-    Some((n as f64 / lo * 60.0, n as f64 / hi * 60.0))
+    let per_min = |sum: i64| n as f64 * 60000.0 / sum.max(1) as f64;
+    Some((per_min(lo), per_min(hi)))
 }
 
 
@@ -103,5 +129,27 @@ mod tests {
         assert_eq!(level(76.0), "A");
         assert_eq!(level(205.999), "J");
         assert_eq!(level(206.0), "-");
+    }
+    #[test]
+    fn target_unlock() {
+        // proc_55312C の閾値: ZS は 12 秒以上で無効、A は 86、I は 206、J は無効にならない
+        assert!(!target_locked("ZS", 11.999));
+        assert!(target_locked("ZS", 12.0));
+        assert!(target_locked("XX", 34.0) && !target_locked("XX", 33.9));
+        assert!(target_locked("XJ", 56.0)); // レベル - X サブメニュー
+        assert!(target_locked("SJ", 80.0) && !target_locked("SJ", 79.9)); // レベル - S
+        assert!(target_locked("A", 86.0));
+        assert!(target_locked("I", 206.0));
+        assert!(!target_locked("J", 999.9));
+        // 0 は 300 扱い
+        assert!(target_locked("I", 0.0));
+        // 区切り線は今のレベルの直前に 1 本
+        assert!(target_line_after("ZS", 10.0) && !target_line_after("ZS", 9.9));
+        assert!(target_line_after("ZJ", 31.0)); // mnuMokuHyouLineZZ
+        assert!(target_line_after("SJ", 79.0)); // mnuMokuHyouLineS
+        assert!(target_line_after("I", 200.0));
+        assert!(!target_line_after("J", 300.0));
+        let n = LEVELS.iter().filter(|(_, l)| target_line_after(l, 65.0)).count();
+        assert_eq!(n, 1);
     }
 }

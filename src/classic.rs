@@ -275,7 +275,8 @@ impl App {
         // Time (Label2) と経過 (KeikaTime)
         g.text(g.r(7530.0, 375.0, 570.0, 240.0), "Time", GOTHIC, 12.0, Color32::BLACK, Al::L, true);
         let rk = g.r(8280.0, 315.0, 1155.0, 360.0);
-        let hide_elapsed = running && self.settings.hide_elapsed;
+        // 隠す設定は待機中・カウントダウン中・計測中を通して効く。見せるのは完走直後の結果表示の間だけ
+        let hide_elapsed = self.settings.hide_elapsed && !self.reveal;
         g.sunken(rk, if hide_elapsed { face() } else { Color32::WHITE });
         let elapsed = if running { self.elapsed_secs() } else { self.shown_time };
         if !hide_elapsed {
@@ -307,10 +308,14 @@ impl App {
         if let Some(t) = t {
             if !counting {
                 for (k, s) in t.kana.iter().enumerate().take(264) {
-                    let r = g.r(300.0 + 210.0 * (k % 44) as f32, 945.0 + 240.0 * (k / 44) as f32, 225.0, 225.0);
+                    // lblKana(0〜263): 幅 240 (行末だけ 225)・中央寄せ。Start_Click で
+                    // み・の・ぬ・か・ふ・へ・が・ぶ・べ だけ Alignment = 0 (左寄せ) にする
+                    let w = if k % 44 == 43 { 225.0 } else { 240.0 };
+                    let r = g.r(300.0 + 210.0 * (k % 44) as f32, 945.0 + 240.0 * (k / 44) as f32, w, 225.0);
+                    let al = if ["み", "の", "ぬ", "か", "ふ", "へ", "が", "ぶ", "べ"].contains(&s.as_str()) { Al::L } else { Al::C };
                     let c = kana_color(t, k, done);
                     if let Some(c) = c {
-                        g.text(r, s, PGOTHIC, 11.0, c, Al::L, false);
+                        g.text(r, s, PGOTHIC, 11.0, c, al, false);
                     }
                 }
             }
@@ -333,16 +338,25 @@ impl App {
         }
         g.text(g.r(7710.0, 2550.0, 555.0, 240.0), "Level", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
         g.text(g.r(8760.0, 2550.0, 450.0, 240.0), "Miss", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
-        let lvl = self.result.as_ref().and_then(|r| r.time).map(|t| stats::level(stats::round_ms(t))).unwrap_or("-");
-        g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, PGOTHIC, 11.25, Color32::BLACK, Al::C, false);
+        // Label10: レベルとフォント (proc_51B39C の g_630044。2 文字のレベル = 76 秒未満はゴシック)
+        let rt = self.result.as_ref().and_then(|r| r.time).map(stats::round_ms);
+        let lvl = rt.map(stats::level).unwrap_or("-");
+        let lvl_font = rt.map_or(PGOTHIC, crate::detail::level_font);
+        g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, lvl_font, 11.25, Color32::BLACK, Al::C, false);
         let misses = t.map(|t| t.misses).unwrap_or(0);
-        if !(running && self.settings.hide_misses) {
+        if !(self.settings.hide_misses && !self.reveal) {
             g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);
         }
         let tmsg = self.target_message();
         let wait_bs = t.is_some_and(|t| t.waiting_backspace());
         if let Some(msg) = &tmsg {
             g.text(g.r(3960.0, 2550.0, 3135.0, 255.0), &msg.0, PGOTHIC, 9.75, msg.1, Al::L, false);
+            // Label9 の下に隠れた Label8 (目標) のツールチップは出たまま
+            if let Some(secs) = self.trial_target_secs {
+                let r8 = g.r(4920.0, 2550.0, 2055.0, 255.0);
+                ui.interact(r8, ui.scope_id().with("target_label"), Sense::hover())
+                    .on_hover_text(self.settings.target(self.mode).tooltip(secs));
+            }
         } else if wait_bs {
             g.text(g.r(4920.0, 2550.0, 2055.0, 255.0), "BackSpace で戻ってください", PGOTHIC, 9.75, red(), Al::L, false);
         } else {
@@ -397,7 +411,7 @@ impl App {
                     g.text(r, &s, GOTHIC, 12.0, c, Al::C, bold);
                 }
                 // ラップ (LapTime)
-                let hide_laps = running && self.settings.hide_laps;
+                let hide_laps = self.settings.hide_laps && !self.reveal;
                 for i in 0..8 {
                     let r = g.r(8850.0, 2895.0 + 240.0 * i as f32, 735.0, 240.0);
                     g.sunken(r, if hide_laps { face() } else { Color32::WHITE });
@@ -462,16 +476,27 @@ impl App {
         let (Some(target_secs), Some(t)) = (self.trial_target_secs, self.trial.as_ref()) else {
             return [face(); 20];
         };
-        if self.phase != Phase::Running {
-            return [face(); 20];
-        }
-        indicator_cells_for(
+        let elapsed = match self.phase {
+            Phase::Running => self.elapsed_secs(),
+            // 完走後は Timer3 が止まった時の色を残す
+            Phase::Done => self.shown_time,
+            _ => return [face(); 20],
+        };
+        let mut cells = indicator_cells_for(
             target_secs,
             t.pos,
-            self.elapsed_secs(),
+            elapsed,
             self.settings.indicator_ahead_step,
             self.settings.indicator_behind_step,
-        )
+        );
+        if self.phase == Phase::Done
+            && let Some(tm) = self.result.as_ref().and_then(|r| r.time)
+        {
+            // 先頭のマスは目標達成なら青、未達成なら黄 (frmMain.proc_5286BC: m196 * 8 > m148)
+            let achieved = (tm * 1000.0).round() < (target_secs * 1000.0).round();
+            cells[0] = if achieved { ahead_blue() } else { behind_yellow() };
+        }
+        cells
     }
 
     fn target_message(&self) -> Option<(String, Color32)> {
