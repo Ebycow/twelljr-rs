@@ -77,17 +77,21 @@ pub fn level(t: f64) -> &'static str {
 
 /// 連続 20 打の最速・最遅 (打/分)
 pub fn speed_window(d: &[f64], n: usize) -> Option<(f64, f64)> {
-    if d.len() < n {
+    if d.len() < n || n == 0 {
         return None;
     }
-    let mut s: f64 = d[..n].iter().sum();
+    // 打鍵間隔は ms 単位なので整数で足し引きする (f64 の足し引きを繰り返すと誤差が残る)。
+    // 20 打が 0ms になることはまずないが、記録詳細 (1200000 / ms.max(1)) と同じく 0 除算は避ける
+    let ms: Vec<i64> = d.iter().map(|&x| (x * 1000.0).round() as i64).collect();
+    let mut s: i64 = ms[..n].iter().sum();
     let (mut lo, mut hi) = (s, s);
-    for k in n..d.len() {
-        s += d[k] - d[k - n];
+    for k in n..ms.len() {
+        s += ms[k] - ms[k - n];
         lo = lo.min(s);
         hi = hi.max(s);
     }
-    Some((n as f64 / lo * 60.0, n as f64 / hi * 60.0))
+    let per_min = |sum: i64| n as f64 * 60000.0 / sum.max(1) as f64;
+    Some((per_min(lo), per_min(hi)))
 }
 
 
