@@ -12,6 +12,7 @@ mod kana;
 mod nigate;
 mod ranking;
 mod records;
+mod reference;
 mod settings;
 mod shell;
 mod sougou;

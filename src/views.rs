@@ -15,6 +15,7 @@ pub struct ViewState {
     pub nigate: crate::nigate::State,
     pub settei: crate::nigate::Settei,
     pub detail: crate::detail::State,
+    pub reference: crate::reference::State,
     pub info: Option<String>,
     pub title: String,
 }
@@ -322,6 +323,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     crate::nigate::show(app, ctx);
     crate::nigate::show_settei(app, ctx);
     crate::kana::show(app, ctx);
+    crate::reference::show(app, ctx);
     settings(app, ctx);
     about(app, ctx);
     if let Some(msg) = app.view.info.clone() {

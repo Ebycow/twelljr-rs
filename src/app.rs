@@ -35,6 +35,8 @@ pub struct Windows {
     /// 苦手語句設定 (frmNigaSettei)
     pub nigate_settei: bool,
     pub kana: bool,
+    /// 参考指標一覧 (frmReference)
+    pub reference: bool,
     pub settings: bool,
     pub about: bool,
 }
@@ -92,6 +94,7 @@ impl App {
                 "kana" => windows.kana = true,
                 "nigate" => windows.nigate = true,
                 "settei" => windows.nigate_settei = true,
+                "reference" => windows.reference = true,
                 _ => {}
             }
         }
@@ -121,6 +124,9 @@ impl App {
         };
         if app.windows.nigate_settei {
             app.open_nigate_settei();
+        }
+        if app.windows.reference {
+            app.open_reference();
         }
         app
     }
@@ -189,6 +195,11 @@ impl App {
     /// 現在モードに条件に合う完走記録があるか (結果表示メニューの有効・無効と同じ条件)
     pub fn has_record(&self, f: MissFilter) -> bool {
         !self.store.top(self.mode, 1, f).is_empty()
+    }
+
+    /// 参考指標一覧 (frmMain の F12)。前回の記録がないか、初速が 10 位まで埋まっていなければ何もしない
+    pub fn open_reference(&mut self) {
+        self.windows.reference = self.view.reference.open(&self.store, self.mode);
     }
 
     /// トップ99 をテキストに書き出す
@@ -330,6 +341,7 @@ impl App {
             || self.windows.nigate
             || self.windows.nigate_settei
             || self.windows.kana
+            || self.windows.reference
             || self.windows.about
     }
 
@@ -394,6 +406,7 @@ impl App {
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.shift => self.windows.sessions = true,
                     Key::F7 if !self.busy() && !self.is_modal() => self.windows.daily = true,
                     Key::N if !self.busy() && modifiers.ctrl && !self.is_modal() => self.open_nigate(),
+                    Key::F12 if !self.busy() && !self.is_modal() => self.open_reference(),
                     Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !self.is_modal() => {
                         use crate::detail::Kind;
                         let (k, f) = match key {
