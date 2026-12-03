@@ -69,6 +69,18 @@ pub struct App {
     pub trial_target_secs: Option<f64>,
     pub view: crate::views::ViewState,
     applied_zoom: f32,
+    /// 右クリックメニューの「あと１回で終了」(m572)
+    pub once: bool,
+    /// 「あと１回で終了」で完走した。結果の画面を閉じたら「終了します。」を出す
+    quit_pending: bool,
+    /// 「終了します。」の OK で終了する
+    quit_on_ok: bool,
+    /// F11 で右クリックメニューを開く
+    open_ctx_menu: bool,
+    /// 確認用 (TWELLJR_OPEN=menu): 起動 1 秒後に右クリックメニューを開く
+    debug_menu: bool,
+    /// 右クリックメニューを開いている位置
+    ctx_menu_at: Option<egui::Pos2>,
 }
 
 impl App {
@@ -121,6 +133,12 @@ impl App {
             trial_target_secs: None,
             view: Default::default(),
             applied_zoom: 0.0,
+            once: false,
+            quit_pending: false,
+            quit_on_ok: false,
+            open_ctx_menu: false,
+            debug_menu: false,
+            ctx_menu_at: None,
         };
         if app.windows.nigate_settei {
             app.open_nigate_settei();
@@ -128,6 +146,7 @@ impl App {
         if app.windows.reference {
             app.open_reference();
         }
+        app.debug_menu = std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "menu"));
         app
     }
 
@@ -288,6 +307,10 @@ impl App {
                 self.view.detail.kind = crate::detail::Kind::Auto;
                 // 15 位以内: メモ入力 → TOP15 → 記録詳細。それ以外: 順位表示 → 記録詳細
                 let rank = rank.min(100);
+                // あと１回で終了 (完走の処理がすべて終わってから「終了します。」)
+                if self.once {
+                    self.quit_pending = true;
+                }
                 self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
             }
             State::Aborted(r) => {
@@ -407,6 +430,8 @@ impl App {
                     Key::F7 if !self.busy() && !self.is_modal() => self.windows.daily = true,
                     Key::N if !self.busy() && modifiers.ctrl && !self.is_modal() => self.open_nigate(),
                     Key::F12 if !self.busy() && !self.is_modal() => self.open_reference(),
+                    // F11 (と Apps キー): 右クリックメニュー (frmMain.Start_KeyDown の 93 / 122)
+                    Key::F11 if !self.busy() && !self.is_modal() => self.open_ctx_menu = true,
                     Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !self.is_modal() => {
                         use crate::detail::Kind;
                         let (k, f) = match key {
@@ -465,7 +490,15 @@ impl App {
                 });
             if close {
                 self.message = None;
+                if self.quit_on_ok {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
             }
+        }
+        if self.quit_pending && !self.is_modal() {
+            self.quit_pending = false;
+            self.quit_on_ok = true;
+            self.message = Some("終了します。".to_string());
         }
         if let Some(d) = &mut self.rank_dialog
             && let Some(opt_memo) = crate::dialog::show(d, ctx)
@@ -488,6 +521,59 @@ impl App {
             } else if self.settings.show_detail {
                 self.windows.detail = true;
             }
+        }
+    }
+
+    /// 右クリックメニュー (mnuTimea)。計測中は出さない (通常モードの frmMain は Start が無効なら何もしない)
+    fn context_menu(&mut self, bg: &egui::Response) {
+        let can = !self.busy() && !self.is_modal();
+        // 確認用: 起動 1 秒後に 1 回だけ F11 と同じく開く
+        if self.debug_menu && self.store.current_session.start + chrono::Duration::seconds(1) < chrono::Local::now().naive_local() {
+            self.debug_menu = false;
+            self.open_ctx_menu = true;
+        }
+        if self.debug_menu {
+            bg.ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        if !can {
+            self.ctx_menu_at = None;
+        } else if bg.secondary_clicked() {
+            // マウスなら指した位置
+            self.ctx_menu_at = bg.interact_pointer_pos();
+        } else if self.open_ctx_menu {
+            // F11 なら流れる文字の枠のあたり (元は Picture1 の左上)
+            self.ctx_menu_at = Some(bg.rect.center() - egui::vec2(bg.rect.width() * 0.3, 0.0));
+        } else if bg.clicked() {
+            self.ctx_menu_at = None;
+        }
+        self.open_ctx_menu = false;
+        let Some(at) = self.ctx_menu_at else { return };
+        let mut open = true;
+        // 起動してからの時間 ("00時間 00分 経過")
+        let secs = (chrono::Local::now().naive_local() - self.store.current_session.start).num_seconds().max(0);
+        let elapsed = format!("{:02}時間 {:02}分 経過(J)", secs / 3600, secs / 60 % 60);
+        let check = |on: bool, s: &str| format!("{}{}", if on { "✔ " } else { "    " }, s);
+        egui::Popup::menu(bg).open_bool(&mut open).at_position(at).show(|ui| {
+            ui.menu_button(elapsed, |ui| {
+                if ui.button(check(!self.once, "練習続行(C)")).clicked() {
+                    self.once = false;
+                    ui.close();
+                }
+                if ui.button(check(self.once, "あと１回で終了(O)")).clicked() {
+                    self.once = true;
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("    終了(X)").clicked() {
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+            ui.separator();
+            // コンパクトモードは未移植
+            ui.add_enabled(false, egui::Button::new("コンパクトモード(C)        F2"));
+        });
+        if !open {
+            self.ctx_menu_at = None;
         }
     }
 
@@ -576,9 +662,12 @@ impl eframe::App for App {
             crate::views::menu_bar(self, ui);
         });
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
+            // 背景の右クリック (frmMain の MouseUp: Button = 2)。部品はこの上に重なるので、部品のクリックは部品が受ける
+            let bg = ui.interact(ui.max_rect(), ui.scope_id().with("main-bg"), egui::Sense::click());
             if self.classic(ui) {
                 self.start();
             }
+            self.context_menu(&bg);
         });
         self.dialogs(&ctx);
         crate::views::windows(self, &ctx);
