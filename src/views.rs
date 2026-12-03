@@ -342,10 +342,10 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     if app.settings.key_guide {
         let running = app.trial.as_ref().filter(|_| app.phase == Phase::Running);
         let need_bs = running.is_some_and(|t| t.waiting_backspace());
-        let next = if need_bs {
-            None
-        } else if app.settings.key_guide_miss_only {
-            running.filter(|t| t.cur_missed).and_then(|t| t.next_char())
+        // BS モードでミスしたときは、打つべき文字のキーと BS キー (Key(51)) の両方を点ける
+        // (Form_KeyPress: ミスだけガイドなら g_63006C のキー、BS モードなら Key(51))
+        let next = if app.settings.key_guide_miss_only {
+            running.filter(|t| t.cur_missed || need_bs).and_then(|t| t.next_char())
         } else {
             running.and_then(|t| t.next_char())
         };
