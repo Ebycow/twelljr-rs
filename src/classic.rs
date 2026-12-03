@@ -463,16 +463,27 @@ impl App {
         let (Some(target_secs), Some(t)) = (self.trial_target_secs, self.trial.as_ref()) else {
             return [face(); 20];
         };
-        if self.phase != Phase::Running {
-            return [face(); 20];
-        }
-        indicator_cells_for(
+        let elapsed = match self.phase {
+            Phase::Running => self.elapsed_secs(),
+            // 完走後は Timer3 が止まった時の色を残す
+            Phase::Done => self.shown_time,
+            _ => return [face(); 20],
+        };
+        let mut cells = indicator_cells_for(
             target_secs,
             t.pos,
-            self.elapsed_secs(),
+            elapsed,
             self.settings.indicator_ahead_step,
             self.settings.indicator_behind_step,
-        )
+        );
+        if self.phase == Phase::Done
+            && let Some(tm) = self.result.as_ref().and_then(|r| r.time)
+        {
+            // 先頭のマスは目標達成なら青、未達成なら黄 (frmMain.proc_5286BC: m196 * 8 > m148)
+            let achieved = (tm * 1000.0).round() < (target_secs * 1000.0).round();
+            cells[0] = if achieved { ahead_blue() } else { behind_yellow() };
+        }
+        cells
     }
 
     fn target_message(&self) -> Option<(String, Color32)> {
