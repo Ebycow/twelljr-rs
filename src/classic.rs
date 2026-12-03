@@ -334,8 +334,11 @@ impl App {
         }
         g.text(g.r(7710.0, 2550.0, 555.0, 240.0), "Level", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
         g.text(g.r(8760.0, 2550.0, 450.0, 240.0), "Miss", GOTHIC, 9.75, Color32::from_gray(64), Al::L, false);
-        let lvl = self.result.as_ref().and_then(|r| r.time).map(|t| stats::level(stats::round_ms(t))).unwrap_or("-");
-        g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, PGOTHIC, 11.25, Color32::BLACK, Al::C, false);
+        // Label10: レベルとフォント (proc_51B39C の g_630044。2 文字のレベル = 76 秒未満はゴシック)
+        let rt = self.result.as_ref().and_then(|r| r.time).map(stats::round_ms);
+        let lvl = rt.map(stats::level).unwrap_or("-");
+        let lvl_font = rt.map_or(PGOTHIC, crate::detail::level_font);
+        g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, lvl_font, 11.25, Color32::BLACK, Al::C, false);
         let misses = t.map(|t| t.misses).unwrap_or(0);
         if !(self.settings.hide_misses && !self.reveal) {
             g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);
@@ -344,6 +347,12 @@ impl App {
         let wait_bs = t.is_some_and(|t| t.waiting_backspace());
         if let Some(msg) = &tmsg {
             g.text(g.r(3960.0, 2550.0, 3135.0, 255.0), &msg.0, PGOTHIC, 9.75, msg.1, Al::L, false);
+            // Label9 の下に隠れた Label8 (目標) のツールチップは出たまま
+            if let Some(secs) = self.trial_target_secs {
+                let r8 = g.r(4920.0, 2550.0, 2055.0, 255.0);
+                ui.interact(r8, ui.scope_id().with("target_label"), Sense::hover())
+                    .on_hover_text(self.settings.target(self.mode).tooltip(secs));
+            }
         } else if wait_bs {
             g.text(g.r(4920.0, 2550.0, 2055.0, 255.0), "BackSpace で戻ってください", PGOTHIC, 9.75, red(), Al::L, false);
         } else {
