@@ -12,7 +12,6 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 pub const RED: Color32 = Color32::from_rgb(230, 0, 0);
-pub const BLUE: Color32 = Color32::from_rgb(0, 0, 192);
 pub const GRAY: Color32 = Color32::from_rgb(128, 128, 128);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -31,7 +30,10 @@ pub struct Windows {
     pub daily: bool,
     pub history: bool,
     pub sessions: bool,
-    pub weak: bool,
+    /// 苦手語句練習 (frmNigate)
+    pub nigate: bool,
+    /// 苦手語句設定 (frmNigaSettei)
+    pub nigate_settei: bool,
     pub kana: bool,
     pub settings: bool,
     pub about: bool,
@@ -56,7 +58,6 @@ pub struct App {
     pub result: Option<TrialRecord>,
     pub detail: Option<TrialRecord>,
     pub windows: Windows,
-    pub weak_pool: Option<Vec<usize>>,
     pub font_paths: Vec<PathBuf>,
     data_dir: PathBuf,
     pub flow: FlowBox,
@@ -79,7 +80,7 @@ impl App {
         settings.migrate();
         apply_skin(&cc.egui_ctx, settings.skin);
         let store = Store::open(data_dir.clone());
-        // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall で起動時にその画面を開く
+        // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall,kana で起動時にその画面を開く
         let mut windows = Windows::default();
         for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
             match w.trim() {
@@ -88,10 +89,13 @@ impl App {
                 "sessions" => windows.sessions = true,
                 "top15" => windows.top15 = true,
                 "overall" => windows.overall = true,
+                "kana" => windows.kana = true,
+                "nigate" => windows.nigate = true,
+                "settei" => windows.nigate_settei = true,
                 _ => {}
             }
         }
-        App {
+        let mut app = App {
             db: WordDb::load(),
             mode: settings.last_mode,
             settings,
@@ -107,7 +111,6 @@ impl App {
             result: None,
             detail: None,
             windows,
-            weak_pool: None,
             font_paths,
             data_dir,
             flow: FlowBox::default(),
@@ -115,7 +118,11 @@ impl App {
             trial_target_secs: None,
             view: Default::default(),
             applied_zoom: 0.0,
+        };
+        if app.windows.nigate_settei {
+            app.open_nigate_settei();
         }
+        app
     }
 
     pub fn save_settings(&mut self) {
@@ -134,7 +141,6 @@ impl App {
             self.abort();
         }
         self.mode = m;
-        self.weak_pool = None;
         self.reset_screen();
         self.save_settings();
     }
@@ -165,12 +171,27 @@ impl App {
         self.windows.overall = true;
     }
 
+    /// 苦手語句練習 (frmMain.mnuRenshuu_Click: 計測中ならやり直してから開く)
+    pub fn open_nigate(&mut self) {
+        if self.busy() {
+            self.abort();
+        }
+        self.view.nigate.open();
+        self.windows.nigate = true;
+    }
+
+    /// 苦手語句設定 (frmMain.mnuNigateSettei_Click)
+    pub fn open_nigate_settei(&mut self) {
+        self.view.settei.open(self.settings.weak_threshold);
+        self.windows.nigate_settei = true;
+    }
+
     /// トップ99 をテキストに書き出す
     pub fn export_top99(&mut self) {
-        self.view.info = Some(match self.store.export_top99(self.mode, self.settings.top99_by_date) {
-            Ok(p) => format!("出力しました: {}", p.display()),
-            Err(e) => format!("出力に失敗しました: {e}"),
-        });
+        // 原版は書き出したファイルを開くだけで、メッセージは出さない
+        if let Err(e) = self.store.export_top99(self.mode, self.settings.top99_by_date) {
+            self.view.info = Some(format!("トップ99 の出力に失敗しました: {e}"));
+        }
     }
 
     /// 現在モードの目標タイム合計 (秒、m196 * 8)。自己ベスト系は最新の 1 位記録から毎回算出する
@@ -190,15 +211,7 @@ impl App {
 
     pub fn start(&mut self) {
         let opts = EngineOpts { miss_limit: self.settings.miss_limit, backspace_mode: self.settings.backspace_mode };
-        let pool = self.weak_pool.clone().filter(|p| p.len() >= 2);
-        self.trial = Some(Trial::generate(
-            &self.db,
-            self.mode,
-            &self.settings.romaji,
-            opts,
-            &mut self.rng,
-            pool.as_deref(),
-        ));
+        self.trial = Some(Trial::generate(&self.db, self.mode, &self.settings.romaji, opts, &mut self.rng, None));
         self.phase = Phase::Countdown;
         self.countdown_start = Some(Instant::now());
         self.message = None;
@@ -253,7 +266,7 @@ impl App {
                 let diff = |i: usize| prev.get(i).map_or(0.0, |&t| (me - t) as f64 / 1000.0);
                 let diff = (diff(0), diff(14));
                 self.shown_time = time;
-                self.store.add(rec.clone(), false);
+                self.store.add(rec.clone());
                 self.result = Some(rec.clone());
                 self.detail = Some(rec);
                 self.view.detail.kind = crate::detail::Kind::Auto;
@@ -269,7 +282,7 @@ impl App {
                 if self.settings.save_aborted {
                     // 中断までの秒数 (元の Esc 時間 = timeGetTime − スタート時刻)
                     rec.abort_secs = Some(self.shown_time);
-                    self.store.add(rec, false);
+                    self.store.add(rec);
                 }
                 self.reset_screen();
                 self.go = None;
@@ -282,6 +295,14 @@ impl App {
         }
         self.phase = Phase::Done;
         self.go = None;
+    }
+
+    /// ミスの音 (frmMain の KeyPress: g_630092 = 0 なら rtcBeep)。
+    /// BackSpace 待ち中の誤打鍵や、ミス制限を超えて中断する打鍵でも鳴る
+    pub fn miss_beep(&self, missed: bool) {
+        if missed && self.settings.miss_beep {
+            crate::shell::beep();
+        }
     }
 
     fn handle_outcome(&mut self, o: Outcome) {
@@ -301,7 +322,8 @@ impl App {
             || self.windows.daily
             || self.windows.history
             || self.windows.sessions
-            || self.windows.weak
+            || self.windows.nigate
+            || self.windows.nigate_settei
             || self.windows.kana
             || self.windows.about
     }
@@ -316,7 +338,10 @@ impl App {
                             Phase::Running => {
                                 let now = self.now_ms();
                                 if let Some(t) = &mut self.trial {
+                                    let before = t.misses;
                                     let o = t.key(KeyIn::Char(c), now);
+                                    let missed = t.misses > before;
+                                    self.miss_beep(missed);
                                     self.handle_outcome(o);
                                 }
                             }
@@ -329,7 +354,10 @@ impl App {
                     Key::Backspace if self.phase == Phase::Running => {
                         let now = self.now_ms();
                         if let Some(t) = &mut self.trial {
+                            let before = t.misses;
                             let o = t.key(KeyIn::Backspace, now);
+                            let missed = t.misses > before;
+                            self.miss_beep(missed);
                             self.handle_outcome(o);
                         }
                     }
@@ -358,7 +386,7 @@ impl App {
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.windows.history = true,
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.shift => self.windows.sessions = true,
                     Key::F7 if !self.busy() && !self.is_modal() => self.windows.daily = true,
-                    Key::N if !self.busy() && modifiers.ctrl && !self.is_modal() => self.windows.weak = true,
+                    Key::N if !self.busy() && modifiers.ctrl && !self.is_modal() => self.open_nigate(),
                     Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !self.is_modal() => {
                         use crate::detail::Kind;
                         self.open_detail(match key {
@@ -441,11 +469,7 @@ impl App {
     }
 
     fn update_title(&mut self, ctx: &egui::Context) {
-        let title = if self.weak_pool.is_some() {
-            format!("タイプウェル国語Ｒ　〔 {}・苦手語句 〕", self.mode.name())
-        } else {
-            format!("タイプウェル国語Ｒ　〔 {} 〕", self.mode.name())
-        };
+        let title = format!("タイプウェル国語Ｒ　〔 {} 〕", self.mode.name());
         if self.view.title != title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.view.title = title;

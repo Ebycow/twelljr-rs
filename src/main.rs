@@ -8,11 +8,15 @@ mod dialog;
 mod engine;
 mod fonts;
 mod history;
+mod kana;
+mod nigate;
 mod ranking;
 mod records;
 mod settings;
+mod shell;
 mod sougou;
 mod stats;
+mod top99;
 mod views;
 mod words;
 

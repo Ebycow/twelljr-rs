@@ -1,0 +1,282 @@
+# TWellJR.exe (ver2.2.3) 移植タスク管理
+
+原版 `TWellJR.exe`（VB6 / P-code, ver2.2.3）と `twelljr-rs` の突き合わせに基づく、未移植・近似実装・細部差分の作業一覧です。  
+各項目はそのまま1作業（チケット／コミット単位）として進められる粒度でまとめています。
+
+## ステータスの書き方
+
+- `- [ ]` 未着手
+- `- [x]` 完了
+- `- [-]` 意図的省略／対象外（将来対応するなら `- [ ]` に戻す）
+
+---
+
+## フォーム対応サマリー（全24フォーム）
+
+| 元フォーム | 役割 | 状態 | Rust 実装先 |
+|---|---|---|---|
+| `frmMain` | メイン画面・メニュー・計測制御 | 一部未移植 | `src/app.rs`, `src/classic.rs`, `src/engine.rs`, `src/views.rs` |
+| `FormD` | 記録詳細・グラフ・リプレイ | 概ね完了（F5/F6等未移植） | `src/detail.rs` |
+| `FormT` | TOP 15・TOP Lap/Speed 10 | 概ね完了 | `src/ranking.rs` |
+| `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` |
+| `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` |
+| `frmAllRireki` | 日別練習履歴 | 概ね完了（小バグ・出力差あり） | `src/history.rs` |
+| `frmKidou` | 月別起動履歴 | 概ね完了（ファイル出力等未移植） | `src/history.rs` |
+| `frmDialog` | 完了時順位・メモ入力ダイアログ | 概ね完了（ズーム未対応） | `src/dialog.rs` |
+| `frmKeikoku` | 警告ダイアログ | 代替実装（汎用窓） | `src/app.rs` |
+| `KeyGuid` | キーのガイド | 簡易実装（別窓・一部キー欠落） | `src/views.rs` |
+| `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` |
+| `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` |
+| `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` |
+| `frmSetting` | ローマ字表示設定 | 統合設定窓で代替 | `src/views.rs` |
+| `frmIndicator` | 目標インジケーター設定 | 統合設定窓で代替 | `src/views.rs` |
+| `frmMiss` | ミス制限設定 | 統合設定窓で代替 | `src/views.rs` |
+| `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` |
+| `frmDialog2` | コンパクトモード完了ダイアログ | **未実装** | — |
+| `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | **未実装** | — |
+| `frmReference` | 参考指標一覧（frmMain `F12`） | **未実装** | — |
+| `frmWebrkg` | 全国ランキング閲覧（`Ctrl+Z`） | 省略（未実装） | — |
+| `frmLoad` | 全国ランキング読込プログレス | 省略（未実装） | — |
+| `FormSoufu` | ネットランキング記録送付（`F9`） | 省略（未実装） | — |
+| `frmCopyOK` | 応募テキストコピー完了通知 | 省略（未実装） | — |
+
+---
+
+## A. 大幅に近似・簡略化されている主要機能の本移植
+
+### [A-01] 苦手語句練習・苦手語句設定の本移植 (`frmNigate` / `frmNigaSettei`)
+- 元解析: `../analysis/forms/forms.txt` (`frmNigate`, `frmNigaSettei`), `../analysis/pseudo.txt` (`frmNigate.proc_5256D4`, `proc_511590`, `proc_50EAF4`, `frmNigaSettei.proc_512450`), `../analysis/proc_51D7FC.txt`
+- Rust対象: `src/records.rs`, `src/settings.rs`, `src/views.rs`, `src/app.rs`（新規モジュール `src/nigate.rs` 等を推奨）
+- 実装: `src/nigate.rs`（データ更新・リスト・練習ウィンドウ・設定ダイアログ）、`src/engine.rs`（`Trial::repeat_word`：1語×10回の出題、ラップなし）、`ModeData::poor`（Poor*.log 相当。保存していない古いデータは開くときに完走記録から作り直す）、`Settings::weak_threshold`。
+- 原版どおりにしている癖: 更新時に 0 番の旧値を消さずに足し込む／同じ語が 1 回の練習に 2 回出ると履歴が 2 つずれる／「注意すべきローマ字」の 58・59 番が ze・zo、79 番がモード 0・2 で tyo／練習画面のローマ字は大文字設定に関係なく小文字。
+- 原版と違う点: 設定ダイアログの窓幅は 352px（元は 305px。macOS では幅 350px 未満の別窓が描画されないため、中身は元の大きさで中央に置く）。ミス音は B-06 でメイン画面と合わせて実装済み。
+- 作業内容:
+  - [x] 語ごとの最近10回データに「秒/打」に加えて「ミスによるタイムロス/打 (`loss_ms > 0` 合計 / 語打数 / 1000)」を保持し、400打目で途中切れした末尾語を除外する (`proc_51D7FC`)
+  - [x] 判定式を元仕様「最近10回平均(秒/打) > `(1位記録タイム / 400) + 閾値`」に変更し、最大100語抽出（総数も別途保持）にする
+  - [x] 苦手語句設定 (`frmNigaSettei`) を 0.01〜0.50秒（小数第2位、既定 0.15秒）＋入力バリデーション付きで実装する
+  - [x] 専用ウィンドウ `frmNigate` (`9840x5715` twips) を実装する（リスト選択・1語をスペース区切りで10回連続入力・通常記録/履歴に残さない）
+  - [x] 制限時間算出 (`Val(Format(1位/400, "#0.000")) * (ローマ字長 + 1) * 10`) と、かな枠の落下アニメーション (`Timer1` / Time Limit Line) を実装する
+  - [x] 制限時間内クリア時の克服処理（赤字メッセージ表示＋該当語の10回履歴をゼロクリアしてリストから即削除）を実装する
+  - [x] 時間切れ時の進捗率4段階メッセージ（`<70%` / `<80%` / `<90%` / `>=90%`）と「リトライ」「キャンセル」ボタンを実装する
+  - [x] 右側ステータス（目標スピード・今のスピード・タイムロス・サンプル数・苦手語句総数）と `Frame3`「注意すべきローマ字」Top10（ローマ字表示設定の ji / fu / sha / cha を反映）を実装する
+  - [x] キー操作（`Esc` やり直し、`F1` 上を選択、`F2` 下を選択、`Space` スタート）および `Frame2` ツールチップを実装する
+
+### [A-02] カナ別成績の本移植 (`frmRomeBetu` / `frmMain.proc_5733D0`)
+- 元解析: `../analysis/forms/forms.txt` (`frmRomeBetu`), `../analysis/proc_5733D0.txt`, `../analysis/pseudo.txt` (`frmRomeBetu`)
+- Rust対象: `src/engine.rs`, `src/records.rs`, `src/views.rs`（新規モジュール `src/kana.rs` 等を推奨）
+- 実装: `src/kana.rs`（分類・集計・別ウィンドウ）、`src/engine.rs`（`zy_skip`）、`TrialRecord::zy_skip`（古い記録はリプレイから復元）。集計は Bptn*.log を持たず、完走記録から新しい順に毎回作る。
+- 作業内容:
+  - [x] `engine.rs` で `zya` 入力読み飛ばしフラグ（元の `m548`、`ch == 'y' && pat[p] == 'Z'`）を記録できるようにする
+  - [x] `proc_5733D0` に準拠した固定 **80カナ（モード別頻出拗音10枠含む）・5母音・15行（ア〜パ行）** の分類・集計ロジックを実装する（先頭0番目・`_`・`-`・促音を除外、異表記を同一カナ/行へ統合）
+  - [x] 通常（秒/打）に加えて **ミス（タイムロス/打）** も母音200・行100・カナ50回分集計する
+  - [x] 元フォーム `frmRomeBetu` (`9840x5715` twips) の別ウィンドウ UI を実装する（母音別 / 行別3×5 / カナ別4×10×2ページ、「前へ」「次へ」ページ切替と赤字 `1`/`2` 表示）
+  - [x] 「通常」／「ミス」ボタン切替（ミス時は赤棒グラフ）を実装する
+  - [x] 通常表示時の最速（水色 `#D6EAFE`：母音1・行2・カナ5）／最遅（ピンク `#FED8F0`：母音1・行2・カナ5）／データなし（灰 `#808080`）の色分けと、各文字ラベル上のツールチップ `"サンプル数　{n}"` を実装する
+
+### [A-03] TOP99 出力の本移植 (`frmMain.proc_5B2CB4`)
+- 元解析: `../analysis/pseudo.txt` (`frmMain.proc_5B2CB4` L8495-9175), `../ReadMe.txt` (TOP 99 出力)
+- Rust対象: `src/records.rs` (`export_top99`), `src/app.rs`, `src/views.rs`
+- 実装: `src/top99.rs`（3表＋フッター）、`src/shell.rs`（既定アプリで開く）。
+- 作業内容:
+  - [x] 第1表（タイムランキング）の各ラップに **ラップ別レベル** と 1位平均速度超えの **`^` 印** を付与する
+  - [x] 第2表（打鍵速度ランキング：全体 `24000/time` と各ラップ `3000/lap`＋レベル＋`^` 印）を出力する
+  - [x] 第3表（参考記録：8文字ラップ傾向 `○○☆○○●○○`、上位7Lap／中位6Lap／下位7Lap換算タイム＋レベル、安定度 `%`）を出力する
+  - [x] 全体フッター行（99記録平均のラップ順位傾向 `☆ ② ③ ④ ⑤ ⑥ ⑦ ●`、平均安定度 `%`、ミス平均）を出力する
+  - [x] 達成日フォーマットを元仕様（`yy.mm.dd`、BS方式記録は `" *"` 付与）に合わせ、異常値（10秒未満 / 999秒超）フィルタを追加する
+  - [x] 出力フォルダ・ファイル名規約（`JRTOP99` or `JR TOP99`、`{MODE}TP99.txt` / `{MODE}yymmdd.txt`）と文字コード（CP932 / UTF-8）の方針を決め統一する → 原版コードどおり `JRTOP99/{MODE}TP99.txt`・`{MODE}yymmdd.txt`、文字コードは UTF-8（改行 CRLF）
+  - [x] 出力後に OS の既定アプリでファイルを自動展開する（macOS `open` / Windows `cmd /c start` / Linux `xdg-open`）
+
+---
+
+## B. 未実装のローカル画面・モード・機能
+
+### [B-01] コンパクトモード (`F2` / `frmDialog2` / `lblBack`)
+- 元解析: `../analysis/forms/forms.txt` (`frmMain`, `frmDialog2`), `../analysis/pseudo.txt` (`frmMain.proc_51C018`, `proc_5586D0`, `frmDialog2`), `../ReadMe.txt`
+- Rust対象: `src/app.rs`, `src/classic.rs`, `src/dialog.rs`, `src/settings.rs`
+- 作業内容:
+  - [ ] 通常モード ⇔ コンパクトモードの切替状態管理と `[F2]` ショートカットを実装する（単独 `F1〜F4` のモード切替と衝突するため `[C-05]` と合わせて調整）
+  - [ ] コンパクトモード用メインレイアウト（メニューバー非表示、約1/10サイズ、流れる文字 `Picture1`・経過タイム・`ready` ボタン・20マスインジケーター・8マス進捗 `speSuii`）を実装する
+  - [ ] ミス時に前後4文字のローマ字を一時表示する `lblBack` 挙動を実装する
+  - [ ] コンパクトモード専用完了ダイアログ `frmDialog2`（1行横長表示）を実装する
+  - [ ] 結果画面等（総合成績など）をコンパクトモードから開いた際のウィンドウ初期位置分岐を実装する
+
+### [B-02] 右クリックメニュー・`[F11]` 起動後経過時間・「あと１回で終了」 (`mnuTimea` / `mnuEscape`)
+- 元解析: `../analysis/forms/forms.txt` (`mnuTimea`, `mnuEscape`), `../analysis/pseudo.txt` (L536-540, L1332-1400, L2482-2486, L3710-3744)
+- Rust対象: `src/app.rs`, `src/classic.rs`, `src/views.rs`
+- 作業内容:
+  - [ ] メイン画面背景右クリックおよび `[F11]` / Apps キーでコンテキストメニューを表示する
+  - [ ] 起動後経過時間表示（`"00時間 00分 経過"`）とサブメニュー「練習続行」「あと１回で終了」「終了」を実装する
+  - [ ] 「あと１回で終了」選択時、次のトライアル完走（完了処理後）に自動終了する挙動を実装する
+  - [ ] 計測中右クリック時は「やり直し (Esc)」のみ表示する (`mnuEscape`)
+  - [ ] コンパクトモード時の右クリックメニュー（通常モード復帰・練習モード・目標設定・結果表示・サイズ設定）を実装する
+
+### [B-03] 記録詳細 `[F5]` 100位外のローカル順位取得 (`FormD.proc_52B86C`)
+- 元解析: `../analysis/pseudo.txt` (`FormD.proc_52B86C` L16531-16665), `../ReadMe.txt` (L121-124)
+- Rust対象: `src/detail.rs`, `src/records.rs`
+- 作業内容:
+  - [ ] `FormD`（記録詳細）で 100位圏外 (`- 位`) のときに `[F5]` で全完走履歴から正確な順位と打切り回数を算出・表示する
+  - [ ] 4桁以上の順位時のラベル配置調整、ツールチップ `"打切り N 回"`、32767件超時の `"OverFlow"`（ツールチップ `"順位取得不可"`）を再現する
+  - [ ] `src/detail.rs:13` と `../note.md:37` の誤認コメント（「全国ランキング用」）を修正する
+
+### [B-04] 補足データ画面「For Heavy User」 (`frmHeavy` — 記録詳細の `[F6]`)
+- 元解析: `../analysis/forms/forms.txt` (`frmHeavy` L3154-3341), `../analysis/pseudo.txt` (L16714-16729, L44721-45826)
+- Rust対象: `src/detail.rs`, 新規モジュール `src/heavy.rs`（仮）
+- 作業内容:
+  - [ ] 記録詳細で「リプレイ非再生・TOP100到達・完走履歴あり（元は日別履歴30件以上）」の条件で `[F6]` から起動できるようにする
+  - [ ] 全完走履歴を走査し、各ラップ1〜8・合計・ワースト1/2ラップ除外 (`w/o`, `参`) の Time / Lv / Speed / `%` / 同ラップ順位 `順(a)` / 全ラップ順位 `順(b)` を算出する
+  - [ ] 右側領域で `1〜9` キー（`Best Record`〜`9th Record`）および `0` キー（`Average 99`＋ラップ順傾向 `☆ ②..⑦ ●`）との比較切替を実装する
+  - [ ] データ取得ボタンと 21 セグメント進捗バー（必要に応じてキャッシュ）を実装する
+
+### [B-05] 参考指標一覧画面 (`frmReference` — メイン画面の `[F12]`)
+- 元解析: `../analysis/forms/forms.txt` (`frmReference` L3060-3145), `../analysis/pseudo.txt` (L3746-3764, L42254-44565)
+- Rust対象: `src/app.rs`, 新規モジュール `src/reference.rs`（仮）
+- 作業内容:
+  - [ ] メイン画面で記録があるときに `[F12]` で `Reference 〔 モード名 〕` ウィンドウを開けるようにする
+  - [ ] `LastTime`, `Best`, `Miss 4-1`, `No Miss`, `Possible`, `Best Lap`, `FstSpeed`, `TopSpeed`, `WstSpeed`, TOP100内換算スコア最大行 (`Place N`) を一覧表示する
+  - [ ] 各行の Time / Speed (`s/m`) / Lv / Ms / `Convert(pt)` (`(60 * (400 - misses)^3 / 160000) / (time + adjust)`、最大行に下線) / `Adjust` (`(初速10位 - Time/400) * 14`＋ツールチップ) を実装する
+
+### [B-06] ミスの効果音（ビープ） (`mnuMissOto`)
+- 元解析: `../analysis/forms/forms.txt` (`mnuMissOto`), `../analysis/keypress.txt` (`rtcBeep`)
+- Rust対象: `src/settings.rs` (`miss_beep`), `src/views.rs`, `src/app.rs`, `Cargo.toml`
+- 作業内容:
+  - [x] クロスプラットフォーム（macOS / Windows / Linux）で低遅延に鳴らせるビープ音再生手段を導入する（`shell::beep`: macOS は `NSBeep`、Windows は `MessageBeep(MB_OK)`、Linux は `canberra-gtk-play -i bell`・なければ BEL。追加クレートなし）
+  - [x] オプションメニュー「ミスの音設定」→「音を出す」「音を出さない」を追加し、`settings.miss_beep` と接続する
+  - [x] ミス打鍵時（BackSpace 待ち中の誤打鍵含む）に `miss_beep` が有効なら音を鳴らす（苦手語句練習 `frmNigate` のミス・BackSpace 待ち中の誤打鍵も同じ。ミス制限を超えて中断する打鍵でも鳴る＝原版どおり）
+
+### [B-07] フォント設定（ゴシック / 明朝 / UI Gothic 切替） (`mnuFont`)
+- 元解析: `../analysis/forms/forms.txt` (`mnuFont`, `mnuFontA(0..2)`), `../analysis/pseudo.txt` (L996-1035, L8363-8396)
+- Rust対象: `src/fonts.rs`, `src/settings.rs`, `src/views.rs`, `src/classic.rs`
+- 作業内容:
+  - [ ] OS の明朝体・UI Gothic 相当フォントの検出と読み込みを `src/fonts.rs` に追加する
+  - [ ] `Settings` にフォント選択を保存し、オプションメニュー「フォント設定」から利用可能なフォントのみ有効化して切り替えられるようにする
+
+### [B-08] キーのガイド完全版 (`KeyGuid`)
+- 元解析: `../analysis/forms/forms.txt` (`KeyGuid` L1278-1330), `../analysis/pseudo.txt` (L9892-9903, L13762-13797), `../analysis/module1.txt` (`proc_52F7B4`)
+- Rust対象: `src/views.rs`（または新規 `src/key_guide.rs`）, `src/app.rs`
+- 作業内容:
+  - [ ] メイン画面内の `egui::Window` ではなく、メイン画面直下に配置される独立 Viewport ウィンドウ（最前面・フォーカス奪取しない）として実装する
+  - [ ] 省略されている `\`・`\_`・左右 Shift キーを含む全 52 キー配列および元ソフトの指別配色を再現する
+  - [ ] `key_guide_miss_only` + `backspace_mode` でミスしたとき、「ミスした文字キー」と「`BS` キー」の両方を赤く点灯させる
+
+### [B-09] 設定ダイアログ群の個別化・元 UI 再現 (`frmSetting` / `frmIndicator` / `frmMiss` / `frmKeikaTime` / `frmKeikoku`)
+- 元解析: `../analysis/forms/forms.txt` (`frmSetting`, `frmIndicator`, `frmMiss`, `frmKeikaTime`, `frmKeikoku`), `../analysis/pseudo.txt`
+- Rust対象: `src/views.rs`, `src/app.rs`
+- 作業内容:
+  - [ ] オプションメニューに「経過タイム等表示設定(&Q)...」「目標インジケーター設定(&M)...」の直接項目を追加する
+  - [ ] 各設定ダイアログで OK / キャンセル（`Esc` で変更破棄）を実装する
+  - [ ] `frmSetting`（ローマ字表示設定）で、固定表示だが複数表記可能な28カナ一覧と、大文字/小文字切替時のリアルタイムプレビューを再現する
+  - [ ] `frmIndicator`（目標インジケーター設定）の色ブロック見本を再現する
+  - [ ] `frmKeikoku`（警告ダイアログ）を元と同じ赤文字 (`#C00000`)・専用ダイアログスタイルに合わせる
+
+### [B-10] 外部リプレイ参照（他人の `Dtld*.log` / リプレイファイル読み込み）
+- 元解析: `../analysis/pseudo.txt` (L8460-8493, L17411-17430), `../ReadMe.txt` (L130-135)
+- Rust対象: `src/main.rs`, `src/app.rs`, `src/detail.rs`, `src/records.rs`
+- 作業内容:
+  - [ ] 元ソフトのバイナリ `Dtld{KHJY,KTKN,KNJ,KTWZ}.log`（および/または Rust 版 JSON リプレイファイル）のパーサを実装する
+  - [ ] コマンドライン引数またはウィンドウへのドラッグ&ドロップで外部リプレイを直接 `FormD`（タイトル `- 外部リプレイファイル`、ローカル順位比較なし）で開けるようにする
+  - [ ] 複数ファイル同時ドロップ時・読み込み失敗時の警告表示を実装する
+
+### [B-11] ヘルプ・起動・OS 連携機能
+- 元解析: `../analysis/pseudo.txt` (`Form_Load`, `Start_Click`, `mnuReadMe_Click`)
+- Rust対象: `src/main.rs`, `src/app.rs`, `src/settings.rs`, `src/views.rs`
+- 作業内容:
+  - [ ] ヘルプメニューに `ReadMe` を追加し、同梱または参照用の `ReadMe.txt` を開けるようにする
+  - [ ] ウィンドウ位置の保存・復元を実装する
+  - [ ] 初回起動時のローマ字設定ダイアログ自動表示を実装する
+  - [ ] 多重起動防止（単一インスタンスチェック）を実装する（任意）
+  - [ ] OS 別の IME 自動オフ（macOS / Windows）を検討・実装する（任意）
+  - [ ] スタート時のマウスカーソル退避を検討・実装する（任意：macOS では権限要のためプラットフォーム配慮が必要）
+
+---
+
+## C. 既存実装の細かな仕様差異・バグ修正
+
+### [C-01] 日別練習履歴 (`frmAllRireki`) の細部修正とリアルタイム書き出し
+- 元解析: `../analysis/disasm.txt` (L322708-322719), `../analysis/pseudo.txt` (`frmAllRireki`, `proc_531D88`, `proc_52C9B0`)
+- Rust対象: `src/history.rs`, `src/records.rs`, `src/app.rs`
+- 作業内容:
+  - [ ] バグ修正：`src/history.rs:1157` で種目選択時に `Label4(0)`（「Time」見出し）が黒固定になっているのを、他見出しと同じ `mode_color` に変更する
+  - [ ] `?` ボタン（ヘルプ表示中）の挙動を元仕様に合わせる（`List1` を選択不可にし、下部の個別記録欄はクリアせず維持する）
+  - [ ] `JR全履歴/yymmdd{t,e}.txt` の書き出しを「画面を開いた日だけ」ではなく、トライアル完走／中断時に逐次追記する（出力文字コード方針も含め整理）
+
+### [C-02] 月別起動履歴 (`frmKidou`) のファイル出力と終了時 Esc 計上
+- 元解析: `../analysis/pseudo.txt` (`frmMain.Form_Unload` L2195-2273, `frmKidou.List1_Click` L37015-37017)
+- Rust対象: `src/app.rs`, `src/history.rs`, `src/records.rs`
+- 作業内容:
+  - [ ] `src/app.rs:540-544` (`on_exit`) で計測中 (`self.busy()`) にアプリを閉じた場合、セッション保存前に `abort()` を呼んで Esc 回数・Esc 時間・中断記録を計上する
+  - [ ] アプリ終了時に `JR起動ログ/yymmBoot.txt` へ CSV 行を追記する（および月別起動履歴表示時の当月空ファイル生成）
+  - [ ] `frmKidou` で `List1` クリック時に `List2` へフォーカスを戻し、行ハイライトが残らないようにする
+
+### [C-03] 順位ダイアログ (`frmDialog`) のズーム対応
+- 元解析: `../analysis/forms/forms.txt` (`frmDialog`)
+- Rust対象: `src/dialog.rs`
+- 作業内容:
+  - [ ] バグ修正：`src/dialog.rs:150` の `.with_inner_size([CLIENT_W, CLIENT_H])` に `zoom` 倍率を掛け、125% 以上で内容が見切れないようにする（表示位置計算にも反映）
+
+### [C-04] メイン画面 (`frmMain`) の表示タイミング・状態遷移の修正
+- 元解析: `../analysis/pseudo.txt` (`frmMain`, `core1.txt`)
+- Rust対象: `src/classic.rs`, `src/app.rs`, `src/views.rs`
+- 作業内容:
+  - [ ] 経過タイム／ラップ／ミス数の非表示設定を「計測中のみ」ではなく、元通り「待機中・カウントダウン中・計測中」通して非表示にし、完走時のみ表示する (`src/classic.rs:282, 343, 404`)
+  - [ ] 完走直後もインジケーター先頭マスの点灯（目標達成=青／未達成=黄）を維持する (`src/classic.rs:469`)
+  - [ ] 順位ダイアログ閉鎖後にメイン画面を待機状態（モード色単色面）へ戻す (`src/app.rs:419-440`)
+  - [ ] 目標達成/未達成メッセージ (`Label9`) 表示中でも、目標ラベル (`Label8`) 領域のツールチップが出るようにする (`src/classic.rs:348-361`)
+  - [ ] 結果表示メニューの「トップ15」「トップ99」のキャプションを選択モードに応じて動的変更する（例: `基本常用語トップ15`）(`src/views.rs:133, 137`)
+  - [ ] 細かい見た目調整：2文字レベル (`<76s`) 時の `GOTHIC` 切替 (`src/classic.rs:341`)、かな欄の中央寄せ（`み/の/ぬ/か/ふ/へ/が/ぶ/べ` のみ左寄せ、`src/classic.rs:317`）、練習実績 `Label2` 高さ `255 -> 300` twips (`src/history.rs:665`)
+
+### [C-05] ショートカット・目標段階解放・画面サイズ5段階の整理
+- 元解析: `../analysis/forms/forms.txt` (`frmMain`), `../analysis/proc_55312C.txt`, `../analysis/pseudo.txt` (L5429-5431)
+- Rust対象: `src/app.rs`, `src/views.rs`
+- 作業内容:
+  - [ ] 記録 0 件時に `F5` / `Ctrl+F5` / `Ctrl+S,B,F,O` ショートカットが無効になるようメニューと同じ条件チェックを追加する (`src/app.rs:349-370`)
+  - [ ] 単独 `F1〜F4` とコンパクトモード `F2` のキー割り当てを整理する（元は `Ctrl+F1〜F4` がモード切替、`F2` がコンパクトモード）(`src/app.rs:339-347`)
+  - [ ] 目標設定の段階的解放ロック（デフォルト `J` のみ、最高記録に応じて1段階上まで解放＋動的セパレータ）を実装するか設定で切り替えられるようにする (`src/views.rs:79-110`)
+  - [ ] 文字・画面サイズに「最小（100%未満、約93%）」を含む5段階（最大/大/中/小/最小）を追加する（任意：最小時の3画面無効化含む）
+
+### [C-06] 記録詳細 (`FormD`)・TOP15 (`FormT`) の細部修正
+- 元解析: `../analysis/forms/forms.txt` (`FormD`, `FormT`), `../analysis/pseudo.txt`
+- Rust対象: `src/detail.rs`, `src/ranking.rs`, `src/words.rs`
+- 作業内容:
+  - [ ] `TOP15` (`src/ranking.rs:322-324`): 表示切替ボタン3つにツールチップ `"表示切替"` を追加する
+  - [ ] `FormD` (`src/detail.rs:254, 361`): 前回・今回・最高の順位表示に記録保存時点のスナップショット順位 (`rank_at`) を使う（ノーミス／1-4ミスのみ現TOP100検索）
+  - [ ] `FormD` (`src/detail.rs:948, 1041-1043, 1055`): グラフ右・速度メーター右・平均/瞬間レベル欄でも `level_font(...)` を適用する
+  - [ ] `FormD` (`src/detail.rs:547`): `Escape` キーで閉じる挙動を元通り無効にするか検討する
+  - [ ] タイトル／見出しの `"漢字"` を元と同じ `"漢　字"`（全角スペース入り）にするか統一する (`src/detail.rs:480`, `src/ranking.rs:360, 449`)
+
+### [C-07] タイピングエンジン・統計ロジックの細部整合
+- 元解析: `../analysis/core1.txt`, `../analysis/proc_53BCC8.txt`
+- Rust対象: `src/engine.rs`, `src/stats.rs`, `src/app.rs`
+- 作業内容:
+  - [ ] `src/stats.rs:79-91` (`speed_window`): 20打合計 `0.0` 秒時のゼロ除算ガード（`.max(1.0)`）追加および浮動小数点誤差回避（整数msまたは都度スライス合計）
+  - [ ] 1ラップ > 99.9秒で中断したときの Esc ログ保存条件を元仕様（Escログに書かない）に合わせるか検討する (`src/app.rs:264-273`)
+  - [ ] タイマー不整合検知（経過差 > 0.5秒かつ合計 < 36秒で破棄）の要否を検討する (`core1.txt:167-182`)
+
+---
+
+## D. 意図的省略・検討中（オンライン系・元データ互換）
+
+- [-] **[D-01] 全国ランキング閲覧 (`frmWebrkg` / `frmLoad` / `Ctrl+Z`)**
+  - `JRlkg.csv` 読み込み、総合/モード別ランキング、現在⇔到達可能位置切替、秒⇔偏差値切替 (`F2`)、レベル分布棒グラフ＋ホバー人数、`JRmemo.txt` 出力 (`F1`)。配信終了に伴い省略中（ローカルの `JRlkg.csv` を置いた場合のみ有効化する形で移植することは可能）。
+- [-] **[D-02] ネットランキング接続・記録送付 (`mnuSekai` / `FormSoufu` / `frmCopyOK` / `F8`・`F9`)**
+  - 公式ホームページ接続、ハンドル名管理・6桁認証チェックNO.生成・応募テキスト作成＆クリップボードコピー／メーラー起動。配信終了に伴い省略。
+- [-] **[D-03] 元ソフトのデータファイル (`ComJR.twl`, `Time*.log`, `Dtld*.log`, `Past.Log`, `Poor*.log`, `Bptn*.log`) のインポート／互換**
+  - 現在は独自 JSON 形式（`settings.json`, `records_*.json`, `sessions.json`）。既存ユーザーの移行用に片方向インポータを作る場合はここを `- [ ]` にして着手。
+
+---
+
+## E. 移植済み（完了済み）メモ
+
+以下は P-code 解析に基づき移植完了済み（`../note.md` の古い記述と現行コードの差分整理用）：
+
+- [x] 全語句データ 10,742 語（基本常用語 2,155 / カタカナ語 3,181 / 漢字 3,331 / 慣用句・ことわざ 2,075、青色表示閾値含む） (`assets/words.json`, `src/words.rs`)
+- [x] 出題生成・ローマ字展開・柔軟打鍵判定・ラップ計測・400秒制限・カウントダウン・ミス制限・BackSpace モード (`src/engine.rs`, `src/app.rs`)
+- [x] レベル表 44 段階 (`ZS`〜`J`・76秒フォント境界含む) (`src/stats.rs`)
+- [x] 目標インジケーター（20マス・先行/遅れステップ計算） (`src/app.rs`, `src/classic.rs`)
+- [x] 記録詳細 (`FormD`) 本体（400打色分け・ホバー/クリック強調・速い/遅い語句・遅いローマ字・予想タイム・折れ線グラフ・F1速度メーター・F2リプレイ・F3単位切替・F4安定度・F7予想線・1-4ミス/ノーミス最高） (`src/detail.rs`)
+- [x] TOP 15 (`FormT`) 本体（F1/F2/F3切替・100ms赤色アニメ・上位10ラップ下線・Possible・ツールチップ） (`src/ranking.rs`)
+- [x] 総合成績 (`frmSougou`) 本体（ポイント計算・44段階バンド・`▼`位置・カテゴリ判定・`F2` 通常/1%以内/ノーミス切替・BS `*` 印） (`src/sougou.rs`)
+- [x] 練習実績 (`frmRireki`) 本体（360日ページング・赤/青/黒色分け・F1〜F4アイコン＆操作・通算回数） (`src/history.rs`)
+- [x] 日別練習履歴 (`frmAllRireki`) 本体（**`Stable` 正確式**・固定幅CSV整形・並び替え・Average・種目フィルタ） (`src/history.rs`)
+- [x] 月別起動履歴 (`frmKidou`) 本体（並び替え・集計・1件時平均0の元の挙動含む） (`src/history.rs`)
+- [x] 完了時順位ダイアログ (`frmDialog`) 本体（☆点滅・新記録斜線アニメ・半角12文字メモ・同タイム表記） (`src/dialog.rs`)
+- [ ] `../note.md` の古い記述（`Stable` 未解析の記載や、記録詳細 `F5`/`F6` を全国ランキング用とする誤記）の更新

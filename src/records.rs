@@ -5,7 +5,7 @@ use crate::stats;
 use crate::words::Mode;
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -59,6 +59,9 @@ pub struct TrialRecord {
     /// 中断した記録の、スタートから中断までの秒数 (日別練習履歴の Escape 一覧に出す)
     #[serde(default)]
     pub abort_secs: Option<f64>,
+    /// m548: 「ジャ・ジュ・ジョ」を zya 系で打って y を読み飛ばした位置 (古い記録は None。リプレイから復元する)
+    #[serde(default)]
+    pub zy_skip: Option<Vec<u16>>,
 }
 
 impl TrialRecord {
@@ -116,6 +119,7 @@ impl TrialRecord {
                 .collect(),
             miss_limit: Some(t.opts.miss_limit),
             abort_secs: None,
+            zy_skip: Some((0..LEN).filter(|&p| t.zy_skip[p]).map(|p| p as u16).collect()),
         }
     }
 
@@ -148,6 +152,31 @@ impl TrialRecord {
             return matches!(p, '1' | '2');
         }
         !matches!(text.get(i + 1), Some('a' | 'i' | 'u' | 'e' | 'o' | 'y'))
+    }
+
+    /// zya 読み飛ばしの位置ごとのフラグ。古い記録は「直前の正打が z のときに読み飛ばした y」から復元する
+    pub fn zy_flags(&self) -> Vec<bool> {
+        let mut out = vec![false; LEN];
+        if let Some(v) = &self.zy_skip {
+            for &p in v {
+                if let Some(f) = out.get_mut(p as usize) {
+                    *f = true;
+                }
+            }
+            return out;
+        }
+        let (mut pos, mut last_ok) = (0usize, '\0');
+        for &(_, ch, kind) in &self.replay {
+            match kind {
+                0 => {
+                    pos += 1;
+                    last_ok = ch;
+                }
+                1 if ch == 'y' && last_ok == 'z' && pos < LEN => out[pos] = true,
+                _ => {}
+            }
+        }
+        out
     }
 
     pub fn completed(&self) -> bool {
@@ -187,17 +216,12 @@ pub struct Session {
     pub esc_saved: bool,
 }
 
-/// 苦手語句判定用: 語ごとに最近 10 回分 (秒/打, ミス)
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct WordStats {
-    pub recent: VecDeque<(f32, bool)>,
-}
-
 #[derive(Default, Serialize, Deserialize)]
 pub struct ModeData {
     pub trials: Vec<TrialRecord>,
+    /// 苦手語句用の語ごとの最近 10 回 (元の Poor*.log)。None は古いデータで、開くときに完走記録から作り直す
     #[serde(default)]
-    pub word_stats: HashMap<usize, WordStats>,
+    pub poor: Option<HashMap<usize, crate::nigate::Poor>>,
     /// ミスで中断した記録 (本家にない追加機能)。ミス傾向を各自で分析できるよう trials とは別に持つ
     #[serde(default)]
     pub miss_aborts: Vec<TrialRecord>,
@@ -228,7 +252,11 @@ impl Store {
         let _ = std::fs::create_dir_all(&dir);
         let mut modes = BTreeMap::new();
         for m in Mode::ALL {
-            modes.insert(m, read_json(&dir.join(format!("records_{}.json", m.file_key()))));
+            let mut data: ModeData = read_json(&dir.join(format!("records_{}.json", m.file_key())));
+            if data.poor.is_none() {
+                data.poor = Some(crate::nigate::rebuild(data.trials.iter()));
+            }
+            modes.insert(m, data);
         }
         let sessions = read_json(&dir.join("sessions.json"));
         let now = Local::now().naive_local();
@@ -244,18 +272,11 @@ impl Store {
         &self.dir
     }
 
-    pub fn add(&mut self, rec: TrialRecord, weak_keep: bool) {
+    pub fn add(&mut self, rec: TrialRecord) {
         let m = rec.mode;
         let data = self.modes.get_mut(&m).unwrap();
-        if rec.completed() || weak_keep {
-            for w in rec.words.iter().filter(|w| w.keys > 0) {
-                let e = data.word_stats.entry(w.word).or_default();
-                e.recent.push_back(((w.time / w.keys as f64) as f32, w.missed));
-                while e.recent.len() > 10 {
-                    e.recent.pop_front();
-                }
-            }
-        }
+        // 完走したら苦手語句のデータを更新する (frmMain.proc_51D7FC)
+        crate::nigate::update(data.poor.get_or_insert_with(HashMap::new), &rec);
         self.current_session.trials += 1;
         if let Some(t) = rec.time {
             self.current_session.completed += 1;
@@ -347,61 +368,25 @@ impl Store {
             .collect()
     }
 
-    /// 苦手語句: (語番号, 表示, 平均 秒/打, ミス回数, 回数)
-    pub fn weak_words(&self, m: Mode, ratio: f64, miss_n: u32) -> Vec<(usize, f64, u32, usize)> {
-        let data = &self.modes[&m];
-        let all: Vec<f64> = data.word_stats.values().flat_map(|w| w.recent.iter().map(|x| x.0 as f64)).collect();
-        if all.is_empty() {
-            return vec![];
-        }
-        let mean = all.iter().sum::<f64>() / all.len() as f64;
-        let mut v: Vec<(usize, f64, u32, usize)> = data
-            .word_stats
-            .iter()
-            .filter_map(|(&w, s)| {
-                let n = s.recent.len();
-                let avg = s.recent.iter().map(|x| x.0 as f64).sum::<f64>() / n as f64;
-                let miss = s.recent.iter().filter(|x| x.1).count() as u32;
-                if avg > mean * ratio || miss >= miss_n { Some((w, avg, miss, n)) } else { None }
-            })
-            .collect();
-        v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-        v
+    /// 苦手語句用の語ごとの最近 10 回
+    pub fn poor(&self, m: Mode) -> &HashMap<usize, crate::nigate::Poor> {
+        static EMPTY: std::sync::OnceLock<HashMap<usize, crate::nigate::Poor>> = std::sync::OnceLock::new();
+        self.modes[&m].poor.as_ref().unwrap_or_else(|| EMPTY.get_or_init(HashMap::new))
     }
 
-    pub fn export_top99(&self, m: Mode, by_date: bool) -> std::io::Result<PathBuf> {
-        let dir = self.dir.join("JR TOP99");
-        std::fs::create_dir_all(&dir)?;
-        let fname = if by_date {
-            format!("TOP99_{}_{}.txt", m.file_key(), Local::now().format("%y%m%d"))
-        } else {
-            format!("TOP99_{}.txt", m.file_key())
-        };
-        let path = dir.join(fname);
-        let mut s = format!("国語Ｒ{} TOP99\r\n\r\n", m.name());
-        s += " No.    Time  Lv   Miss  Lap1   Lap2   Lap3   Lap4   Lap5   Lap6   Lap7   Lap8   Date\r\n";
-        let mut prev_ms = None;
-        let mut rank = 0usize;
-        for (i, r) in self.top(m, 99, MissFilter::All).iter().enumerate() {
-            let t = stats::round_ms(r.time.unwrap());
-            let t_ms = stats::ms(t);
-            if prev_ms != Some(t_ms) {
-                rank = i + 1;
-                prev_ms = Some(t_ms);
-            }
-            s += &format!(
-                "{:>3}  {:>7.3}  {:<3} {:>4}  {}  {}{}\r\n",
-                rank,
-                t,
-                stats::level(t),
-                r.misses,
-                r.laps.iter().map(|l| format!("{:>6.3}", stats::round_ms(*l))).collect::<Vec<_>>().join(" "),
-                r.date.format("%Y/%m/%d %H:%M"),
-                if r.backspace { " *" } else { "" }
-            );
+    /// 克服した語の 10 回分を 0 にして保存する (frmNigate.proc_511590)
+    pub fn clear_poor(&mut self, m: Mode, word: usize) {
+        let data = self.modes.get_mut(&m).unwrap();
+        if let Some(e) = data.poor.get_or_insert_with(HashMap::new).get_mut(&word) {
+            *e = crate::nigate::Poor::default();
         }
-        std::fs::write(&path, s)?;
-        Ok(path)
+        write_json(&self.dir.join(format!("records_{}.json", m.file_key())), data);
+    }
+
+    /// トップ99 を JRTOP99 フォルダへ書き出して開く (frmMain.proc_5B2CB4)
+    pub fn export_top99(&self, m: Mode, by_date: bool) -> std::io::Result<PathBuf> {
+        let top = self.top(m, 99, MissFilter::All);
+        crate::top99::export(&self.dir, m, &top, by_date.then(|| Local::now().date_naive()))
     }
 }
 
@@ -449,6 +434,7 @@ mod tests {
             loss_ms: vec![],
             miss_limit: None,
             abort_secs: None,
+            zy_skip: None,
         }
     }
 
@@ -459,6 +445,18 @@ mod tests {
         assert_eq!(r.first(), Some(0.001));
         r.key_ms = vec![125, 100];
         assert_eq!(r.first(), Some(0.125));
+    }
+
+    #[test]
+    fn zy_flags_fall_back_to_replay() {
+        let mut r = dummy(0);
+        // z (正打) → y (読み飛ばし) → a (正打)、j (正打) → y (読み飛ばし: zya ではない)
+        r.replay = vec![(0, 'z', 0), (10, 'y', 1), (20, 'a', 0), (30, 'j', 0), (40, 'y', 1), (50, 'a', 0)];
+        let f = r.zy_flags();
+        assert!(f[1]);
+        assert_eq!(f.iter().filter(|&&b| b).count(), 1);
+        r.zy_skip = Some(vec![7]);
+        assert!(r.zy_flags()[7] && !r.zy_flags()[1]);
     }
 
     #[test]
