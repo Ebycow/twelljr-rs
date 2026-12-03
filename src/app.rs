@@ -46,6 +46,8 @@ pub struct Windows {
     pub indicator: bool,
     /// ミス制限設定 (frmMiss)
     pub miss: bool,
+    /// ローマ字表示設定 (frmSetting)
+    pub romaji: bool,
     pub about: bool,
 }
 
@@ -113,6 +115,7 @@ impl App {
                 "keika" => windows.keika = true,
                 "indicator" => windows.indicator = true,
                 "miss" => windows.miss = true,
+                "romaji" => windows.romaji = true,
                 "history" => windows.history = true,
                 "sessions" => windows.sessions = true,
                 "top15" => windows.top15 = true,
@@ -408,6 +411,7 @@ impl App {
             || self.windows.keika
             || self.windows.indicator
             || self.windows.miss
+            || self.windows.romaji
             || self.windows.detail
             || self.windows.top15
             || self.windows.overall

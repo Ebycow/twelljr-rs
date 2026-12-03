@@ -8,6 +8,8 @@ use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Vec2};
 
 #[derive(Default)]
 pub struct ViewState {
+    /// ローマ字表示設定の編集中の値 (ローマ字の表記と大文字表示)。OK で反映
+    pub romaji_draft: Option<(crate::settings::RomajiPrefs, bool)>,
     /// 経過タイム等表示設定の編集中の値 (経過タイム・ラップ・ミス回数を「表示する」か)。OK で反映
     pub keika_draft: Option<[bool; 3]>,
     /// 目標インジケーター設定の編集中の値 (Text1 / Text2 の文字列、Label3 のエラー文)。OK で反映
@@ -326,7 +328,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     ui.close();
                 }
                 if ui.button("ローマ字表示設定(R)...").clicked() {
-                    app.windows.settings = true;
+                    app.windows.romaji = true;
                     ui.close();
                 }
                 if ui.button("目標インジケーター設定(M)...").clicked() {
@@ -339,6 +341,12 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 }
                 if ui.button("ミス制限設定(U)...").clicked() {
                     app.windows.miss = true;
+                    ui.close();
+                }
+                // Rust 版だけの項目 (データの保存先・ミス中断の専用保存など) をまとめた画面
+                ui.separator();
+                if ui.button("その他の設定...").clicked() {
+                    app.windows.settings = true;
                     ui.close();
                 }
                 if changed {
@@ -410,6 +418,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     keika(app, ctx);
     indicator(app, ctx);
     miss(app, ctx);
+    romaji(app, ctx);
     about(app, ctx);
     if let Some(msg) = app.view.info.clone() {
         let mut open = true;
@@ -726,6 +735,133 @@ fn miss(app: &mut App, ctx: &egui::Context) {
         },
         Some(false) => app.windows.miss = false,
         None => {}
+    }
+}
+
+/// ローマ字表示設定 (frmSetting)。配置は forms.txt の twips のまま。
+/// 選べない 28 カナ (シ・ツ・チ・ジャ行・ウィ・ファ・フィ) は既定の表記に固定して紺で出す
+fn romaji(app: &mut App, ctx: &egui::Context) {
+    if !app.windows.romaji {
+        app.view.romaji_draft = None;
+        return;
+    }
+    let s = &app.settings;
+    let d = app.view.romaji_draft.get_or_insert((s.romaji, s.uppercase));
+    let mut result = None;
+    let builder = egui::ViewportBuilder::default()
+        .with_title("ローマ字表示設定")
+        .with_inner_size(Vec2::new(9840.0 / 15.0, 5520.0 / 15.0))
+        .with_resizable(false)
+        .with_minimize_button(false)
+        .with_maximize_button(false);
+    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("twelljr-romaji"), builder, |vui, _class| {
+        if vui.input(|i| i.viewport().close_requested()) {
+            result = Some(false);
+        }
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(0xF0, 0xF0, 0xF0))).show(vui, |ui| {
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(9840.0 / 15.0, 5520.0 / 15.0), Sense::hover());
+            let at = |x: f32, y: f32, w: f32, h: f32| egui::Rect::from_min_size(rect.min + Vec2::new(x / 15.0, y / 15.0), Vec2::new(w / 15.0, h / 15.0));
+            let gothic = |pt: f32| egui::FontFamily::Name(crate::fonts::GOTHIC.into()).pipe_font(pt);
+            let red = Color32::from_rgb(0xC0, 0, 0);
+            let navy = Color32::from_rgb(0, 0, 0x80);
+            let p = ui.painter().clone();
+            let text = |x: f32, y: f32, t: &str, pt: f32, c: Color32| {
+                p.text(rect.min + Vec2::new(x / 15.0, y / 15.0), egui::Align2::LEFT_TOP, t, gothic(pt), c);
+            };
+            text(360.0, 240.0, "下に掲げるカナ（28個）は、表示されるローマ字に係わりなく、いずれの入力も可能です。", 9.0, Color32::from_rgb(0, 0, 0xC0));
+            let upper = d.1;
+            let case = |t: &str| if upper { t.to_string() } else { t.to_lowercase() };
+            // 枠 (Frame)。選べるものは見出しが赤
+            let frame = |ui: &mut egui::Ui, x: f32, y: f32, w: f32, h: f32, title: &str, selectable: bool| {
+                let r = at(x, y + 90.0, w, h - 90.0);
+                ui.painter().rect_stroke(r, 0.0, egui::Stroke::new(1.0, Color32::from_gray(0xA0)), egui::StrokeKind::Inside);
+                let g = ui.painter().layout_no_wrap(title.to_string(), gothic(12.0), if selectable { red } else { Color32::BLACK });
+                let tr = egui::Rect::from_min_size(r.min + Vec2::new(6.0, -g.size().y / 2.0), g.size() + Vec2::new(4.0, 0.0));
+                ui.painter().rect_filled(tr, 0.0, Color32::from_rgb(0xF0, 0xF0, 0xF0));
+                ui.painter().galley(tr.min + Vec2::new(2.0, 0.0), g, Color32::BLACK);
+            };
+            // 選べない枠: 固定の表記を 1 行だけ紺で
+            let fixed = |ui: &mut egui::Ui, x: f32, y: f32, w: f32, h: f32, title: &str, opts: &[&str], on: usize| {
+                frame(ui, x, y, w, h, title, false);
+                for (i, o) in opts.iter().enumerate() {
+                    let r = at(x + 240.0, y + 330.0 + 270.0 * i as f32, w - 300.0, 225.0);
+                    let t = RichText::new(case(o)).font(gothic(11.25)).color(if i == on { navy } else { Color32::GRAY });
+                    ui.put(r, egui::RadioButton::new(i == on, t));
+                }
+            };
+            fixed(ui, 255.0, 540.0, 1170.0, 1005.0, "シ", &["SI", "SHI"], 0);
+            fixed(ui, 4080.0, 540.0, 1170.0, 1005.0, "ツ", &["TU", "TSU"], 0);
+            fixed(ui, 2805.0, 540.0, 1170.0, 1005.0, "チ", &["TI", "CHI"], 0);
+            fixed(ui, 255.0, 2940.0, 2940.0, 1275.0, "ジャ ジュ ジェ ジョ", &["ZYA ZYU ZYE ZYO", "JA  JU  JE  JO", "JYA JYU JYE JYO"], 1);
+            fixed(ui, 5355.0, 1740.0, 1755.0, 1005.0, "ウィ ウェ", &["WHI WHE", "WI  WE"], 1);
+            fixed(ui, 7210.0, 1740.0, 1755.0, 1005.0, "ファ フォ", &["FWA FWO", "FA  FO"], 1);
+            fixed(ui, 6345.0, 2940.0, 1770.0, 1275.0, "フィ フェ", &["FWI FWE", "FI  FE", "FYI FYE"], 1);
+            // 選べる枠
+            let r = &mut d.0;
+            let pick = |ui: &mut egui::Ui, x: f32, y: f32, w: f32, h: f32, title: &str, opts: &[&str], cur: &mut u8| {
+                frame(ui, x, y, w, h, title, true);
+                for (i, o) in opts.iter().enumerate() {
+                    let rr = at(x + 240.0, y + 330.0 + 270.0 * i as f32, w - 300.0, 225.0);
+                    let t = RichText::new(case(o)).font(gothic(11.25)).color(Color32::BLACK);
+                    if ui.put(rr, egui::RadioButton::new(*cur == i as u8, t)).clicked() {
+                        *cur = i as u8;
+                    }
+                }
+            };
+            let b = |v: &mut bool, f: &mut dyn FnMut(&mut u8)| {
+                let mut n = *v as u8;
+                f(&mut n);
+                *v = n == 1;
+            };
+            b(&mut r.ji, &mut |n| pick(ui, 1530.0, 540.0, 1170.0, 1005.0, "ジ", &["ZI", "JI"], n));
+            b(&mut r.fu, &mut |n| pick(ui, 5355.0, 540.0, 1170.0, 1005.0, "フ", &["HU", "FU"], n));
+            b(&mut r.xn, &mut |n| pick(ui, 6630.0, 540.0, 1170.0, 1005.0, "ン", &["NN", "XN"], n));
+            b(&mut r.sha, &mut |n| pick(ui, 255.0, 1740.0, 2940.0, 1005.0, "シャ シュ シェ ショ", &["SYA SYU SYE SYO", "SHA SHU SHE SHO"], n));
+            b(&mut r.ca, &mut |n| pick(ui, 3300.0, 1740.0, 1950.0, 1005.0, "カ ク コ", &["KA KU KO", "CA CU CO"], n));
+            pick(ui, 3300.0, 2940.0, 2940.0, 1275.0, "チャ チュ チェ チョ", &["TYA TYU TYE TYO", "CHA CHU CHE CHO", "CYA CYU CYE CYO"], &mut r.cha);
+            pick(ui, 8220.0, 2940.0, 1320.0, 1275.0, "ウォ", &["WHO", "ULO", "UXO"], &mut r.who);
+            // 大文字 / 小文字 (Shape1 の太枠の中)
+            ui.painter().rect_stroke(at(8055.0, 660.0, 1470.0, 870.0), 0.0, egui::Stroke::new(2.0, Color32::BLACK), egui::StrokeKind::Inside);
+            for (i, l) in ["大文字", "小文字"].iter().enumerate() {
+                let rr = at(8280.0, 840.0 + 265.0 * i as f32, 1005.0, 300.0);
+                if ui.put(rr, egui::RadioButton::new(d.1 == (i == 0), RichText::new(*l).font(gothic(9.75)).strong())).clicked() {
+                    d.1 = i == 0;
+                }
+            }
+            text(240.0, 4440.0, "「ジ」「フ」「ン」「シャシュシェショ」「カクコ」「チャチュチェチョ」「ウォ」については", 9.0, red);
+            text(240.0, 4620.0, "表示する文字を選択してください。", 9.0, red);
+            text(1920.0, 4800.0, "その他のカナの表示は青色のローマ字に固定です。", 9.0, navy);
+            text(300.0, 5040.0, "「ン」に関しては、続く文字が 子音の N と Y の時および母音の時に NN (XN)、", 8.0, Color32::BLACK);
+            text(300.0, 5220.0, "通常は N で表示されます。小さいカナは「ウォ」の「ォ」以外単独では打ちません。", 8.0, Color32::BLACK);
+            let ok = ui.put(at(7350.0, 5040.0, 975.0, 375.0), egui::Button::new("OK")).clicked();
+            let cancel = ui.put(at(8550.0, 5040.0, 975.0, 375.0), egui::Button::new("ｷｬﾝｾﾙ")).clicked();
+            ui.input(|i| {
+                if cancel || i.key_pressed(egui::Key::Escape) {
+                    result = Some(false);
+                } else if ok || i.key_pressed(egui::Key::Enter) {
+                    result = Some(true);
+                }
+            });
+        });
+    });
+    if let Some(ok) = result {
+        if ok {
+            let (r, upper) = *d;
+            app.settings.romaji = r;
+            app.settings.uppercase = upper;
+            app.save_settings();
+        }
+        app.windows.romaji = false;
+        app.view.romaji_draft = None;
+    }
+}
+
+trait PipeFont {
+    fn pipe_font(self, pt: f32) -> FontId;
+}
+impl PipeFont for egui::FontFamily {
+    fn pipe_font(self, pt: f32) -> FontId {
+        FontId::new(pt * 96.0 / 72.0, self)
     }
 }
 
