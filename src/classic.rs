@@ -275,7 +275,8 @@ impl App {
         // Time (Label2) と経過 (KeikaTime)
         g.text(g.r(7530.0, 375.0, 570.0, 240.0), "Time", GOTHIC, 12.0, Color32::BLACK, Al::L, true);
         let rk = g.r(8280.0, 315.0, 1155.0, 360.0);
-        let hide_elapsed = running && self.settings.hide_elapsed;
+        // 隠す設定は待機中・カウントダウン中・計測中を通して効く。見せるのは完走直後の結果表示の間だけ
+        let hide_elapsed = self.settings.hide_elapsed && !self.reveal;
         g.sunken(rk, if hide_elapsed { face() } else { Color32::WHITE });
         let elapsed = if running { self.elapsed_secs() } else { self.shown_time };
         if !hide_elapsed {
@@ -336,7 +337,7 @@ impl App {
         let lvl = self.result.as_ref().and_then(|r| r.time).map(|t| stats::level(stats::round_ms(t))).unwrap_or("-");
         g.text(g.r(8250.0, 2535.0, 420.0, 240.0), lvl, PGOTHIC, 11.25, Color32::BLACK, Al::C, false);
         let misses = t.map(|t| t.misses).unwrap_or(0);
-        if !(running && self.settings.hide_misses) {
+        if !(self.settings.hide_misses && !self.reveal) {
             g.text(g.r(9120.0, 2530.0, 390.0, 240.0), &format!(" {}", misses), PGOTHIC, 11.25, Color32::BLACK, Al::R, false);
         }
         let tmsg = self.target_message();
@@ -397,7 +398,7 @@ impl App {
                     g.text(r, &s, GOTHIC, 12.0, c, Al::C, bold);
                 }
                 // ラップ (LapTime)
-                let hide_laps = running && self.settings.hide_laps;
+                let hide_laps = self.settings.hide_laps && !self.reveal;
                 for i in 0..8 {
                     let r = g.r(8850.0, 2895.0 + 240.0 * i as f32, 735.0, 240.0);
                     g.sunken(r, if hide_laps { face() } else { Color32::WHITE });
