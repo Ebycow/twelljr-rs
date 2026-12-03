@@ -154,8 +154,8 @@
 - 元解析: `../analysis/forms/forms.txt` (`mnuFont`, `mnuFontA(0..2)`), `../analysis/pseudo.txt` (L996-1035, L8363-8396)
 - Rust対象: `src/fonts.rs`, `src/settings.rs`, `src/views.rs`, `src/classic.rs`
 - 作業内容:
-  - [ ] OS の明朝体・UI Gothic 相当フォントの検出と読み込みを `src/fonts.rs` に追加する
-  - [ ] `Settings` にフォント選択を保存し、オプションメニュー「フォント設定」から利用可能なフォントのみ有効化して切り替えられるようにする
+  - [x] OS の明朝体・UI Gothic 相当フォントの検出と読み込みを `src/fonts.rs` に追加する（明朝: ＭＳ 明朝 / ＭＳ Ｐ明朝・ヒラギノ明朝 ProN・IPA 明朝・Noto Serif CJK、UI Gothic: msgothic.ttc の 1 面 = Windows だけ）。`gothic` / `pgothic` の 2 ファミリーを組で差し替える。メニューなど egui の部品はゴシックのまま
+  - [x] `Settings` にフォント選択を保存し、オプションメニュー「フォント設定」から利用可能なフォントのみ有効化して切り替えられるようにする（`settings.font_set`、`fonts::available`。架空データで明朝の表示を確認済み、メニューからの切り替え操作は未確認）
 
 ### [B-08] キーのガイド完全版 (`KeyGuid`)
 - 元解析: `../analysis/forms/forms.txt` (`KeyGuid` L1278-1330), `../analysis/pseudo.txt` (L9892-9903, L13762-13797), `../analysis/module1.txt` (`proc_52F7B4`)

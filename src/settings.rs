@@ -119,6 +119,9 @@ pub struct Settings {
     pub countdown: u32,
     /// g_630092 = 0 でミス時にビープ
     pub miss_beep: bool,
+    /// フォント設定 (g_6300EC): 0 = ゴシック、1 = 明朝、2 = UI Gothic
+    #[serde(default)]
+    pub font_set: u8,
     /// モードごとの目標設定 (m196 / m200)
     pub targets: BTreeMap<Mode, Target>,
     /// 旧 settings.json からの移行用 (読み込み専用)
@@ -178,6 +181,7 @@ impl Default for Settings {
             backspace_mode: false,
             countdown: 3,
             miss_beep: true,
+            font_set: 0,
             targets: BTreeMap::new(),
             legacy_target_label: String::new(),
             indicator_ahead_step: 0.5,

@@ -216,6 +216,7 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
             menu(ui, "オプション(O)", |ui| {
                 let s = &mut app.settings;
                 let mut changed = false;
+                let mut font_changed = false;
                 if ui.button(if s.key_guide { "キーのガイドを閉じる(G)" } else { "キーのガイドを表示(G)" }).clicked() {
                     s.key_guide = !s.key_guide;
                     changed = true;
@@ -254,6 +255,18 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     ui.separator();
                     for (z, l) in [(1.25, "125%"), (1.5, "150%"), (2.0, "200%")] {
                         item(ui, z, l);
+                    }
+                });
+                // フォント設定 (mnuFont): OS に書体があるものだけ選べる
+                menu(ui, "フォント設定(F)", |ui| {
+                    for (i, l) in crate::fonts::FONT_SETS.iter().enumerate() {
+                        let i = i as u8;
+                        if ui.add_enabled(crate::fonts::available(i), egui::Button::new(check(s.font_set == i, l))).clicked() {
+                            s.font_set = i;
+                            font_changed = true;
+                            changed = true;
+                            ui.close();
+                        }
                     }
                 });
                 menu(ui, "スキン(L)", |ui| {
@@ -348,6 +361,9 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 if ui.button("その他の設定...").clicked() {
                     app.windows.settings = true;
                     ui.close();
+                }
+                if font_changed {
+                    app.font_paths = crate::fonts::install(ui.ctx(), &app.store.dir(), app.settings.font_set);
                 }
                 if changed {
                     app.save_settings();
