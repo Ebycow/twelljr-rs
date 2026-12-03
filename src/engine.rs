@@ -58,8 +58,10 @@ pub enum AbortReason {
     MissLimit(u32),
     /// ミスが多過ぎる (制限 99)
     TooManyMisses,
-    /// 1 ラップが 99.9 秒を超えた / 全体が 400 秒を超えた
+    /// 全体が 400 秒を超えた (Timer1。Esc 記録として保存される)
     TooSlow,
+    /// 1 ラップが 99.9 秒を超えた (proc_5286BC。原版は Esc 記録の保存 proc_52C9B0 を呼ばない)
+    LapTooSlow,
     /// ユーザーが中断
     User,
 }
@@ -70,7 +72,7 @@ impl AbortReason {
             AbortReason::Miss => "無念！ミスです。全神経を集中してください。".into(),
             AbortReason::MissLimit(n) => format!("ミスが {n} 回を超えました。"),
             AbortReason::TooManyMisses => "ミスが多過ぎます。始めからやり直してください。".into(),
-            AbortReason::TooSlow => "遅過ぎます。始めからやり直してください。".into(),
+            AbortReason::TooSlow | AbortReason::LapTooSlow => "遅過ぎます。始めからやり直してください。".into(),
             AbortReason::User => "中断しました。".into(),
         }
     }
@@ -817,8 +819,8 @@ impl Trial {
         self.lap_mark[i] = now_i;
         let secs = (now_i - base) / 1000.0;
         if secs > 99.9 {
-            self.state = State::Aborted(AbortReason::TooSlow);
-            return Outcome::Aborted(AbortReason::TooSlow);
+            self.state = State::Aborted(AbortReason::LapTooSlow);
+            return Outcome::Aborted(AbortReason::LapTooSlow);
         }
         self.laps[i] = Some(secs);
         if i == 7 {

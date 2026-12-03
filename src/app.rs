@@ -332,7 +332,8 @@ impl App {
                 if self.settings.save_miss_aborts && matches!(r, A::Miss | A::MissLimit(_) | A::TooManyMisses) {
                     self.store.add_miss_abort(rec.clone());
                 }
-                if self.settings.save_aborted {
+                // 1 ラップ 99.9 秒超えの中断だけは原版でも Esc 記録に残らない
+                if self.settings.save_aborted && r != A::LapTooSlow {
                     // 中断までの秒数 (元の Esc 時間 = timeGetTime − スタート時刻)
                     rec.abort_secs = Some(self.shown_time);
                     let day = crate::history::DayFile { date: rec.date.date(), escape: true };
