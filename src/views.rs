@@ -8,6 +8,8 @@ use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Vec2};
 
 #[derive(Default)]
 pub struct ViewState {
+    /// キーのガイドを開いた位置 (開いたときだけメイン画面に合わせる)
+    pub key_guide_at: Option<egui::Pos2>,
     pub top: crate::ranking::State,
     pub sougou: crate::sougou::State,
     pub history: crate::history::State,
@@ -349,12 +351,36 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         } else {
             running.and_then(|t| t.next_char())
         };
-        let mut open = true;
-        egui::Window::new("キーのガイド").open(&mut open).resizable(false).show(ctx, |ui| key_guide(ui, next, need_bs));
-        if !open {
+        // KeyGuid.Form_Load: メイン画面と同じ左端、メイン画面のクライアント y = 5040 (Label6) の高さに、
+        // 最前面 (SetWindowPos HWND_TOPMOST) で開く。打鍵の邪魔をしないようフォーカスは取らない
+        let at = *app.view.key_guide_at.get_or_insert_with(|| {
+            let inner = ctx.input(|i| i.viewport().inner_rect).unwrap_or(egui::Rect::ZERO);
+            inner.min + Vec2::new(0.0, 24.0 + 5040.0 / 15.0)
+        });
+        let builder = egui::ViewportBuilder::default()
+            .with_title("キーのガイド")
+            .with_inner_size(Vec2::new(4635.0 / 15.0, 1665.0 / 15.0))
+            .with_position(at)
+            .with_resizable(false)
+            .with_minimize_button(false)
+            .with_maximize_button(false)
+            .with_active(false)
+            .with_window_level(egui::WindowLevel::AlwaysOnTop);
+        let mut close = false;
+        ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("twelljr-keyguide"), builder, |ui, _class| {
+            if ui.input(|i| i.viewport().close_requested()) {
+                close = true;
+            }
+            egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(0xF0, 0xF0, 0xF0))).show(ui, |ui| {
+                key_guide(ui, next, need_bs);
+            });
+        });
+        if close {
             app.settings.key_guide = false;
             app.save_settings();
         }
+    } else {
+        app.view.key_guide_at = None;
     }
     crate::ranking::show(app, ctx);
     crate::detail::show(app, ctx);
