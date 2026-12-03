@@ -509,7 +509,7 @@ pub fn key_guide(ui: &mut egui::Ui, next: Option<char>, need_bs: bool) {
         keys.push((c, if c == '\u{0}' { " " } else { "" }, 600.0 + 300.0 * i as f32, 1020.0, 255.0, Some(C[finger_row[i]])));
     }
     keys.push(('\u{1}', " ", 120.0, 1020.0, 435.0, None)); // 左 Shift (Key 48)
-    keys.push(('\u{1}', " ", 3900.0, 1020.0, 435.0, None)); // 右 Shift (Key 49)
+    keys.push(('\u{2}', " ", 3900.0, 1020.0, 435.0, None)); // 右 Shift (Key 49)
     keys.push((' ', " ", 1800.0, 1320.0, 855.0, None)); // スペース (Key 50)
     keys.push(('\u{8}', "BS", 4140.0, 120.0, 360.0, Some(0xFFFFFF))); // Key 51
 
@@ -517,9 +517,20 @@ pub fn key_guide(ui: &mut egui::Ui, next: Option<char>, need_bs: bool) {
     let p = ui.painter();
     let face = Color32::from_rgb(0xF0, 0xF0, 0xF0);
     let next = next.map(|c| if c == '_' { ' ' } else { c });
+    // Module1.proc_52F7B4: 大文字・$・' は反対の手の Shift も点ける (左手の文字は右 Shift = Key 49)
+    let (next, shift) = match next {
+        Some(c) if c.is_ascii_uppercase() => (Some(c.to_ascii_lowercase()), Some(if "HIJKLMNOPUY".contains(c) { '\u{1}' } else { '\u{2}' })),
+        Some('$') => (Some('4'), Some('\u{2}')),
+        Some('\'') => (Some('7'), Some('\u{1}')),
+        other => (other, None),
+    };
     for (c, label, x, y, w, col) in keys {
         let r = egui::Rect::from_min_size(rect.min + Vec2::new(x / 15.0, y / 15.0), Vec2::new(w / 15.0, 255.0 / 15.0));
-        let hit = if c == '\u{8}' { need_bs } else { next == Some(c) };
+        let hit = match c {
+            '\u{8}' => need_bs,
+            '\u{1}' | '\u{2}' => shift == Some(c),
+            _ => next == Some(c),
+        };
         p.rect_filled(r, 0.0, if hit { RED } else { col.map_or(face, vb) });
         p.rect_stroke(r, 0.0, egui::Stroke::new(1.0, Color32::from_gray(110)), egui::StrokeKind::Inside);
         let text = if label.is_empty() { c.to_ascii_uppercase().to_string() } else { label.trim().to_string() };
