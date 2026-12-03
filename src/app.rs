@@ -301,7 +301,9 @@ impl App {
                 let diff = |i: usize| prev.get(i).map_or(0.0, |&t| (me - t) as f64 / 1000.0);
                 let diff = (diff(0), diff(14));
                 self.shown_time = time;
+                let day = crate::history::DayFile { date: rec.date.date(), escape: false };
                 self.store.add(rec.clone());
+                crate::history::write_day_file(&self.store, day);
                 self.result = Some(rec.clone());
                 self.detail = Some(rec);
                 self.view.detail.kind = crate::detail::Kind::Auto;
@@ -322,7 +324,9 @@ impl App {
                 if self.settings.save_aborted {
                     // 中断までの秒数 (元の Esc 時間 = timeGetTime − スタート時刻)
                     rec.abort_secs = Some(self.shown_time);
+                    let day = crate::history::DayFile { date: rec.date.date(), escape: true };
                     self.store.add(rec);
+                    crate::history::write_day_file(&self.store, day);
                 }
                 self.reset_screen();
                 self.go = None;

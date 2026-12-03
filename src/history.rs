@@ -863,6 +863,23 @@ pub fn day_lines(store: &Store, f: DayFile) -> Vec<String> {
     rows.into_iter().map(|(_, s)| s).collect()
 }
 
+/// 元と同じ形式で JR全履歴\yymmdd{t,e}.txt を書き出し、その行を返す (書けなくても行は返す)。
+/// 元は完走・中断のたびに 1 行ずつ足す (proc_531D88 / proc_52C9B0) が、ここは記録から
+/// その日の分を作り直して書くので、中身は同じになる
+pub fn write_day_file(store: &Store, f: DayFile) -> Vec<String> {
+    let raw = day_lines(store, f);
+    let dir = store.dir().join("JR全履歴");
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let mut s = String::new();
+        for l in &raw {
+            s += l;
+            s += "\r\n";
+        }
+        let _ = std::fs::write(dir.join(f.file_name()), s);
+    }
+    raw
+}
+
 /// List5 に並ぶファイル (新しい順。同じ日は Record が先)。今日の Record はいつもある
 pub fn day_files(store: &Store, today: NaiveDate) -> Vec<DayFile> {
     let mut set = BTreeSet::new();
@@ -967,17 +984,7 @@ pub struct AllRireki {
 
 impl AllRireki {
     fn load(&mut self, store: &Store, f: DayFile) {
-        let raw = day_lines(store, f);
-        // 元と同じ形式で JR全履歴 に書き出す (失敗しても表示には関係ない)
-        let dir = store.dir().join("JR全履歴");
-        if std::fs::create_dir_all(&dir).is_ok() {
-            let mut s = String::new();
-            for l in &raw {
-                s += l;
-                s += "\r\n";
-            }
-            let _ = std::fs::write(dir.join(f.file_name()), s);
-        }
+        let raw = write_day_file(store, f);
         self.lines = raw.iter().map(|s| Line::parse(s)).collect();
         self.file = Some(f);
         self.help = false;
