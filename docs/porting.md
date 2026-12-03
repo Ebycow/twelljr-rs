@@ -213,7 +213,7 @@
   - [x] `src/app.rs:540-544` (`on_exit`) で計測中 (`self.busy()`) にアプリを閉じた場合、セッション保存前に `abort()` を呼んで Esc 回数・Esc 時間・中断記録を計上する
   - [x] アプリ終了時に `JR起動ログ/yymmBoot.txt` へ CSV 行を追記する
   - [x] 月別起動履歴表示時の当月空ファイル生成
-  - [ ] `frmKidou` で `List1` クリック時に `List2` へフォーカスを戻し、行ハイライトが残らないようにする
+  - [x] `frmKidou` で `List1` クリック時に `List2` へフォーカスを戻す（`List1_Click` は `List2.SetFocus` だけ）。行ハイライトは Win32 の ListBox ではフォーカスが外れても残るはずなので消していない（原版の画面では未確認）
 
 ### [C-03] 順位ダイアログ (`frmDialog`) のズーム対応
 - 元解析: `../analysis/forms/forms.txt` (`frmDialog`)

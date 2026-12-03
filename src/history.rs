@@ -1484,7 +1484,8 @@ fn kidou_body(app: &mut crate::app::App, ui: &mut egui::Ui, today: NaiveDate) ->
     let items: Vec<String> = order.iter().map(|&i| rows[i].text()).collect();
     let o1 = listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 3660.0), &items, GOTHIC, 9.0, &mut st.list, st.focus == 1, "k1");
     if o1.clicked {
-        st.focus = 1;
+        // List1_Click は List2.SetFocus だけ (一覧は見るだけで、キー操作は並び順に戻る)
+        st.focus = 2;
     }
 
     // ---- 並び順 (List2) ----
