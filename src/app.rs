@@ -297,6 +297,14 @@ impl App {
         self.go = None;
     }
 
+    /// ミスの音 (frmMain の KeyPress: g_630092 = 0 なら rtcBeep)。
+    /// BackSpace 待ち中の誤打鍵や、ミス制限を超えて中断する打鍵でも鳴る
+    pub fn miss_beep(&self, missed: bool) {
+        if missed && self.settings.miss_beep {
+            crate::shell::beep();
+        }
+    }
+
     fn handle_outcome(&mut self, o: Outcome) {
         if matches!(o, Outcome::Finished | Outcome::Aborted(_)) {
             self.finish_trial();
@@ -330,7 +338,10 @@ impl App {
                             Phase::Running => {
                                 let now = self.now_ms();
                                 if let Some(t) = &mut self.trial {
+                                    let before = t.misses;
                                     let o = t.key(KeyIn::Char(c), now);
+                                    let missed = t.misses > before;
+                                    self.miss_beep(missed);
                                     self.handle_outcome(o);
                                 }
                             }
@@ -343,7 +354,10 @@ impl App {
                     Key::Backspace if self.phase == Phase::Running => {
                         let now = self.now_ms();
                         if let Some(t) = &mut self.trial {
+                            let before = t.misses;
                             let o = t.key(KeyIn::Backspace, now);
+                            let missed = t.misses > before;
+                            self.miss_beep(missed);
                             self.handle_outcome(o);
                         }
                     }

@@ -49,7 +49,7 @@
 - Rust対象: `src/records.rs`, `src/settings.rs`, `src/views.rs`, `src/app.rs`（新規モジュール `src/nigate.rs` 等を推奨）
 - 実装: `src/nigate.rs`（データ更新・リスト・練習ウィンドウ・設定ダイアログ）、`src/engine.rs`（`Trial::repeat_word`：1語×10回の出題、ラップなし）、`ModeData::poor`（Poor*.log 相当。保存していない古いデータは開くときに完走記録から作り直す）、`Settings::weak_threshold`。
 - 原版どおりにしている癖: 更新時に 0 番の旧値を消さずに足し込む／同じ語が 1 回の練習に 2 回出ると履歴が 2 つずれる／「注意すべきローマ字」の 58・59 番が ze・zo、79 番がモード 0・2 で tyo／練習画面のローマ字は大文字設定に関係なく小文字。
-- 原版と違う点: 設定ダイアログの窓幅は 352px（元は 305px。macOS では幅 350px 未満の別窓が描画されないため、中身は元の大きさで中央に置く）。ミス音は B-06 でメイン画面と合わせて扱う。
+- 原版と違う点: 設定ダイアログの窓幅は 352px（元は 305px。macOS では幅 350px 未満の別窓が描画されないため、中身は元の大きさで中央に置く）。ミス音は B-06 でメイン画面と合わせて実装済み。
 - 作業内容:
   - [x] 語ごとの最近10回データに「秒/打」に加えて「ミスによるタイムロス/打 (`loss_ms > 0` 合計 / 語打数 / 1000)」を保持し、400打目で途中切れした末尾語を除外する (`proc_51D7FC`)
   - [x] 判定式を元仕様「最近10回平均(秒/打) > `(1位記録タイム / 400) + 閾値`」に変更し、最大100語抽出（総数も別途保持）にする
@@ -139,9 +139,9 @@
 - 元解析: `../analysis/forms/forms.txt` (`mnuMissOto`), `../analysis/keypress.txt` (`rtcBeep`)
 - Rust対象: `src/settings.rs` (`miss_beep`), `src/views.rs`, `src/app.rs`, `Cargo.toml`
 - 作業内容:
-  - [ ] クロスプラットフォーム（macOS / Windows / Linux）で低遅延に鳴らせるビープ音再生手段を導入する（例: `rodio` / システム音 / 簡易PCM再生）
-  - [ ] オプションメニュー「ミスの音設定」→「音を出す」「音を出さない」を追加し、`settings.miss_beep` と接続する
-  - [ ] ミス打鍵時（BackSpace 待ち中の誤打鍵含む）に `miss_beep` が有効なら音を鳴らす（苦手語句練習 `frmNigate` のミス・BackSpace 待ち中の誤打鍵も同じ）
+  - [x] クロスプラットフォーム（macOS / Windows / Linux）で低遅延に鳴らせるビープ音再生手段を導入する（`shell::beep`: macOS は `NSBeep`、Windows は `MessageBeep(MB_OK)`、Linux は `canberra-gtk-play -i bell`・なければ BEL。追加クレートなし）
+  - [x] オプションメニュー「ミスの音設定」→「音を出す」「音を出さない」を追加し、`settings.miss_beep` と接続する
+  - [x] ミス打鍵時（BackSpace 待ち中の誤打鍵含む）に `miss_beep` が有効なら音を鳴らす（苦手語句練習 `frmNigate` のミス・BackSpace 待ち中の誤打鍵も同じ。ミス制限を超えて中断する打鍵でも鳴る＝原版どおり）
 
 ### [B-07] フォント設定（ゴシック / 明朝 / UI Gothic 切替） (`mnuFont`)
 - 元解析: `../analysis/forms/forms.txt` (`mnuFont`, `mnuFontA(0..2)`), `../analysis/pseudo.txt` (L996-1035, L8363-8396)

@@ -461,14 +461,15 @@ impl Data {
         self.run.as_ref().is_some_and(|r| r.running)
     }
 
-    /// 1 打鍵 (Form_KeyPress)。克服したら true
-    fn key(&mut self, k: KeyIn) -> bool {
-        let Some(r) = &mut self.run else { return false };
-        let (true, Some(t0)) = (r.running, r.t0) else { return false };
-        let before = r.trial.pos;
+    /// 1 打鍵 (Form_KeyPress)。(克服したか, ミスしたか)
+    fn key(&mut self, k: KeyIn) -> (bool, bool) {
+        let Some(r) = &mut self.run else { return (false, false) };
+        let (true, Some(t0)) = (r.running, r.t0) else { return (false, false) };
+        let (before, misses) = (r.trial.pos, r.trial.misses);
         r.trial.key(k, now_ms(t0));
         // 最後の区切りを打つと次の文字がなくなる
-        r.trial.pos > before && r.trial.exp[r.trial.pos] == '\0'
+        let done = r.trial.pos > before && r.trial.exp[r.trial.pos] == '\0';
+        (done, r.trial.misses > misses)
     }
 
     /// 克服 (KeyPress の loc_1783 / proc_511590)
@@ -521,6 +522,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
     }
     let mut act = Act::None;
     let mut overcome = false;
+    let mut missed_any = false;
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("twelljr-nigate"), builder, |ui, _class| {
         if ui.input(|i| i.viewport().close_requested()) {
             act = Act::Close;
@@ -532,9 +534,10 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
                 egui::Event::Text(s) => {
                     for c in s.chars() {
                         if d.running() {
-                            if d.key(KeyIn::Char(c)) {
-                                overcome = true;
-                            }
+                            let (done, missed) = d.key(KeyIn::Char(c));
+                            overcome |= done;
+                            // frmNigate の KeyPress も g_630092 = 0 なら rtcBeep
+                            missed_any |= missed;
                         } else if c == ' ' && d.focus == Focus::Start && d.start_on {
                             act = Act::Start;
                         }
@@ -543,7 +546,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
                 }
                 egui::Event::Key { key, pressed: true, repeat, .. } => match key {
                     egui::Key::Backspace if d.running() => {
-                        d.key(KeyIn::Backspace);
+                        missed_any |= d.key(KeyIn::Backspace).1;
                     }
                     egui::Key::Escape if !d.items.is_empty() => act = Act::Select(d.cur),
                     egui::Key::F1 if d.cur == 0 && !d.items.is_empty() => act = Act::Select(0),
@@ -576,6 +579,7 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
             }
         });
     });
+    app.miss_beep(missed_any);
     if overcome {
         let mut d = app.view.nigate.data.take().unwrap();
         d.overcome(app);
