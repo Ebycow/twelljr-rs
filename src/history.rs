@@ -1146,7 +1146,7 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let (date, tod) = line.map_or(("-".to_string(), "-".to_string()), |l| (l.date.clone(), l.tod.clone()));
     g.text(g.r(7140.0, 3825.0, 945.0, 195.0), &date, GOTHIC, 9.75, BLACK, Al::C, false);
     g.text(g.r(8520.0, 3825.0, 840.0, 195.0), &tod, GOTHIC, 9.75, BLACK, Al::C, false);
-    // Label4: 見出しの黒い枠 (偶数) と値の白い枠 (奇数)。種目で選ぶと Label4(2..=24) の色が変わる
+    // Label4: 見出しの黒い枠 (偶数) と値の白い枠 (奇数)。種目で選ぶと Label4(0..=24 Step 2) の色が変わる
     let boxes: [(f32, f32, f32, f32, f32); 13] = [
         (3240.0, 4200.0, 735.0, 3960.0, 795.0),
         (4890.0, 4200.0, 735.0, 5610.0, 735.0),
@@ -1162,8 +1162,8 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         (3240.0, 4500.0, 735.0, 3960.0, 795.0),
         (3240.0, 5100.0, 735.0, 3960.0, 795.0),
     ];
-    for (k, (bx, y, bw, wx, ww)) in boxes.iter().enumerate() {
-        g.sunken(g.r(*bx, *y, *bw, 300.0), if k == 0 { BLACK } else { mode_color });
+    for (bx, y, bw, wx, ww) in boxes.iter() {
+        g.sunken(g.r(*bx, *y, *bw, 300.0), mode_color);
         g.sunken(g.r(*wx, *y, *ww, 300.0), WHITE);
     }
     for (x, y, s) in [
