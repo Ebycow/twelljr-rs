@@ -10,7 +10,8 @@
 //!   * 安定度 (F4) … Label14 / Label43 / Label44
 //!
 //! キー操作は Form_KeyDown (FormEvent15): R = リプレイ, F1 = 表示切替, F3 = 平均の単位,
-//! F4 = 安定度, F7 = 予想タイム切替。F5 (順位取得) と F6 は全国ランキング用なので省略。
+//! F4 = 安定度, F7 = 予想タイム切替, F5 = 100 位より下の順位を全完走記録から数える (proc_52B86C)。
+//! F6 (補足データ frmHeavy) は未移植。
 //! グラフは proc_522590 / proc_547104 / proc_51ED78、リプレイは proc_51818C / Timer2、
 //! 語句やローマ字のクリックによる強調は GW / BW / lblMojinarabi_MouseDown から。
 
@@ -445,6 +446,38 @@ pub struct State {
     bars: Bars,
     /// F7: 0 = ミスなしの場合, 1 = 前半最速ペース維持, 2 = 後半最速ペース維持
     f7: u8,
+    /// F5 で数えた順位 (100 位より下のとき)
+    deep: Option<DeepRank>,
+}
+
+/// F5 の結果 (FormD.proc_52B86C)
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum DeepRank {
+    /// 順位と完走回数 (ツールチップ「打切り N 回」)。index は一覧の位置 (999 を超えると表示の位置を入れ替える)
+    Rank { rank: usize, index: usize, total: usize },
+    /// 一覧 (ListBox) が 32767 件を超えて数えられない
+    Overflow,
+}
+
+/// 全完走記録のタイムを昇順に並べ、同じタイムの最初の位置 + 1 を順位にする。
+/// 同じタイムがなければ、より遅い最初の記録の位置 (0 始まり) をそのまま順位にする (元のまま)
+pub(crate) fn deep_rank(store: &Store, mode: Mode, time: f64) -> DeepRank {
+    let mut v: Vec<i64> = store.completed(mode).filter_map(|r| r.time).map(crate::stats::ms).collect();
+    if v.len() > 32767 {
+        return DeepRank::Overflow;
+    }
+    v.sort();
+    let me = crate::stats::ms(time);
+    let total = v.len();
+    for (i, &t) in v.iter().enumerate() {
+        if t == me {
+            return DeepRank::Rank { rank: i + 1, index: i, total };
+        }
+        if me < t {
+            return DeepRank::Rank { rank: i, index: i, total };
+        }
+    }
+    DeepRank::Rank { rank: total, index: total, total }
 }
 
 impl State {
@@ -454,6 +487,7 @@ impl State {
         self.replay = None;
         self.bars = Bars::Rest;
         self.f7 = 0;
+        self.deep = None;
     }
 
     fn clear(&mut self) {
@@ -537,12 +571,13 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let replaying = replay_n.is_some();
 
     // キー操作 (Form_KeyDown)
-    let (k_r, k_f1, k_f3, k_f4, k_f7, k_close) = ui.input(|i| {
+    let (k_r, k_f1, k_f3, k_f4, k_f5, k_f7, k_close) = ui.input(|i| {
         (
             i.key_pressed(egui::Key::R),
             i.key_pressed(egui::Key::F1),
             i.key_pressed(egui::Key::F3),
             i.key_pressed(egui::Key::F4),
+            i.key_pressed(egui::Key::F5),
             i.key_pressed(egui::Key::F7),
             i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::Escape),
         )
@@ -559,6 +594,10 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     if k_f4 {
         s.detail_stability = !s.detail_stability;
         settings_changed = true;
+    }
+    // F5: リプレイ中でなく、順位が「- 位」のときだけ
+    if k_f5 && !replaying && d.rank.is_none() && st.deep.is_none() {
+        st.deep = Some(deep_rank(&app.store, d.mode, d.time));
     }
     if k_f7 && !replaying {
         st.f7 = (st.f7 + 1) % 3;
@@ -768,10 +807,31 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let tshown = replay_n.map_or(d.time, |(_, e)| e / 1000.0);
     num(&g, rt, &format!("{tshown:.3}"));
     g.text(at(945.0, 300.0, 180.0, 180.0), "秒", PGOTHIC, 9.0, NAVY, Al::L, false);
-    let jun = d.rank.map_or("- 位".to_string(), |k| format!("{k} 位"));
-    g.text(at(1005.0, 300.0, 735.0, 195.0), &jun, PGOTHIC, 9.0, NAVY, Al::R, false);
+    let jun = match (d.rank, st.deep) {
+        (Some(k), _) => format!("{k} 位"),
+        (None, Some(DeepRank::Rank { rank, .. })) => format!("{rank} 位"),
+        (None, Some(DeepRank::Overflow)) => "OverFlow".to_string(),
+        (None, None) => "- 位".to_string(),
+    };
+    // 4 桁の順位・OverFlow は lblJun を 2 段目の左、lblGrade を 1 段目の右へ動かす
+    let wide = matches!(st.deep, Some(DeepRank::Rank { index, .. }) if index > 999) || st.deep == Some(DeepRank::Overflow);
+    let (jun_r, lv_r) = if d.rank.is_none() && wide {
+        (at(120.0, 585.0, 735.0, 195.0), at(1470.0, 300.0, 255.0, 195.0))
+    } else {
+        (at(1005.0, 300.0, 735.0, 195.0), at(300.0, 585.0, 255.0, 195.0))
+    };
+    g.text(jun_r, &jun, PGOTHIC, 9.0, NAVY, Al::R, false);
+    if d.rank.is_none() && let Some(dr) = st.deep {
+        let tip = match dr {
+            DeepRank::Rank { total, .. } => format!("打切り {total} 回"),
+            DeepRank::Overflow => "順位取得不可".to_string(),
+        };
+        if ui.interact(jun_r, ui.scope_id().with("lblJun"), Sense::hover()).on_hover_text(tip).hovered() {
+            hot = true;
+        }
+    }
     let lv = level(d.time);
-    g.text(at(300.0, 585.0, 255.0, 195.0), lv, level_font(d.time), 9.0, NAVY, Al::R, false);
+    g.text(lv_r, lv, level_font(d.time), 9.0, NAVY, Al::R, false);
     g.text(at(885.0, 585.0, 855.0, 195.0), &format!("ミス {} 回", d.misses), PGOTHIC, 9.0, RED, Al::R, false);
 
     // 凡例
