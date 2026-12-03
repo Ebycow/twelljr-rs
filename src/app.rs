@@ -172,6 +172,11 @@ impl App {
                 app.windows.heavy = true;
             }
         }
+        // 確認用: TWELLJR_OPEN=keikoku で中断の警告 (frmKeikoku) を出す
+        if std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "keikoku")) {
+            app.message = Some(crate::engine::AbortReason::TooManyMisses.message());
+            app.message_keikoku = true;
+        }
         app.debug_menu = std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "menu"));
         app
     }
@@ -525,11 +530,23 @@ impl App {
     fn dialogs(&mut self, ctx: &egui::Context) {
         if let Some(msg) = self.message.clone() {
             let mut close = false;
+            let keikoku = self.message_keikoku;
             egui::Window::new("タイプウェル国語Ｒ")
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                 .show(ctx, |ui| {
+                    if keikoku {
+                        // frmKeikoku: クライアント 4305×1320 twips、Label1 @240,240、OK (Command1) @1620,720 1095×375
+                        let (rect, _) = ui.allocate_exact_size(egui::vec2(4305.0 / 15.0, 1320.0 / 15.0), egui::Sense::hover());
+                        let fid = egui::FontId::new(9.75 * 96.0 / 72.0, egui::FontFamily::Name(crate::fonts::PGOTHIC.into()));
+                        ui.painter().text(rect.min + egui::vec2(16.0, 16.0), egui::Align2::LEFT_TOP, &msg, fid, egui::Color32::from_rgb(0xC0, 0, 0));
+                        let ok = egui::Rect::from_min_size(rect.min + egui::vec2(1620.0 / 15.0, 720.0 / 15.0), egui::vec2(1095.0 / 15.0, 375.0 / 15.0));
+                        if ui.put(ok, egui::Button::new("OK")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                            close = true;
+                        }
+                        return;
+                    }
                     ui.add_space(8.0);
                     // frmKeikoku の Label1: ＭＳ Ｐゴシック 9.75pt、ForeColor &H000000C0 (赤)
                     let text = egui::RichText::new(&msg).size(9.75 * 96.0 / 72.0).family(egui::FontFamily::Name(crate::fonts::PGOTHIC.into()));
