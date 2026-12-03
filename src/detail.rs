@@ -1005,7 +1005,7 @@ fn graph_view(
         }
         // レベル (Label25): 上 = トップ, 下 = ワースト, 平均の高さ
         let lab = |y: f32, t: f64| {
-            g.text(Rect::from_min_size(o + Vec2::new(px(60.0), px(y)), Vec2::new(px(300.0), px(180.0))), level(t), GOTHIC, 9.0, Color32::BLACK, Al::C, false);
+            g.text(Rect::from_min_size(o + Vec2::new(px(60.0), px(y)), Vec2::new(px(300.0), px(180.0))), level(t), level_font(t), 9.0, Color32::BLACK, Al::C, false);
         };
         lab(60.0, 24000.0 / d.top);
         lab(1395.0, 24000.0 / d.worst);
@@ -1083,24 +1083,26 @@ fn graph_view(
             None if ended => (pos - line6, scale(d.inst(LEN - 1)).max(0.0)),
             None => (pos - line6, 5475.0),
         };
+        // レベルと、そのフォント (2 文字のレベルはゴシック)
+        let lv = |t: f64| (level(t), level_font(t));
         let (v0, l0, v1, l1) = match live {
-            Some(i) => (format!("{:.1}", d.avg(i)), level(d.avg_time(i)), format!("{:.1}", d.inst(i)), level(d.inst_time(i))),
+            Some(i) => (format!("{:.1}", d.avg(i)), lv(d.avg_time(i)), format!("{:.1}", d.inst(i)), lv(d.inst_time(i))),
             None if ended => (
                 format!("{:.1}", d.avg_speed()),
-                level(d.time),
+                lv(d.time),
                 format!("{:.1}", d.inst(LEN - 1)),
-                level(d.inst_time(LEN - 1)),
+                lv(d.inst_time(LEN - 1)),
             ),
-            None => ("0".into(), "-", "0".into(), "-"),
+            None => ("0".into(), ("-", GOTHIC), "0".into(), ("-", GOTHIC)),
         };
         let count = match replay_n {
             Some((n, _)) => n.to_string(),
             None if ended => "400".into(),
             None => "0".into(),
         };
-        g.text(at(1185.0, 390.0, 225.0, 180.0), level(24000.0 / d.worst), GOTHIC, 9.0, Color32::BLACK, Al::C, false);
-        g.text(at(6660.0, 390.0, 225.0, 180.0), level(24000.0 / d.top), GOTHIC, 9.0, Color32::BLACK, Al::C, false);
-        g.text(at(pos - 90.0, 390.0, 225.0, 180.0), level(d.time), GOTHIC, 9.0, Color32::BLACK, Al::C, false);
+        for (x, t) in [(1185.0, 24000.0 / d.worst), (6660.0, 24000.0 / d.top), (pos - 90.0, d.time)] {
+            g.text(at(x, 390.0, 225.0, 180.0), level(t), level_font(t), 9.0, Color32::BLACK, Al::C, false);
+        }
         let r30 = at(6060.0, 360.0, 360.0, 240.0);
         g.sunken(r30, Color32::WHITE);
         num(g, r30, &count);
@@ -1112,7 +1114,7 @@ fn graph_view(
             num(g, r, v);
             let r = at(840.0, y, 330.0, 240.0);
             g.sunken(r, GRAY_BOX);
-            g.text(r.shrink2(Vec2::new(0.0, 2.0)), l, GOTHIC, 9.0, Color32::BLACK, Al::C, false);
+            g.text(r.shrink2(Vec2::new(0.0, 2.0)), l.0, l.1, 9.0, Color32::BLACK, Al::C, false);
         }
         g.fill(at(1305.0, 720.0, w0, 210.0), romaji_color(d.mode));
         g.fill(at(1305.0, 1290.0, w1, 210.0), bgr(128));
