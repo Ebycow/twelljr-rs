@@ -78,37 +78,61 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     ui.close();
                 }
                 ui.separator();
-                let mut level_item = |ui: &mut egui::Ui, name: &str| {
+                // 段階的解放 (frmMain.proc_55312C): 最高記録より 2 段以上速いレベルは選べず、
+                // 今のレベルの直前にだけ区切り線が出る。記録なしは 999.9 秒扱いで J だけ選べる
+                let best_t = app.store.best(app.mode, MissFilter::All).unwrap_or(999.9);
+                let mut level_item = |ui: &mut egui::Ui, name: &str, last: bool| {
                     let t = Target::Level(name.to_string());
                     let on = cur_target == t;
-                    if ui.button(check(on, &format!("レベル - {name}"))).clicked() {
+                    let enabled = !crate::stats::target_locked(name, best_t);
+                    if ui.add_enabled(enabled, egui::Button::new(check(on, &format!("レベル - {name}")))).clicked() {
                         app.settings.set_target(app.mode, t);
                         app.reset_screen();
                         app.save_settings();
                         ui.close();
                     }
-                };
-                // 元のメニューは S の中に X、X の中に Z が入れ子になっている
-                menu(ui, "    レベル - S", |ui| {
-                    menu(ui, "    レベル - X", |ui| {
-                        menu(ui, "    レベル - Z", |ui| {
-                            for n in ["ZS", "ZA", "ZB", "ZC", "ZD", "ZE", "ZF", "ZG", "ZH", "ZI", "ZJ"] {
-                                level_item(ui, n);
-                            }
-                        });
+                    // サブメニュー最後の ZJ / XJ / SJ の線はサブメニューの外に出る
+                    if !last && crate::stats::target_line_after(name, best_t) {
                         ui.separator();
-                        for n in ["XX", "XS", "XA", "XB", "XC", "XD", "XE", "XF", "XG", "XH", "XI", "XJ"] {
-                            level_item(ui, n);
-                        }
-                    });
-                    ui.separator();
-                    for n in ["SS", "SA", "SB", "SC", "SD", "SE", "SF", "SG", "SH", "SI", "SJ"] {
-                        level_item(ui, n);
                     }
+                };
+                let line = |ui: &mut egui::Ui, name: &str| {
+                    if crate::stats::target_line_after(name, best_t) {
+                        ui.separator();
+                    }
+                };
+                let sub_on = |name: &str| !crate::stats::target_locked(name, best_t);
+                // 元のメニューは S の中に X、X の中に Z が入れ子になっている。
+                // サブメニューの区切り線 (mnuMokuHyouLineZZ / XX / S) はサブメニューの直後
+                ui.add_enabled_ui(sub_on("SJ"), |ui| {
+                    menu(ui, "    レベル - S", |ui| {
+                        ui.add_enabled_ui(sub_on("XJ"), |ui| {
+                            menu(ui, "    レベル - X", |ui| {
+                                ui.add_enabled_ui(sub_on("ZJ"), |ui| {
+                                    menu(ui, "    レベル - Z", |ui| {
+                                        for n in ["ZS", "ZA", "ZB", "ZC", "ZD", "ZE", "ZF", "ZG", "ZH", "ZI"] {
+                                            level_item(ui, n, false);
+                                        }
+                                        level_item(ui, "ZJ", true);
+                                    });
+                                });
+                                line(ui, "ZJ");
+                                for n in ["XX", "XS", "XA", "XB", "XC", "XD", "XE", "XF", "XG", "XH", "XI"] {
+                                    level_item(ui, n, false);
+                                }
+                                level_item(ui, "XJ", true);
+                            });
+                        });
+                        line(ui, "XJ");
+                        for n in ["SS", "SA", "SB", "SC", "SD", "SE", "SF", "SG", "SH", "SI"] {
+                            level_item(ui, n, false);
+                        }
+                        level_item(ui, "SJ", true);
+                    });
                 });
-                ui.separator();
+                line(ui, "SJ");
                 for n in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"] {
-                    level_item(ui, n);
+                    level_item(ui, n, false);
                 }
                 ui.separator();
                 let best = app.store.best(app.mode, MissFilter::All);
