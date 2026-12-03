@@ -53,6 +53,8 @@ pub struct App {
     pub phase: Phase,
     countdown_start: Option<Instant>,
     go: Option<Instant>,
+    /// GO 時点の壁時計 (原版 m576 = VB の Timer 関数)。完走時に計測時計とのずれを調べる
+    go_wall: Option<std::time::SystemTime>,
     /// 中断メッセージ (frmKeikoku)
     pub message: Option<String>,
     /// 完了後の順位ダイアログ (frmDialog)
@@ -121,6 +123,7 @@ impl App {
             phase: Phase::Idle,
             countdown_start: None,
             go: None,
+            go_wall: None,
             message: None,
             rank_dialog: None,
             last_memo: String::new(),
@@ -301,6 +304,15 @@ impl App {
         match t.state {
             State::Finished => {
                 let time = rec.time.unwrap();
+                // 時計の不整合 (proc_5286BC): 計測時計の合計と壁時計の経過が 0.5 秒を超えてずれ、
+                // しかも 36 秒未満なら記録を保存しない
+                let wall = self.go_wall.and_then(|w| w.elapsed().ok()).map(|d| d.as_secs_f64());
+                if wall.is_some_and(|w| clock_mismatch(w, time)) {
+                    self.reset_screen();
+                    self.go = None;
+                    self.message = Some("動作が不安定になっています。記録の保存に失敗しました。".to_string());
+                    return;
+                }
                 // 順位 (frmMain.proc_543D18): 同タイムは前の記録の後ろに入る
                 let ms = |t: f64| (t * 1000.0).round() as i64;
                 let mut prev: Vec<i64> = self.store.completed(self.mode).filter_map(|r| r.time).map(ms).collect();
@@ -475,6 +487,7 @@ impl App {
                 if self.countdown_left() <= 0.0 {
                     // GO: この瞬間から計測 (Timer2)
                     self.go = Some(Instant::now());
+                    self.go_wall = Some(std::time::SystemTime::now());
                     self.phase = Phase::Running;
                 }
             }
@@ -718,5 +731,21 @@ impl eframe::App for App {
             }
         }
         self.save_settings();
+    }
+}
+
+/// 完走時の時計の不整合判定 (frmMain.proc_5286BC: Abs(Timer 経過 − 合計) > 0.5 And 合計 < 36)
+fn clock_mismatch(wall_secs: f64, total_secs: f64) -> bool {
+    (wall_secs - total_secs).abs() > 0.5 && total_secs < 36.0
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn clock_mismatch() {
+        assert!(super::clock_mismatch(30.6, 30.0));
+        assert!(!super::clock_mismatch(30.5, 30.0));
+        // 36 秒以上は見ない
+        assert!(!super::clock_mismatch(40.0, 36.0));
     }
 }
