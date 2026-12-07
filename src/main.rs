@@ -5,6 +5,7 @@ mod app;
 mod classic;
 mod detail;
 mod dialog;
+mod dtld;
 mod engine;
 mod fonts;
 mod heavy;
