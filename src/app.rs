@@ -105,12 +105,14 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, data_dir: PathBuf) -> Self {
         cc.egui_ctx.set_theme(egui::Theme::Light);
+        // 初回起動 (原版は ComJR.twl がなく m528 = 0) ならローマ字表示設定を開く
+        let first_run = !data_dir.join("settings.json").exists();
         let settings = Settings::load(&data_dir);
         let font_paths = crate::fonts::install(&cc.egui_ctx, &data_dir, settings.font_set);
         apply_skin(&cc.egui_ctx, settings.skin);
         let store = Store::open(data_dir.clone());
         // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall,kana で起動時にその画面を開く
-        let mut windows = Windows::default();
+        let mut windows = Windows { romaji: first_run, ..Default::default() };
         for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
             match w.trim() {
                 "daily" => windows.daily = true,
