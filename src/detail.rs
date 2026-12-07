@@ -57,6 +57,8 @@ pub enum Kind {
     Best,
     FewMiss,
     NoMiss,
+    /// 外部リプレイファイル (原版の Dtld*.log) の最高記録。手元の記録とは比べない
+    External,
 }
 
 impl Kind {
@@ -67,6 +69,8 @@ impl Kind {
             Kind::Best => "最高記録詳細",
             Kind::FewMiss => "1-4ミス最高記録詳細",
             Kind::NoMiss => "ノーミス最高記録詳細",
+            // frmMain.proc_5B2CB4 (FormD.Form_Load): "最高記録詳細 〔 基本常用語 〕 - 外部リプレイファイル"
+            Kind::External => return format!("最高記録詳細 〔 {} 〕 - 外部リプレイファイル", m.label()),
         };
         format!("{k} 〔 {} 〕", m.label())
     }
@@ -116,7 +120,9 @@ pub struct Data {
 }
 
 impl Data {
-    pub fn new(r: &TrialRecord, store: &Store, upper: bool) -> Option<Data> {
+    /// external: 外部リプレイ。歴代のラップ・スピード・初速の順位と予想タイムの順位は出さない
+    /// (FormD.Form_Load は g_630130 が空のときだけ TimeXXX.log を読んで比べる)
+    pub fn new(r: &TrialRecord, store: &Store, upper: bool, external: bool) -> Option<Data> {
         let time = r.time?;
         let ch: Vec<char> = r.text.chars().collect();
         if ch.len() < LEN || r.key_ms.len() < LEN || r.laps.len() < 8 {
@@ -252,14 +258,18 @@ impl Data {
         let worst = 1_200_000.0 / hi_s.max(1.0);
 
         // 順位 (TimeXXX.log の上位 100。空きは 999.9 なので件数 + 1 位になる)
-        let times: Vec<i64> = store.top(r.mode, 100, MissFilter::All).iter().filter_map(|x| x.time).map(crate::stats::ms).collect();
+        let times: Vec<i64> = if external {
+            Vec::new()
+        } else {
+            store.top(r.mode, 100, MissFilter::All).iter().filter_map(|x| x.time).map(crate::stats::ms).collect()
+        };
         let rank_in = |x: f64| -> Option<usize> {
             let x_ms = crate::stats::ms(x);
             times
                 .iter()
                 .position(|&t| x_ms <= t)
                 .map(|i| i + 1)
-                .or(if times.len() < 100 { Some(times.len() + 1) } else { None })
+                .or(if times.len() < 100 && !external { Some(times.len() + 1) } else { None })
         };
         let pos10 = |list: &[f64], v: f64| list.iter().position(|x| *x == v).map(|i| i + 1);
         let pos10_ms = |list: &[f64], v: f64| {
@@ -269,7 +279,7 @@ impl Data {
 
         // ラップの歴代順位 (10 位まで青)、ベスト平均より速ければ "+"、どちらもなければ最速ラップに "*"
         let laps: Vec<f64> = r.laps[..8].iter().map(|&l| crate::stats::round_ms(l)).collect();
-        let top_laps = store.top_laps(r.mode, 10);
+        let top_laps = if external { Vec::new() } else { store.top_laps(r.mode, 10) };
         let mut lap_mark: Vec<(String, bool)> =
             laps.iter().map(|l| pos10_ms(&top_laps, *l).map_or((String::new(), false), |k| (k.to_string(), true))).collect();
         let mut any = lap_mark.iter().any(|m| m.1);
@@ -282,7 +292,7 @@ impl Data {
                 }
             }
         }
-        if !any {
+        if !any && !external {
             let mut m = 0;
             for i in 1..8 {
                 if laps[i] < laps[m] {
@@ -292,9 +302,10 @@ impl Data {
             lap_mark[m] = ("*".into(), false);
         }
         let (sp_top, sp_worst) = r.speeds().unwrap_or((top, worst));
-        let rank_top = pos10(&store.top_by(r.mode, 10, |x| x.speeds().map(|s| s.0), true), sp_top);
-        let rank_worst = pos10(&store.top_by(r.mode, 10, |x| x.speeds().map(|s| s.1), true), sp_worst);
-        let rank_first = r.first().and_then(|v| pos10(&store.top_by(r.mode, 10, |x| x.first(), false), v));
+        let top10 = |f: &dyn Fn(&TrialRecord) -> Option<f64>, desc: bool| if external { Vec::new() } else { store.top_by(r.mode, 10, f, desc) };
+        let rank_top = pos10(&top10(&|x| x.speeds().map(|s| s.0), true), sp_top);
+        let rank_worst = pos10(&top10(&|x| x.speeds().map(|s| s.1), true), sp_worst);
+        let rank_first = r.first().and_then(|v| pos10(&top10(&|x| x.first(), false), v));
 
         // 予想タイム (Label17 の 3 通り)
         let pred_str = |x: f64| {
@@ -510,11 +521,11 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
         let key = (r.date, r.time.unwrap_or(0.0).to_bits(), r.mode, app.settings.uppercase);
         if st.key != Some(key) {
             st.key = Some(key);
-            st.data = Data::new(r, &app.store, app.settings.uppercase);
+            st.data = Data::new(r, &app.store, app.settings.uppercase, st.kind == Kind::External);
             // 前回・最高 (と完走直後) は保存した時点の順位を出す。ノーミス・1-4ミスは今の上位 100 から探す
             // (FormD.Form_Load: g_6300C8 < 2 なら m8844 + 1、それ以外は TimeXXX.log をタイムで検索)
             if let (Some(d), Some(k)) = (st.data.as_mut(), r.rank_at)
-                && matches!(st.kind, Kind::Auto | Kind::Last | Kind::Best)
+                && matches!(st.kind, Kind::Auto | Kind::Last | Kind::Best | Kind::External)
             {
                 d.rank = (k < 100).then_some(k as usize + 1);
             }
@@ -614,11 +625,13 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         settings_changed = true;
     }
     // F5: リプレイ中でなく、順位が「- 位」のときだけ
-    if k_f5 && !replaying && d.rank.is_none() && st.deep.is_none() {
+    // (外部リプレイは手元の記録と比べないので F5 / F6 は効かない)
+    let external = st.kind == Kind::External;
+    if k_f5 && !replaying && !external && d.rank.is_none() && st.deep.is_none() {
         st.deep = Some(deep_rank(&app.store, d.mode, d.time));
     }
     // F6: リプレイ中でなく、日別履歴が 30 日分以上・TOP100 が埋まっているとき (FormD の KeyDown)
-    if k_f6 && !replaying && crate::heavy::can_open(&app.store, d.mode) {
+    if k_f6 && !replaying && !external && crate::heavy::can_open(&app.store, d.mode) {
         st.heavy_req = true;
     }
     if k_f7 && !replaying {

@@ -57,5 +57,15 @@ fn main() -> eframe::Result {
     // 打鍵時刻が描画フレームに丸められないよう垂直同期を切る
     options.wgpu_options.surface.present_mode = eframe::wgpu::PresentMode::AutoNoVsync;
     options.wgpu_options.surface.desired_maximum_frame_latency = Some(1);
-    eframe::run_native("TWellJR", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, dir)))))
+    // コマンドラインのファイル (外部リプレイ。原版は実行ファイルへのドロップでも同じ)
+    let files: Vec<std::path::PathBuf> = std::env::args_os().skip(1).map(std::path::PathBuf::from).collect();
+    eframe::run_native(
+        "TWellJR",
+        options,
+        Box::new(move |cc| {
+            let mut app = app::App::new(cc, dir);
+            app.open_files(&files, true);
+            Ok(Box::new(app))
+        }),
+    )
 }

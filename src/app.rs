@@ -98,6 +98,8 @@ pub struct App {
     debug_menu: bool,
     /// 右クリックメニューを開いている位置
     ctx_menu_at: Option<egui::Pos2>,
+    /// コマンドラインで外部リプレイを開いた。記録詳細を閉じたら終了する (FormD.Form_Unload: g_630130 があれば End)
+    external_exit: bool,
 }
 
 impl App {
@@ -159,6 +161,7 @@ impl App {
             open_ctx_menu: false,
             debug_menu: false,
             ctx_menu_at: None,
+            external_exit: false,
         };
         if app.windows.nigate_settei {
             app.open_nigate_settei();
@@ -182,6 +185,43 @@ impl App {
         }
         app.debug_menu = std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "menu"));
         app
+    }
+
+    /// 外部リプレイファイルを記録詳細で開く (frmMain.Form_Load の最後: コマンドラインのファイル)。
+    /// from_cli: コマンドラインで渡された。記録詳細を閉じたら、読めなければ OK で終了する (原版どおり)。
+    /// ファイル名が Dtld*.log でなければ何もしない
+    pub fn open_external(&mut self, path: &std::path::Path, from_cli: bool) {
+        if crate::dtld::mode_of(path).is_none() {
+            return;
+        }
+        if self.busy() {
+            self.abort();
+        }
+        match crate::dtld::load(path) {
+            Some(rec) => {
+                self.detail = Some(rec);
+                self.view.detail.kind = crate::detail::Kind::External;
+                self.windows.detail = true;
+                self.external_exit = from_cli;
+            }
+            None => {
+                self.message = Some("ファイルを読み込めませんでした。".to_string());
+                self.message_keikoku = false;
+                self.quit_on_ok = from_cli;
+            }
+        }
+    }
+
+    /// コマンドライン・ドロップで渡されたファイル。2 つ以上なら「参照できるファイルはひとつだけです。」
+    pub fn open_files(&mut self, paths: &[std::path::PathBuf], from_cli: bool) {
+        match paths {
+            [] => {}
+            [p] => self.open_external(p, from_cli),
+            _ => {
+                self.message = Some("参照できるファイルはひとつだけです。".to_string());
+                self.message_keikoku = false;
+            }
+        }
     }
 
     pub fn save_settings(&mut self) {
@@ -212,6 +252,7 @@ impl App {
             Kind::Best => self.store.top(self.mode, 1, crate::records::MissFilter::All).first().map(|r| (*r).clone()),
             Kind::FewMiss => self.store.top(self.mode, 1, crate::records::MissFilter::OneToFour).first().map(|r| (*r).clone()),
             Kind::NoMiss => self.store.top(self.mode, 1, crate::records::MissFilter::NoMiss).first().map(|r| (*r).clone()),
+            Kind::External => self.detail.clone(),
         };
         self.detail = rec;
         self.view.detail.kind = k;
@@ -753,8 +794,17 @@ impl eframe::App for App {
             }
             self.context_menu(&bg);
         });
+        // ウィンドウに落としたリプレイファイル (原版は実行ファイルへのドロップ = コマンドラインだけ)
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        if !dropped.is_empty() && self.message.is_none() && self.rank_dialog.is_none() {
+            self.open_files(&dropped, false);
+        }
         self.dialogs(&ctx);
         crate::views::windows(self, &ctx);
+        if self.external_exit && !self.windows.detail {
+            self.external_exit = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
     }
 
     fn on_exit(&mut self) {
