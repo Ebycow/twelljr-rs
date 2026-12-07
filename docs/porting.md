@@ -193,12 +193,12 @@
 - 元解析: `../analysis/pseudo.txt` (`Form_Load`, `Start_Click`, `mnuReadMe_Click`)
 - Rust対象: `src/main.rs`, `src/app.rs`, `src/settings.rs`, `src/views.rs`
 - 作業内容:
-  - [ ] ヘルプメニューに `ReadMe` を追加し、同梱または参照用の `ReadMe.txt` を開けるようにする
+  - [x] ヘルプメニューに `ReadMe` を追加し、`ReadMe.txt` を既定のアプリで開く（`App::open_readme`）。実行ファイルの隣・`.app` の `Contents/Resources`・データフォルダの順に探し、なければ原版と同じ「ReadMe.txtが見つかりません。」。`.app` には `scripts/bundle-macos.sh` が README.md を ReadMe.txt として入れる（原版の ReadMe.txt は作者の文章なので同梱しない。置けば開く）
   - [x] ウィンドウ位置の保存・復元を実装する（メイン画面のみ。`settings.window_pos` に拡大率 1 の座標で保存）
-  - [ ] 初回起動時のローマ字設定ダイアログ自動表示を実装する
-  - [ ] 多重起動防止（単一インスタンスチェック）を実装する（任意）
-  - [ ] OS 別の IME 自動オフ（macOS / Windows）を検討・実装する（任意）
-  - [ ] スタート時のマウスカーソル退避を検討・実装する（任意：macOS では権限要のためプラットフォーム配慮が必要）
+  - [x] 初回起動時のローマ字設定ダイアログ自動表示を実装する（原版は ComJR.twl がない = m528 が 0 のとき frmSetting を開く。Rust 版は settings.json がないとき）。架空データで開くことを確認済み
+  - [x] 多重起動防止を実装する（原版は `App.PrevInstance` で「すでに起動しています。」→ End。Rust 版はデータフォルダの `twelljr.lock` を `File::try_lock` でロックし、同じデータフォルダを使うものが動いていれば同じ文言だけの小窓を出して終わる）。2 つ目を起動して確認済み
+  - [x] OS 別の IME 自動オフ：コードの追加は不要。原版は KeyDown の 229 と Timer2 で `ImmSetOpenStatus(0)` を呼ぶが、egui は入力欄にフォーカスがないとき `set_ime_allowed(false)` にし、winit はそのとき macOS では `interpretKeyEvents` を通さず（IME を通さずにキーの文字を渡す）、Windows では IME をウィンドウから外す。計測中は入力欄のフォーカスを外している（`App::logic`）。日本語入力をオンにしたままの実打鍵での確認はしていない
+  - [x] スタート時のマウスカーソル退避（`Start_Click` の `SetCursorPos`：マウスがローマ字欄 lblMoji(400) の上にあれば、横はそのまま縦をクライアントの上端へ）。`ViewportCommand::CursorPosition`（winit。macOS は CGWarpMouseCursorPosition で権限は要らない）。実際にマウスが動くかは未確認
 
 ---
 
