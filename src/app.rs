@@ -106,8 +106,8 @@ pub struct App {
     applied_zoom: (f32, bool),
     /// 右クリックメニューの「あと１回で終了」(m572)
     pub once: bool,
-    /// 完走後、順位ダイアログと TOP15 を出している間だけ、隠す設定の経過タイム・ラップ・ミス数を見せる
-    /// (frmMain.proc_543D18 の最初で表示し、記録詳細を出す前の proc_557108 でまた隠す)
+    /// 完走後、順位ダイアログを出している間だけ、隠す設定の経過タイム・ラップ・ミス数を見せる
+    /// (frmMain.proc_543D18 の最初で文字色を戻し、ダイアログを閉じたあとの proc_557108 で ButtonFace 色にしてまた隠す)
     pub reveal: bool,
     /// 「あと１回で終了」で完走した。結果の画面を閉じたら「終了します。」を出す
     quit_pending: bool,
@@ -698,7 +698,8 @@ impl App {
                 }
             }
         }
-        if self.reveal && self.rank_dialog.is_none() && self.rank_dialog2.is_none() && !self.windows.top15 {
+        // 隠す設定のラベルを見せるのは順位ダイアログの間だけ (閉じたら proc_557108 で設定どおりに戻る)
+        if self.reveal && self.rank_dialog.is_none() && self.rank_dialog2.is_none() {
             self.reveal = false;
         }
         if self.quit_pending && !self.is_modal() {
