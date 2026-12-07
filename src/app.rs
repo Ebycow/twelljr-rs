@@ -100,6 +100,8 @@ pub struct App {
     ctx_menu_at: Option<egui::Pos2>,
     /// コマンドラインで外部リプレイを開いた。記録詳細を閉じたら終了する (FormD.Form_Unload: g_630130 があれば End)
     external_exit: bool,
+    /// スタートしたので、マウスがローマ字欄の上にあれば退かす (frmMain.Start_Click の SetCursorPos)
+    move_cursor: bool,
 }
 
 impl App {
@@ -164,6 +166,7 @@ impl App {
             debug_menu: false,
             ctx_menu_at: None,
             external_exit: false,
+            move_cursor: false,
         };
         if app.windows.nigate_settei {
             app.open_nigate_settei();
@@ -342,6 +345,7 @@ impl App {
     }
 
     pub fn start(&mut self) {
+        self.move_cursor = true;
         let opts = EngineOpts { miss_limit: self.settings.miss_limit, backspace_mode: self.settings.backspace_mode };
         self.trial = Some(Trial::generate(&self.db, self.mode, &self.settings.romaji, opts, &mut self.rng, None));
         self.phase = Phase::Countdown;
@@ -719,6 +723,21 @@ impl App {
         }
     }
 
+    /// スタートしたとき、マウスがローマ字欄 (lblMoji(400): 270,2880 9300×1935 twips) の上にあれば、
+    /// 横はそのまま、縦はメイン画面のクライアントの上端へ動かす (frmMain.Start_Click の SetCursorPos)
+    fn move_cursor_off(&mut self, ui: &egui::Ui) {
+        if !std::mem::take(&mut self.move_cursor) {
+            return;
+        }
+        let o = ui.max_rect().min;
+        let area = egui::Rect::from_min_size(o + egui::vec2(270.0 / 15.0, 2880.0 / 15.0), egui::vec2(9300.0 / 15.0, 1935.0 / 15.0));
+        if let Some(p) = ui.ctx().input(|i| i.pointer.latest_pos())
+            && area.contains(p)
+        {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CursorPosition(egui::pos2(p.x, o.y)));
+        }
+    }
+
     fn update_title(&mut self, ctx: &egui::Context) {
         let title = format!("タイプウェル国語Ｒ　〔 {} 〕", self.mode.name());
         if self.view.title != title {
@@ -809,6 +828,7 @@ impl eframe::App for App {
             crate::views::menu_bar(self, ui);
         });
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
+            self.move_cursor_off(ui);
             // 背景の右クリック (frmMain の MouseUp: Button = 2)。部品はこの上に重なるので、部品のクリックは部品が受ける
             let bg = ui.interact(ui.max_rect(), ui.scope_id().with("main-bg"), egui::Sense::click());
             if self.classic(ui) {
