@@ -17,14 +17,14 @@
 |---|---|---|---|
 | `frmMain` | メイン画面・メニュー・計測制御（コンパクトモード含む） | 完了（全国ランキング関連は省略） | `src/app.rs`, `src/classic.rs`, `src/compact.rs`, `src/popup.rs`, `src/engine.rs`, `src/views.rs` |
 | `FormD` | 記録詳細・グラフ・リプレイ | 完了 | `src/detail.rs` |
-| `FormT` | TOP 15・TOP Lap/Speed 10 | 概ね完了 | `src/ranking.rs` |
+| `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` |
 | `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` |
 | `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` |
-| `frmAllRireki` | 日別練習履歴 | 概ね完了（小バグ・出力差あり） | `src/history.rs` |
-| `frmKidou` | 月別起動履歴 | 概ね完了（ファイル出力等未移植） | `src/history.rs` |
-| `frmDialog` | 完了時順位・メモ入力ダイアログ | 概ね完了（ズーム未対応） | `src/dialog.rs` |
-| `frmKeikoku` | 警告ダイアログ | 代替実装（汎用窓） | `src/app.rs` |
-| `KeyGuid` | キーのガイド | 簡易実装（別窓・一部キー欠落） | `src/views.rs` |
+| `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` |
+| `frmKidou` | 月別起動履歴 | 完了 | `src/history.rs` |
+| `frmDialog` | 完了時順位・メモ入力ダイアログ | 完了（ズームは egui が掛けるので不要） | `src/dialog.rs` |
+| `frmKeikoku` | 警告ダイアログ | 完了（枠は egui::Window） | `src/app.rs` |
+| `KeyGuid` | キーのガイド | 完了 | `src/views.rs` |
 | `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` |
 | `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` |
 | `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` |
