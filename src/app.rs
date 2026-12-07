@@ -224,6 +224,26 @@ impl App {
         }
     }
 
+    /// ヘルプの ReadMe (frmMain.mnuReadMe_Click): 実行ファイルの隣の ReadMe.txt を既定のアプリで開く。
+    /// macOS の .app では Contents/Resources、ポータブルでなければデータフォルダも探す
+    pub fn open_readme(&mut self) {
+        let mut dirs = Vec::new();
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(d) = exe.parent()
+        {
+            dirs.push(d.to_path_buf());
+            dirs.push(d.join("../Resources"));
+        }
+        dirs.push(self.data_dir.clone());
+        match dirs.iter().map(|d| d.join("ReadMe.txt")).find(|p| p.is_file()) {
+            Some(p) => crate::shell::open(&p),
+            None => {
+                self.message = Some("ReadMe.txtが見つかりません。".to_string());
+                self.message_keikoku = false;
+            }
+        }
+    }
+
     pub fn save_settings(&mut self) {
         self.settings.last_mode = self.mode;
         if let Ok(s) = serde_json::to_string_pretty(&self.settings) {
