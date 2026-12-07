@@ -514,6 +514,7 @@ impl State {
 pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
     if !app.windows.detail {
         app.view.detail.clear();
+        crate::compact::open_pos(ctx, "detail", false, false, Vec2::ZERO);
         return;
     }
     let st = &mut app.view.detail;
@@ -535,14 +536,19 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
         st.clear();
     }
     let title = st.kind.title(app.detail.as_ref().map_or(app.mode, |r| r.mode));
+    // コンパクトモードから開いたときはメイン画面の左上に重ねる (frmMain の Ctrl+S / mnuKako10P_Click など)
+    let at = crate::compact::open_pos(ctx, "detail", true, app.settings.compact, egui::vec2(CLIENT_W, CLIENT_H));
     // 大きさは論理座標で渡す (egui が拡大率を掛ける)
-    let builder = egui::ViewportBuilder::default()
+    let mut builder = egui::ViewportBuilder::default()
         .with_title(title)
         .with_inner_size([CLIENT_W, CLIENT_H])
         .with_resizable(false)
         .with_maximize_button(false)
         .with_minimize_button(false)
         .with_active(true);
+    if let Some(p) = at {
+        builder = builder.with_position(p);
+    }
     let mut close = false;
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("twelljr-detail"), builder, |ui, _class| {
         if ui.input(|i| i.viewport().close_requested()) {

@@ -558,7 +558,10 @@ fn show_rireki(app: &mut crate::app::App, ctx: &egui::Context) {
     }
     let size = Vec2::new(RIREKI_W, RIREKI_H);
     let mut pos = app.view.history.rireki.pos;
-    // 元はメイン画面の左上に重ねる (mnuRenJisseki_Click)
+    // 元はメイン画面の左上に重ねる (mnuRenJisseki_Click)。コンパクトモードでは画面からはみ出さないように戻す (mnuRenJissekiP_Click)
+    if pos.is_none() && app.settings.compact {
+        pos = crate::compact::child_pos(ctx, size);
+    }
     let close = viewport(ctx, "twelljr-rireki", "タイプウェル国語Ｒ　　練習実績", size, &mut pos, |o| o.min, |ui| {
         rireki_body(app, ui)
     });

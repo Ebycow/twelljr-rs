@@ -187,13 +187,17 @@ pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
     if !app.windows.overall {
         return;
     }
+    let compact = app.settings.compact;
     let st = &mut app.view.sougou;
     if st.pos.is_none() {
-        // 元はメイン画面の中央に重ねる
+        // 元はメイン画面の中央に重ねる。コンパクトモードでは画面からはみ出さないように戻す (mnuSougouP_Click)
         st.pos = ctx.input(|i| {
             let outer = i.viewport().outer_rect?;
             Some(outer.center() - Vec2::new(CLIENT_W / 2.0, CLIENT_H / 2.0 + 16.0))
         });
+        if compact && let Some(p) = st.pos {
+            st.pos = Some(crate::compact::clamp_pos(ctx, p, Vec2::new(CLIENT_W, CLIENT_H)));
+        }
     }
     let title = match st.view {
         0 => "タイプウェル国語Ｒ　　総合成績",

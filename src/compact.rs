@@ -137,21 +137,42 @@ impl App {
     }
 }
 
-/// コンパクトモードから開いた結果の画面の位置 (frmMain.Start_KeyDown の F5 / Ctrl+S など):
-/// メイン画面の左上に合わせ、画面の右端・下端 (タスクバーの分 495 twips) からはみ出す分だけ戻す
+/// コンパクトモードから開いた結果の画面の位置 (frmMain.Start_KeyDown の F5 / Ctrl+S / F7、mnuTopLP_Click など):
+/// メイン画面の左上に合わせ、画面からはみ出す分だけ戻す
 pub fn child_pos(ctx: &egui::Context, size: Vec2) -> Option<Pos2> {
+    let outer = ctx.input(|i| i.viewport().outer_rect)?;
+    Some(clamp_pos(ctx, outer.min, size))
+}
+
+/// 窓が画面の右端・下端 (タスクバーの分 495 twips を除く) からはみ出す分だけ戻し、左上が負なら 0 にする
+/// (コンパクトモードの mnuSougouP_Click などの後半)
+pub fn clamp_pos(ctx: &egui::Context, mut p: Pos2, size: Vec2) -> Pos2 {
     ctx.input(|i| {
         let v = i.viewport();
-        let outer = v.outer_rect?;
-        let mut p = outer.min;
-        if let Some(m) = v.monitor_size {
+        if let (Some(m), Some(outer)) = (v.monitor_size, v.outer_rect) {
             // タイトルバーの分 (outer と inner の差) も足して収める
             let deco = v.inner_rect.map_or(28.0, |r| r.min.y - outer.min.y);
             p.x = p.x.min(m.x - size.x);
             p.y = p.y.min(m.y - 495.0 / 15.0 - size.y - deco);
         }
-        Some(Pos2::new(p.x.max(0.0), p.y.max(0.0)))
-    })
+    });
+    Pos2::new(p.x.max(0.0), p.y.max(0.0))
+}
+
+/// 位置を覚えていない窓 (TOP15・記録詳細) を開いたときの位置。開いた最初のフレームで決めて、閉じるまで同じ値を返す。
+/// 通常モードで開いたときは None (OS に任せる)
+pub fn open_pos(ctx: &egui::Context, key: &str, shown: bool, compact: bool, size: Vec2) -> Option<Pos2> {
+    let id = egui::Id::unique(("twelljr-open-pos", key));
+    if !shown {
+        ctx.data_mut(|d| d.remove::<Option<Pos2>>(id));
+        return None;
+    }
+    if let Some(p) = ctx.data(|d| d.get_temp::<Option<Pos2>>(id)) {
+        return p;
+    }
+    let p = if compact { child_pos(ctx, size) } else { None };
+    ctx.data_mut(|d| d.insert_temp(id, p));
+    p
 }
 
 /// コンパクトモードの完了ダイアログ (frmDialog2: 1 行で順位・タイム・レベル・ミス数を出す)
