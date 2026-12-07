@@ -59,6 +59,10 @@ pub struct TrialRecord {
     /// 中断した記録の、スタートから中断までの秒数 (日別練習履歴の Escape 一覧に出す)
     #[serde(default)]
     pub abort_secs: Option<f64>,
+    /// 保存した時点の順位 (FormD の m8844。上位 100 の 0 始まりの位置で、同タイムは最初の位置。
+    /// 100 は圏外)。古い記録は None
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank_at: Option<u16>,
     /// m548: 「ジャ・ジュ・ジョ」を zya 系で打って y を読み飛ばした位置 (古い記録は None。リプレイから復元する)
     #[serde(default)]
     pub zy_skip: Option<Vec<u16>>,
@@ -119,6 +123,7 @@ impl TrialRecord {
                 .collect(),
             miss_limit: Some(t.opts.miss_limit),
             abort_secs: None,
+            rank_at: None,
             zy_skip: Some((0..LEN).filter(|&p| t.zy_skip[p]).map(|p| p as u16).collect()),
         }
     }
@@ -434,6 +439,7 @@ mod tests {
             loss_ms: vec![],
             miss_limit: None,
             abort_secs: None,
+            rank_at: None,
             zy_skip: None,
         }
     }

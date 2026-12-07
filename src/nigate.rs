@@ -933,6 +933,7 @@ mod tests {
             loss_ms: (0..LEN).map(&loss).collect(),
             miss_limit: None,
             abort_secs: None,
+            rank_at: None,
             zy_skip: None,
         }
     }

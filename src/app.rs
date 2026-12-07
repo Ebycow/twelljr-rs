@@ -2,7 +2,7 @@
 
 use crate::classic::{CLIENT_H, CLIENT_W, FlowBox, Skin, face};
 use crate::engine::{EngineOpts, KeyIn, Outcome, State, Trial};
-use crate::records::{Store, TrialRecord};
+use crate::records::{MissFilter, Store, TrialRecord};
 use crate::settings::Settings;
 use crate::words::{Mode, WordDb};
 use eframe::egui::{self, Color32, Key};
@@ -35,7 +35,19 @@ pub struct Windows {
     /// 苦手語句設定 (frmNigaSettei)
     pub nigate_settei: bool,
     pub kana: bool,
+    /// 参考指標一覧 (frmReference)
+    pub reference: bool,
+    /// 補足データ (frmHeavy)
+    pub heavy: bool,
     pub settings: bool,
+    /// 経過タイム等表示設定 (frmKeikaTime)
+    pub keika: bool,
+    /// 目標インジケーター設定 (frmIndicator)
+    pub indicator: bool,
+    /// ミス制限設定 (frmMiss)
+    pub miss: bool,
+    /// ローマ字表示設定 (frmSetting)
+    pub romaji: bool,
     pub about: bool,
 }
 
@@ -49,8 +61,12 @@ pub struct App {
     pub phase: Phase,
     countdown_start: Option<Instant>,
     go: Option<Instant>,
-    /// 中断メッセージ (frmKeikoku)
+    /// GO 時点の壁時計 (原版 m576 = VB の Timer 関数)。完走時に計測時計とのずれを調べる
+    go_wall: Option<std::time::SystemTime>,
+    /// 中断メッセージ (frmKeikoku) と MsgBox
     pub message: Option<String>,
+    /// message が frmKeikoku (中断の警告。文字が赤) なら true、MsgBox なら false
+    message_keikoku: bool,
     /// 完了後の順位ダイアログ (frmDialog)
     pub rank_dialog: Option<crate::dialog::RankDialog>,
     /// 前回入力したメモ (g_630078)。次のダイアログの入力欄に入れておく
@@ -67,17 +83,28 @@ pub struct App {
     pub trial_target_secs: Option<f64>,
     pub view: crate::views::ViewState,
     applied_zoom: f32,
+    /// 右クリックメニューの「あと１回で終了」(m572)
+    pub once: bool,
+    /// 完走後、順位ダイアログと TOP15 を出している間だけ、隠す設定の経過タイム・ラップ・ミス数を見せる
+    /// (frmMain.proc_543D18 の最初で表示し、記録詳細を出す前の proc_557108 でまた隠す)
+    pub reveal: bool,
+    /// 「あと１回で終了」で完走した。結果の画面を閉じたら「終了します。」を出す
+    quit_pending: bool,
+    /// 「終了します。」の OK で終了する
+    quit_on_ok: bool,
+    /// F11 で右クリックメニューを開く
+    open_ctx_menu: bool,
+    /// 確認用 (TWELLJR_OPEN=menu): 起動 1 秒後に右クリックメニューを開く
+    debug_menu: bool,
+    /// 右クリックメニューを開いている位置
+    ctx_menu_at: Option<egui::Pos2>,
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, data_dir: PathBuf) -> Self {
-        let font_paths = crate::fonts::install(&cc.egui_ctx, &data_dir);
         cc.egui_ctx.set_theme(egui::Theme::Light);
-        let mut settings: Settings = std::fs::read_to_string(data_dir.join("settings.json"))
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
-        settings.migrate();
+        let settings = Settings::load(&data_dir);
+        let font_paths = crate::fonts::install(&cc.egui_ctx, &data_dir, settings.font_set);
         apply_skin(&cc.egui_ctx, settings.skin);
         let store = Store::open(data_dir.clone());
         // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall,kana で起動時にその画面を開く
@@ -85,6 +112,10 @@ impl App {
         for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
             match w.trim() {
                 "daily" => windows.daily = true,
+                "keika" => windows.keika = true,
+                "indicator" => windows.indicator = true,
+                "miss" => windows.miss = true,
+                "romaji" => windows.romaji = true,
                 "history" => windows.history = true,
                 "sessions" => windows.sessions = true,
                 "top15" => windows.top15 = true,
@@ -92,6 +123,7 @@ impl App {
                 "kana" => windows.kana = true,
                 "nigate" => windows.nigate = true,
                 "settei" => windows.nigate_settei = true,
+                "reference" => windows.reference = true,
                 _ => {}
             }
         }
@@ -105,6 +137,8 @@ impl App {
             phase: Phase::Idle,
             countdown_start: None,
             go: None,
+            go_wall: None,
+            message_keikoku: false,
             message: None,
             rank_dialog: None,
             last_memo: String::new(),
@@ -118,10 +152,35 @@ impl App {
             trial_target_secs: None,
             view: Default::default(),
             applied_zoom: 0.0,
+            once: false,
+            reveal: false,
+            quit_pending: false,
+            quit_on_ok: false,
+            open_ctx_menu: false,
+            debug_menu: false,
+            ctx_menu_at: None,
         };
         if app.windows.nigate_settei {
             app.open_nigate_settei();
         }
+        if app.windows.reference {
+            app.open_reference();
+        }
+        if std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "heavy")) {
+            app.open_detail(crate::detail::Kind::Last);
+            if let Some(r) = app.detail.clone() {
+                let title = app.view.detail.kind.title(r.mode);
+                app.view.heavy.open(&r, &title);
+                app.view.heavy.fetch(&app.store, r.mode);
+                app.windows.heavy = true;
+            }
+        }
+        // 確認用: TWELLJR_OPEN=keikoku で中断の警告 (frmKeikoku) を出す
+        if std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "keikoku")) {
+            app.message = Some(crate::engine::AbortReason::TooManyMisses.message());
+            app.message_keikoku = true;
+        }
+        app.debug_menu = std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "menu"));
         app
     }
 
@@ -184,6 +243,16 @@ impl App {
     pub fn open_nigate_settei(&mut self) {
         self.view.settei.open(self.settings.weak_threshold);
         self.windows.nigate_settei = true;
+    }
+
+    /// 現在モードに条件に合う完走記録があるか (結果表示メニューの有効・無効と同じ条件)
+    pub fn has_record(&self, f: MissFilter) -> bool {
+        !self.store.top(self.mode, 1, f).is_empty()
+    }
+
+    /// 参考指標一覧 (frmMain の F12)。前回の記録がないか、初速が 10 位まで埋まっていなければ何もしない
+    pub fn open_reference(&mut self) {
+        self.windows.reference = self.view.reference.open(&self.store, self.mode);
     }
 
     /// トップ99 をテキストに書き出す
@@ -255,6 +324,16 @@ impl App {
         match t.state {
             State::Finished => {
                 let time = rec.time.unwrap();
+                // 時計の不整合 (proc_5286BC): 計測時計の合計と壁時計の経過が 0.5 秒を超えてずれ、
+                // しかも 36 秒未満なら記録を保存しない
+                let wall = self.go_wall.and_then(|w| w.elapsed().ok()).map(|d| d.as_secs_f64());
+                if wall.is_some_and(|w| clock_mismatch(w, time)) {
+                    self.reset_screen();
+                    self.go = None;
+                    self.message = Some("動作が不安定になっています。記録の保存に失敗しました。".to_string());
+                    self.message_keikoku = false;
+                    return;
+                }
                 // 順位 (frmMain.proc_543D18): 同タイムは前の記録の後ろに入る
                 let ms = |t: f64| (t * 1000.0).round() as i64;
                 let mut prev: Vec<i64> = self.store.completed(self.mode).filter_map(|r| r.time).map(ms).collect();
@@ -266,12 +345,21 @@ impl App {
                 let diff = |i: usize| prev.get(i).map_or(0.0, |&t| (me - t) as f64 / 1000.0);
                 let diff = (diff(0), diff(14));
                 self.shown_time = time;
+                // 保存時点の順位 (frmMain: m324(0).m8844 = g_630048 または g_630048 − g_630049)
+                rec.rank_at = Some(tie.map_or(rank, |k| k - 1).min(100) as u16);
+                let day = crate::history::DayFile { date: rec.date.date(), escape: false };
                 self.store.add(rec.clone());
+                crate::history::write_day_file(&self.store, day);
                 self.result = Some(rec.clone());
                 self.detail = Some(rec);
                 self.view.detail.kind = crate::detail::Kind::Auto;
                 // 15 位以内: メモ入力 → TOP15 → 記録詳細。それ以外: 順位表示 → 記録詳細
                 let rank = rank.min(100);
+                self.reveal = true;
+                // あと１回で終了 (完走の処理がすべて終わってから「終了します。」)
+                if self.once {
+                    self.quit_pending = true;
+                }
                 self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
             }
             State::Aborted(r) => {
@@ -279,15 +367,19 @@ impl App {
                 if self.settings.save_miss_aborts && matches!(r, A::Miss | A::MissLimit(_) | A::TooManyMisses) {
                     self.store.add_miss_abort(rec.clone());
                 }
-                if self.settings.save_aborted {
+                // 1 ラップ 99.9 秒超えの中断だけは原版でも Esc 記録に残らない
+                if self.settings.save_aborted && r != A::LapTooSlow {
                     // 中断までの秒数 (元の Esc 時間 = timeGetTime − スタート時刻)
                     rec.abort_secs = Some(self.shown_time);
+                    let day = crate::history::DayFile { date: rec.date.date(), escape: true };
                     self.store.add(rec);
+                    crate::history::write_day_file(&self.store, day);
                 }
                 self.reset_screen();
                 self.go = None;
                 if r != crate::engine::AbortReason::User {
                     self.message = Some(r.message());
+                    self.message_keikoku = true;
                 }
                 return;
             }
@@ -316,6 +408,10 @@ impl App {
             || self.rank_dialog.is_some()
             || self.view.info.is_some()
             || self.windows.settings
+            || self.windows.keika
+            || self.windows.indicator
+            || self.windows.miss
+            || self.windows.romaji
             || self.windows.detail
             || self.windows.top15
             || self.windows.overall
@@ -325,6 +421,8 @@ impl App {
             || self.windows.nigate
             || self.windows.nigate_settei
             || self.windows.kana
+            || self.windows.reference
+            || self.windows.heavy
             || self.windows.about
     }
 
@@ -373,7 +471,9 @@ impl App {
                         };
                         self.set_mode(m);
                     }
-                    // 結果表示メニューのショートカット (frmMain のメニュー定義の Shortcut)
+                    // 結果表示メニューのショートカット (frmMain のメニュー定義の Shortcut)。
+                    // メニューが無効 (記録なし) のときはショートカットも効かない
+                    Key::F5 if !self.has_record(MissFilter::All) && !self.windows.top15 => {}
                     Key::F5 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.export_top99(),
                     Key::F5 if !self.busy() && (!self.is_modal() || self.windows.top15) => {
                         if self.windows.top15 {
@@ -383,18 +483,25 @@ impl App {
                         }
                     }
                     Key::F6 if !self.busy() && !self.is_modal() => self.open_sougou(),
+                    Key::F7 if (modifiers.ctrl || modifiers.shift) && self.settings.is_smallest() => {}
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.windows.history = true,
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.shift => self.windows.sessions = true,
                     Key::F7 if !self.busy() && !self.is_modal() => self.windows.daily = true,
                     Key::N if !self.busy() && modifiers.ctrl && !self.is_modal() => self.open_nigate(),
+                    Key::F12 if !self.busy() && !self.is_modal() => self.open_reference(),
+                    // F11 (と Apps キー): 右クリックメニュー (frmMain.Start_KeyDown の 93 / 122)
+                    Key::F11 if !self.busy() && !self.is_modal() => self.open_ctx_menu = true,
                     Key::S | Key::B | Key::F | Key::O if !self.busy() && modifiers.ctrl && !self.is_modal() => {
                         use crate::detail::Kind;
-                        self.open_detail(match key {
-                            Key::S => Kind::Last,
-                            Key::B => Kind::Best,
-                            Key::F => Kind::FewMiss,
-                            _ => Kind::NoMiss,
-                        });
+                        let (k, f) = match key {
+                            Key::S => (Kind::Last, MissFilter::All),
+                            Key::B => (Kind::Best, MissFilter::All),
+                            Key::F => (Kind::FewMiss, MissFilter::OneToFour),
+                            _ => (Kind::NoMiss, MissFilter::NoMiss),
+                        };
+                        if self.has_record(f) {
+                            self.open_detail(k);
+                        }
                     }
                     _ => {}
                 },
@@ -409,6 +516,7 @@ impl App {
                 if self.countdown_left() <= 0.0 {
                     // GO: この瞬間から計測 (Timer2)
                     self.go = Some(Instant::now());
+                    self.go_wall = Some(std::time::SystemTime::now());
                     self.phase = Phase::Running;
                 }
             }
@@ -426,13 +534,27 @@ impl App {
     fn dialogs(&mut self, ctx: &egui::Context) {
         if let Some(msg) = self.message.clone() {
             let mut close = false;
+            let keikoku = self.message_keikoku;
             egui::Window::new("タイプウェル国語Ｒ")
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                 .show(ctx, |ui| {
+                    if keikoku {
+                        // frmKeikoku: クライアント 4305×1320 twips、Label1 @240,240、OK (Command1) @1620,720 1095×375
+                        let (rect, _) = ui.allocate_exact_size(egui::vec2(4305.0 / 15.0, 1320.0 / 15.0), egui::Sense::hover());
+                        let fid = egui::FontId::new(9.75 * 96.0 / 72.0, egui::FontFamily::Name(crate::fonts::PGOTHIC.into()));
+                        ui.painter().text(rect.min + egui::vec2(16.0, 16.0), egui::Align2::LEFT_TOP, &msg, fid, egui::Color32::from_rgb(0xC0, 0, 0));
+                        let ok = egui::Rect::from_min_size(rect.min + egui::vec2(1620.0 / 15.0, 720.0 / 15.0), egui::vec2(1095.0 / 15.0, 375.0 / 15.0));
+                        if ui.put(ok, egui::Button::new("OK")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                            close = true;
+                        }
+                        return;
+                    }
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new(&msg).size(15.0));
+                    // frmKeikoku の Label1: ＭＳ Ｐゴシック 9.75pt、ForeColor &H000000C0 (赤)
+                    let text = egui::RichText::new(&msg).size(9.75 * 96.0 / 72.0).family(egui::FontFamily::Name(crate::fonts::PGOTHIC.into()));
+                    ui.label(if self.message_keikoku { text.color(egui::Color32::from_rgb(0xC0, 0, 0)) } else { text });
                     ui.add_space(8.0);
                     ui.vertical_centered(|ui| {
                         if ui.button("   OK   ").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
@@ -442,7 +564,20 @@ impl App {
                 });
             if close {
                 self.message = None;
+                self.message_keikoku = false;
+                if self.quit_on_ok {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
             }
+        }
+        if self.reveal && self.rank_dialog.is_none() && !self.windows.top15 {
+            self.reveal = false;
+        }
+        if self.quit_pending && !self.is_modal() {
+            self.quit_pending = false;
+            self.quit_on_ok = true;
+            self.message = Some("終了します。".to_string());
+            self.message_keikoku = false;
         }
         if let Some(d) = &mut self.rank_dialog
             && let Some(opt_memo) = crate::dialog::show(d, ctx)
@@ -468,6 +603,59 @@ impl App {
         }
     }
 
+    /// 右クリックメニュー (mnuTimea)。計測中は出さない (通常モードの frmMain は Start が無効なら何もしない)
+    fn context_menu(&mut self, bg: &egui::Response) {
+        let can = !self.busy() && !self.is_modal();
+        // 確認用: 起動 1 秒後に 1 回だけ F11 と同じく開く
+        if self.debug_menu && self.store.current_session.start + chrono::Duration::seconds(1) < chrono::Local::now().naive_local() {
+            self.debug_menu = false;
+            self.open_ctx_menu = true;
+        }
+        if self.debug_menu {
+            bg.ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        if !can {
+            self.ctx_menu_at = None;
+        } else if bg.secondary_clicked() {
+            // マウスなら指した位置
+            self.ctx_menu_at = bg.interact_pointer_pos();
+        } else if self.open_ctx_menu {
+            // F11 なら流れる文字の枠のあたり (元は Picture1 の左上)
+            self.ctx_menu_at = Some(bg.rect.center() - egui::vec2(bg.rect.width() * 0.3, 0.0));
+        } else if bg.clicked() {
+            self.ctx_menu_at = None;
+        }
+        self.open_ctx_menu = false;
+        let Some(at) = self.ctx_menu_at else { return };
+        let mut open = true;
+        // 起動してからの時間 ("00時間 00分 経過")
+        let secs = (chrono::Local::now().naive_local() - self.store.current_session.start).num_seconds().max(0);
+        let elapsed = format!("{:02}時間 {:02}分 経過(J)", secs / 3600, secs / 60 % 60);
+        let check = |on: bool, s: &str| format!("{}{}", if on { "✔ " } else { "    " }, s);
+        egui::Popup::menu(bg).open_bool(&mut open).at_position(at).show(|ui| {
+            ui.menu_button(elapsed, |ui| {
+                if ui.button(check(!self.once, "練習続行(C)")).clicked() {
+                    self.once = false;
+                    ui.close();
+                }
+                if ui.button(check(self.once, "あと１回で終了(O)")).clicked() {
+                    self.once = true;
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("    終了(X)").clicked() {
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+            ui.separator();
+            // コンパクトモードは未移植
+            ui.add_enabled(false, egui::Button::new("コンパクトモード(C)        F2"));
+        });
+        if !open {
+            self.ctx_menu_at = None;
+        }
+    }
+
     fn update_title(&mut self, ctx: &egui::Context) {
         let title = format!("タイプウェル国語Ｒ　〔 {} 〕", self.mode.name());
         if self.view.title != title {
@@ -477,7 +665,7 @@ impl App {
     }
 
     fn apply_zoom(&mut self, ctx: &egui::Context) {
-        let z = self.settings.zoom.clamp(1.0, 3.0);
+        let z = self.settings.zoom.clamp(0.9, 3.0); // 原版の「最小」は 93.1%
         if (z - self.applied_zoom).abs() > 1e-3 {
             ctx.set_zoom_factor(z);
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(CLIENT_W * z, (CLIENT_H + 24.0) * z)));
@@ -548,22 +736,61 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.apply_zoom(&ctx);
+        // 終了時に保存する位置 (拡大率 1 の論理座標にしておく)
+        if let Some(r) = ctx.input(|i| i.viewport().outer_rect) {
+            let z = ctx.zoom_factor();
+            self.settings.window_pos = Some([r.min.x * z, r.min.y * z]);
+        }
         self.update_title(&ctx);
         egui::Panel::top("menu").show(ui, |ui| {
             crate::views::menu_bar(self, ui);
         });
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
+            // 背景の右クリック (frmMain の MouseUp: Button = 2)。部品はこの上に重なるので、部品のクリックは部品が受ける
+            let bg = ui.interact(ui.max_rect(), ui.scope_id().with("main-bg"), egui::Sense::click());
             if self.classic(ui) {
                 self.start();
             }
+            self.context_menu(&bg);
         });
         self.dialogs(&ctx);
         crate::views::windows(self, &ctx);
     }
 
     fn on_exit(&mut self) {
+        // 計測中に閉じたら、やり直しと同じく中断として数える (frmMain.Form_Unload: Timer1 が動いていれば proc_52C9B0)
+        if self.busy() {
+            self.abort();
+        }
         self.store.current_session.esc_saved = self.settings.save_aborted;
         self.store.save_session();
+        // 元と同じく JR起動ログ\yymmBoot.txt に 1 行足す (失敗しても終了は続ける)
+        let s = &self.store.current_session;
+        let line = crate::history::boot_line(s, s.done_secs);
+        let dir = self.data_dir.join("JR起動ログ");
+        if std::fs::create_dir_all(&dir).is_ok() {
+            use std::io::Write;
+            let path = dir.join(format!("{}Boot.txt", s.end.format("%y%m")));
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = write!(f, "{line}\r\n");
+            }
+        }
         self.save_settings();
+    }
+}
+
+/// 完走時の時計の不整合判定 (frmMain.proc_5286BC: Abs(Timer 経過 − 合計) > 0.5 And 合計 < 36)
+fn clock_mismatch(wall_secs: f64, total_secs: f64) -> bool {
+    (wall_secs - total_secs).abs() > 0.5 && total_secs < 36.0
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn clock_mismatch() {
+        assert!(super::clock_mismatch(30.6, 30.0));
+        assert!(!super::clock_mismatch(30.5, 30.0));
+        // 36 秒以上は見ない
+        assert!(!super::clock_mismatch(40.0, 36.0));
     }
 }

@@ -671,7 +671,8 @@ fn rireki_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     }
     g.text(g.r(480.0, 5235.0, 900.0, 180.0), "総通算回数", PGOTHIC, 9.0, BLACK, Al::L, false);
     let total: usize = log.counts.iter().sum();
-    boxed(&g, g.r(1560.0, 5175.0, 855.0, 255.0), WHITE, &total.to_string(), PGOTHIC, 11.25, BLACK, Al::R);
+    // Label2 (総通算回数。高さは 300 twips)
+    boxed(&g, g.r(1560.0, 5175.0, 855.0, 300.0), WHITE, &total.to_string(), PGOTHIC, 11.25, BLACK, Al::R);
 
     // ---- ページ (lblBunshi) ----
     let page = st.off / 15 + 1;
@@ -862,6 +863,23 @@ pub fn day_lines(store: &Store, f: DayFile) -> Vec<String> {
     rows.into_iter().map(|(_, s)| s).collect()
 }
 
+/// 元と同じ形式で JR全履歴\yymmdd{t,e}.txt を書き出し、その行を返す (書けなくても行は返す)。
+/// 元は完走・中断のたびに 1 行ずつ足す (proc_531D88 / proc_52C9B0) が、ここは記録から
+/// その日の分を作り直して書くので、中身は同じになる
+pub fn write_day_file(store: &Store, f: DayFile) -> Vec<String> {
+    let raw = day_lines(store, f);
+    let dir = store.dir().join("JR全履歴");
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let mut s = String::new();
+        for l in &raw {
+            s += l;
+            s += "\r\n";
+        }
+        let _ = std::fs::write(dir.join(f.file_name()), s);
+    }
+    raw
+}
+
 /// List5 に並ぶファイル (新しい順。同じ日は Record が先)。今日の Record はいつもある
 pub fn day_files(store: &Store, today: NaiveDate) -> Vec<DayFile> {
     let mut set = BTreeSet::new();
@@ -966,17 +984,7 @@ pub struct AllRireki {
 
 impl AllRireki {
     fn load(&mut self, store: &Store, f: DayFile) {
-        let raw = day_lines(store, f);
-        // 元と同じ形式で JR全履歴 に書き出す (失敗しても表示には関係ない)
-        let dir = store.dir().join("JR全履歴");
-        if std::fs::create_dir_all(&dir).is_ok() {
-            let mut s = String::new();
-            for l in &raw {
-                s += l;
-                s += "\r\n";
-            }
-            let _ = std::fs::write(dir.join(f.file_name()), s);
-        }
+        let raw = write_day_file(store, f);
         self.lines = raw.iter().map(|s| Line::parse(s)).collect();
         self.file = Some(f);
         self.help = false;
@@ -1049,10 +1057,16 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
 
     // ---- List1 ----
     let help_text: Vec<String> = HELP.iter().map(|s| s.to_string()).collect();
-    let items = if st.help { &help_text } else { &lst.text };
-    let o1 = listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 2760.0), items, GOTHIC, 9.0, &mut st.list, st.focus == 1, "list1");
-    if o1.clicked {
-        st.focus = 1;
+    if st.help {
+        // ? ボタン (Command2_Click): List1.Enabled = False にしてヘルプ文に入れ替えるだけ。
+        // 選択中の記録は覚えたままで、下の個別記録欄もそのまま
+        let mut dummy = ListState::default();
+        listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 2760.0), &help_text, GOTHIC, 9.0, &mut dummy, false, "list1help");
+    } else {
+        let o1 = listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 2760.0), &lst.text, GOTHIC, 9.0, &mut st.list, st.focus == 1, "list1");
+        if o1.clicked {
+            st.focus = 1;
+        }
     }
 
     // ---- Average (Label12 / Label13 / Label14) ----
@@ -1084,7 +1098,9 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     g.text(g.r(300.0, 3810.0, 1335.0, 180.0), "日別履歴ファイル", PGOTHIC, 9.0, DARK, Al::L, false);
     if button(ui, &g, g.r(1680.0, 3780.0, 240.0, 240.0), "?", false).clicked() {
         st.help = true;
-        st.list = ListState::default();
+        if st.focus == 1 {
+            st.focus = 0;
+        }
     }
     let labels: Vec<String> = files.iter().map(|f| f.label()).collect();
     st.files.sel = st.file.and_then(|f| files.iter().position(|x| *x == f)).filter(|_| st.files.sel.is_some());
@@ -1130,7 +1146,7 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     g.fill(g.r(3240.0, 3765.0, 3600.0, 300.0), GRAY_BOX);
     g.fill(g.r(7020.0, 3765.0, 1200.0, 300.0), WHITE);
     g.fill(g.r(8340.0, 3765.0, 1200.0, 300.0), WHITE);
-    let sel = (!st.help).then(|| st.list.sel.and_then(|k| lst.order.get(k).copied())).flatten();
+    let sel = st.list.sel.and_then(|k| lst.order.get(k).copied());
     let line = sel.map(|i| &st.lines[i]);
     let total = st.lines.len();
     let no = sel.map_or(0, |i| i + 1);
@@ -1146,7 +1162,7 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let (date, tod) = line.map_or(("-".to_string(), "-".to_string()), |l| (l.date.clone(), l.tod.clone()));
     g.text(g.r(7140.0, 3825.0, 945.0, 195.0), &date, GOTHIC, 9.75, BLACK, Al::C, false);
     g.text(g.r(8520.0, 3825.0, 840.0, 195.0), &tod, GOTHIC, 9.75, BLACK, Al::C, false);
-    // Label4: 見出しの黒い枠 (偶数) と値の白い枠 (奇数)。種目で選ぶと Label4(2..=24) の色が変わる
+    // Label4: 見出しの黒い枠 (偶数) と値の白い枠 (奇数)。種目で選ぶと Label4(0..=24 Step 2) の色が変わる
     let boxes: [(f32, f32, f32, f32, f32); 13] = [
         (3240.0, 4200.0, 735.0, 3960.0, 795.0),
         (4890.0, 4200.0, 735.0, 5610.0, 735.0),
@@ -1162,8 +1178,8 @@ fn all_body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         (3240.0, 4500.0, 735.0, 3960.0, 795.0),
         (3240.0, 5100.0, 735.0, 3960.0, 795.0),
     ];
-    for (k, (bx, y, bw, wx, ww)) in boxes.iter().enumerate() {
-        g.sunken(g.r(*bx, *y, *bw, 300.0), if k == 0 { BLACK } else { mode_color });
+    for (bx, y, bw, wx, ww) in boxes.iter() {
+        g.sunken(g.r(*bx, *y, *bw, 300.0), mode_color);
         g.sunken(g.r(*wx, *y, *ww, 300.0), WHITE);
     }
     for (x, y, s) in [
@@ -1418,6 +1434,12 @@ fn show_kidou(app: &mut crate::app::App, ctx: &egui::Context) {
     let st = &mut app.view.history.kidou;
     if !st.open {
         *st = Kidou { open: true, ..Default::default() };
+        // 元の frmKidou.Form_Load は当月の JR起動ログ\yymmBoot.txt がなければ空で作る
+        let dir = app.store.dir().join("JR起動ログ");
+        let path = dir.join(format!("{}Boot.txt", today.format("%y%m")));
+        if !path.exists() && std::fs::create_dir_all(&dir).is_ok() {
+            let _ = std::fs::write(&path, "");
+        }
         st.month = boot_months(&app.store, today)[0];
         st.months.sel = Some(0);
         st.sort = (app.settings.boot_sort as usize).min(4);
@@ -1462,7 +1484,8 @@ fn kidou_body(app: &mut crate::app::App, ui: &mut egui::Ui, today: NaiveDate) ->
     let items: Vec<String> = order.iter().map(|&i| rows[i].text()).collect();
     let o1 = listbox(ui, &g, g.r(300.0, 600.0, 9255.0, 3660.0), &items, GOTHIC, 9.0, &mut st.list, st.focus == 1, "k1");
     if o1.clicked {
-        st.focus = 1;
+        // List1_Click は List2.SetFocus だけ (一覧は見るだけで、キー操作は並び順に戻る)
+        st.focus = 2;
     }
 
     // ---- 並び順 (List2) ----
@@ -1570,6 +1593,7 @@ mod tests {
             loss_ms: vec![],
             miss_limit: None,
             abort_secs: None,
+            rank_at: None,
             zy_skip: None,
         }
     }
