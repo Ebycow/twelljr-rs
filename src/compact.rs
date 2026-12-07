@@ -153,3 +153,132 @@ pub fn child_pos(ctx: &egui::Context, size: Vec2) -> Option<Pos2> {
         Some(Pos2::new(p.x.max(0.0), p.y.max(0.0)))
     })
 }
+
+/// コンパクトモードの完了ダイアログ (frmDialog2: 1 行で順位・タイム・レベル・ミス数を出す)
+pub struct Dialog2 {
+    /// g_630048 (0 始まり)。100 = 100 位以内に入らず
+    pub rank: usize,
+    /// 同タイムのときの表示順位 (g_630134 = 255 なら g_630048 − g_630049 + 1)
+    pub tie: Option<usize>,
+    pub time: f64,
+    pub misses: u32,
+    pub mode: crate::words::Mode,
+    /// 窓の位置 (開いたときにメイン画面の左上に合わせる)
+    pos: Option<Pos2>,
+}
+
+impl Dialog2 {
+    pub fn new(rank: usize, tie: Option<usize>, time: f64, misses: u32, mode: crate::words::Mode) -> Self {
+        Dialog2 { rank, tie, time, misses, mode, pos: None }
+    }
+
+    /// メモを残す (15 位以内)。メモは入力せず、前回のメモ (g_630078) をそのまま使う
+    pub fn memo_kept(&self) -> bool {
+        self.rank < 15
+    }
+
+    /// lbl1: 「新記録！」/「    N 位」/「100 位外」(Format "@@@@@" で右寄せ 5 桁)
+    pub fn rank_text(&self) -> String {
+        match self.rank {
+            0 => "新記録！".to_string(),
+            r if r < 100 => format!("{:>5} 位", self.tie.unwrap_or(r + 1)),
+            _ => "100 位外".to_string(),
+        }
+    }
+
+    /// lbl2: "Time:" & Format(Format(time, "#0.000"), "@@@@@@@") & "s"
+    pub fn time_text(&self) -> String {
+        format!("Time:{:>7}s", format!("{:.3}", self.time))
+    }
+
+    /// lbl4: "Ms:" & Format(misses, "@@")
+    pub fn miss_text(&self) -> String {
+        format!("Ms:{:>2}", self.misses)
+    }
+}
+
+/// frmDialog2 を出す。閉じたら true。
+/// 窓はメイン画面と同じ位置・同じ幅で、高さは Picture1 の下端まで (Form_Load)。キャプションは「基本常用語　成績」など
+pub fn show_dialog2(d: &mut Dialog2, ctx: &egui::Context) -> bool {
+    if d.pos.is_none() {
+        d.pos = ctx.input(|i| i.viewport().outer_rect.map(|r| r.min));
+    }
+    let size = Vec2::new(CLIENT_W, BAND_H / 15.0);
+    let mut builder = egui::ViewportBuilder::default()
+        .with_title(format!("{}\u{3000}成績", d.mode.label()))
+        .with_inner_size(size)
+        .with_resizable(false)
+        .with_maximize_button(false)
+        .with_minimize_button(false)
+        .with_active(true);
+    if let Some(p) = d.pos {
+        builder = builder.with_position(p);
+    }
+    let mut close = false;
+    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("twelljr-dialog2"), builder, |ui, _class| {
+        if ui.input(|i| i.viewport().close_requested()) {
+            close = true;
+        }
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
+            if dialog2_body(d, ui, size) {
+                close = true;
+            }
+        });
+    });
+    close
+}
+
+fn dialog2_body(d: &Dialog2, ui: &mut egui::Ui, size: Vec2) -> bool {
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let painter = ui.painter_at(rect);
+    let g = P { p: &painter, o: rect.min };
+    g.fill(rect, face());
+    let h = BAND_H;
+    // 文字の幅 (AutoSize) を測って、左から 240 twips ずつ空けて並べる (表示サイズ 4: var_88 = 240)
+    let font = egui::FontId::new(9.0 * 96.0 / 72.0, egui::FontFamily::Name(GOTHIC.into()));
+    let width = |s: &str| ui.fonts_mut(|f| f.layout_no_wrap(s.to_string(), font.clone(), Color32::BLACK).size().x) * 15.0 + 30.0;
+    let lbl_h = 180.0;
+    let top = (h - lbl_h) / 2.0;
+    let mut x = 360.0;
+    // lbl1 (順位。太字・&H00C00000)
+    let s1 = d.rank_text();
+    g.text(g.r(x, top, 2000.0, lbl_h), &s1, GOTHIC, 9.0, Color32::from_rgb(0, 0, 0xC0), Al::L, true);
+    x += width(&s1) + 240.0;
+    // lbl2 (タイム)
+    let s2 = d.time_text();
+    g.text(g.r(x, top, 2000.0, lbl_h), &s2, GOTHIC, 9.0, Color32::BLACK, Al::L, false);
+    x += width(&s2) + 240.0;
+    // lbl3 (レベル。白地の枠つき。上は lbl1 より 15 上)
+    let lv = crate::stats::level(crate::stats::round_ms(d.time));
+    let w3 = width(lv) + 30.0;
+    let r3 = g.r(x, top - 15.0, w3, 210.0);
+    g.sunken(r3, Color32::WHITE);
+    g.text(Rect::from_min_size(r3.min + Vec2::new(0.0, 1.5), r3.size()), lv, crate::detail::level_font(d.time), 9.0, Color32::BLACK, Al::C, false);
+    x += w3 + 240.0;
+    // lbl4 (ミス数。赤)
+    g.text(g.r(x, top, 2000.0, lbl_h), &d.miss_text(), GOTHIC, 9.0, Color32::from_rgb(255, 0, 0), Al::L, false);
+    // OK (Command1): 右端から 240、上下中央。スペースでは押せない (Command1_KeyPress)
+    let ok_r = g.r(5400.0 - 810.0 - 240.0, (h - 330.0) / 2.0, 810.0, 330.0);
+    let ok = crate::detail::button(ui, &g, ok_r, "OK", true).clicked();
+    ok || ui.input(|i| i.key_pressed(egui::Key::Enter))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::words::Mode;
+
+    #[test]
+    fn dialog2_texts() {
+        let d = Dialog2::new(0, None, 52.4, 3, Mode::Kihon);
+        assert_eq!(d.rank_text(), "新記録！");
+        assert_eq!(d.time_text(), "Time: 52.400s");
+        assert_eq!(d.miss_text(), "Ms: 3");
+        assert_eq!(Dialog2::new(2, None, 52.4, 12, Mode::Kihon).rank_text(), "    3 位");
+        assert_eq!(Dialog2::new(4, Some(3), 52.4, 0, Mode::Kihon).rank_text(), "    3 位");
+        assert_eq!(Dialog2::new(100, None, 152.4, 0, Mode::Kihon).rank_text(), "100 位外");
+        assert_eq!(Dialog2::new(100, None, 152.4, 0, Mode::Kihon).time_text(), "Time:152.400s");
+        assert!(Dialog2::new(14, None, 1.0, 0, Mode::Kihon).memo_kept());
+        assert!(!Dialog2::new(15, None, 1.0, 0, Mode::Kihon).memo_kept());
+    }
+}

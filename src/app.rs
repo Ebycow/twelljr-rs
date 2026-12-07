@@ -69,6 +69,8 @@ pub struct App {
     message_keikoku: bool,
     /// 完了後の順位ダイアログ (frmDialog)
     pub rank_dialog: Option<crate::dialog::RankDialog>,
+    /// コンパクトモードの完了ダイアログ (frmDialog2)
+    pub rank_dialog2: Option<crate::compact::Dialog2>,
     /// 前回入力したメモ (g_630078)。次のダイアログの入力欄に入れておく
     last_memo: String,
     pub result: Option<TrialRecord>,
@@ -148,6 +150,7 @@ impl App {
             message_keikoku: false,
             message: None,
             rank_dialog: None,
+            rank_dialog2: None,
             last_memo: String::new(),
             result: None,
             detail: None,
@@ -188,6 +191,10 @@ impl App {
         if std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "keikoku")) {
             app.message = Some(crate::engine::AbortReason::TooManyMisses.message());
             app.message_keikoku = true;
+        }
+        // 確認用: TWELLJR_OPEN=dialog2 でコンパクトモードの完了ダイアログ (frmDialog2) を出す
+        if std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "dialog2")) {
+            app.rank_dialog2 = Some(crate::compact::Dialog2::new(2, None, 52.4, 3, app.mode));
         }
         app.debug_menu = std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "menu"));
         app
@@ -428,7 +435,12 @@ impl App {
                 if self.once {
                     self.quit_pending = true;
                 }
-                self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
+                if self.settings.compact {
+                    // コンパクトモードはメモを入れず、frmDialog2 だけを出す (proc_543D18)
+                    self.rank_dialog2 = Some(crate::compact::Dialog2::new(rank, tie, time, self.trial.as_ref().map_or(0, |t| t.misses), self.mode));
+                } else {
+                    self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
+                }
             }
             State::Aborted(r) => {
                 use crate::engine::AbortReason as A;
@@ -474,6 +486,7 @@ impl App {
     fn is_modal(&self) -> bool {
         self.message.is_some()
             || self.rank_dialog.is_some()
+            || self.rank_dialog2.is_some()
             || self.view.info.is_some()
             || self.windows.settings
             || self.windows.keika
@@ -647,7 +660,7 @@ impl App {
                 }
             }
         }
-        if self.reveal && self.rank_dialog.is_none() && !self.windows.top15 {
+        if self.reveal && self.rank_dialog.is_none() && self.rank_dialog2.is_none() && !self.windows.top15 {
             self.reveal = false;
         }
         if self.quit_pending && !self.is_modal() {
@@ -655,6 +668,20 @@ impl App {
             self.quit_on_ok = true;
             self.message = Some("終了します。".to_string());
             self.message_keikoku = false;
+        }
+        // frmDialog2 を閉じたら、15 位以内は前回のメモをそのまま付け、待機画面に戻す (TOP15 も記録詳細も出さない)
+        if let Some(d) = &mut self.rank_dialog2
+            && crate::compact::show_dialog2(d, ctx)
+        {
+            let keep = d.memo_kept();
+            self.rank_dialog2 = None;
+            if keep {
+                self.store.set_last_memo(self.mode, &self.last_memo);
+                if let Some(r) = &mut self.detail {
+                    r.memo = self.last_memo.clone();
+                }
+            }
+            self.reset_screen();
         }
         if let Some(d) = &mut self.rank_dialog
             && let Some(opt_memo) = crate::dialog::show(d, ctx)
@@ -875,7 +902,7 @@ impl eframe::App for App {
         });
         // ウィンドウに落としたリプレイファイル (原版は実行ファイルへのドロップ = コマンドラインだけ)
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
-        if !dropped.is_empty() && self.message.is_none() && self.rank_dialog.is_none() {
+        if !dropped.is_empty() && self.message.is_none() && self.rank_dialog.is_none() && self.rank_dialog2.is_none() {
             self.open_files(&dropped, false);
         }
         self.dialogs(&ctx);
