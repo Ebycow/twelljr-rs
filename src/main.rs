@@ -13,6 +13,7 @@ mod heavy;
 mod history;
 mod kana;
 mod nigate;
+mod popup;
 mod ranking;
 mod records;
 mod reference;
