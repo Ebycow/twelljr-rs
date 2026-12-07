@@ -244,7 +244,8 @@ impl App {
 
         // READY ボタン (Start)
         let rs = g.r(1650.0, 300.0, 1695.0, 405.0);
-        let enabled = !(running || counting);
+        // 完走後、順位ダイアログを閉じて待機画面に戻るまで (proc_557108 まで) は押せない
+        let enabled = !(running || counting || self.phase == Phase::Done);
         let resp = ui.interact(rs, ui.scope_id().with("ready"), if enabled { Sense::click() } else { Sense::hover() });
         let pressed = resp.is_pointer_button_down_on();
         g.button_face(rs, pressed, enabled && resp.hovered(), false);

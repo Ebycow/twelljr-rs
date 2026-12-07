@@ -70,7 +70,8 @@ impl App {
 
         // ready ボタン (Start)
         let rs = g.r(90.0, 675.0, 825.0, 300.0);
-        let enabled = !(running || counting);
+        // 完走後、順位ダイアログを閉じて待機画面に戻るまで (proc_557108 まで) は押せない
+        let enabled = !(running || counting || self.phase == Phase::Done);
         let resp = ui.interact(rs, ui.scope_id().with("ready"), if enabled { Sense::click() } else { Sense::hover() });
         g.button_face(rs, resp.is_pointer_button_down_on(), enabled && resp.hovered(), false);
         let fg = if enabled { Color32::BLACK } else { Color32::from_gray(160) };

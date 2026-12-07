@@ -121,6 +121,9 @@ pub struct App {
     ctx_menu_at: Option<egui::Pos2>,
     /// コンパクトモードの右クリックメニュー (別窓)
     ctx_popup: Option<crate::popup::PopupMenu>,
+    /// 確認用 (TWELLJR_AUTOTYPE=ミリ秒): 計測中に正しいキーを自動で打つ間隔
+    autotype: Option<f64>,
+    autotype_next: f64,
     /// コマンドラインで外部リプレイを開いた。記録詳細を閉じたら終了する (FormD.Form_Unload: g_630130 があれば End)
     external_exit: bool,
     /// スタートしたので、マウスがローマ字欄の上にあれば退かす (frmMain.Start_Click の SetCursorPos)
@@ -190,6 +193,8 @@ impl App {
             debug_menu: false,
             ctx_menu_at: None,
             ctx_popup: None,
+            autotype: std::env::var("TWELLJR_AUTOTYPE").ok().and_then(|v| v.parse().ok()),
+            autotype_next: 0.0,
             external_exit: false,
             move_cursor: false,
         };
@@ -634,7 +639,19 @@ impl App {
             Phase::Running => {
                 let now = self.now_ms();
                 if let Some(t) = &mut self.trial {
-                    let o = t.tick(now);
+                    let mut o = t.tick(now);
+                    // 確認用 (TWELLJR_AUTOTYPE=ミリ秒): 正しいキーをその間隔で自動で打つ
+                    if let Some(step) = self.autotype {
+                        self.autotype_next = self.autotype_next.max(now - 1000.0);
+                        while t.is_running()
+                            && now >= self.autotype_next
+                            && let Some(c) = t.next_char()
+                        {
+                            self.autotype_next += step;
+                            // 語の区切り ('_') はスペースで打つ
+                            o = t.key(KeyIn::Char(if c == '_' { ' ' } else { c }), now);
+                        }
+                    }
                     self.handle_outcome(o);
                 }
             }
@@ -709,6 +726,9 @@ impl App {
         {
             let top15 = d.memo_enabled();
             self.rank_dialog = None;
+            // 順位ダイアログを閉じたら、TOP15・記録詳細を出す前に待機画面へ戻す
+            // (proc_543D18: frmDialog の Show 1 から戻ったあと proc_557108 を呼んでから FormT / FormD を Show する)
+            self.reset_screen();
             let memo = match opt_memo {
                 Some(m) => {
                     self.last_memo = m.clone();
