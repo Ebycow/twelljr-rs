@@ -113,7 +113,8 @@ pub fn parse(b: &[u8]) -> Option<Vec<Raw>> {
 impl Raw {
     /// 記録詳細で開ける形にする。タイムが入っていない (まだ記録のない) レコードは None
     pub fn to_record(&self, mode: Mode, date: chrono::NaiveDateTime) -> Option<TrialRecord> {
-        if !(self.time > 0.0) || self.ch.iter().any(|c| c.chars().count() != 1) {
+        // NaN も弾く
+        if self.time.is_nan() || self.time <= 0.0 || self.ch.iter().any(|c| c.chars().count() != 1) {
             return None;
         }
         let ms3 = |v: f32| (v as f64 * 1000.0).round() / 1000.0;
