@@ -961,15 +961,21 @@ impl App {
     fn apply_zoom(&mut self, ctx: &egui::Context) {
         let z = self.settings.zoom.clamp(0.9, 3.0); // 原版の「最小」は 93.1%
         let compact = self.settings.compact;
-        if (z - self.applied_zoom.0).abs() > 1e-3 || compact != self.applied_zoom.1 {
+        // 拡大率はこのフレームの終わりに切り替わる。窓の大きさの指定には egui-winit がその時の拡大率を掛けるので、
+        // 切り替わった次のフレームで、拡大率を掛けない大きさを送る (同じフレームで送ると、拡大率を変えたかどうかで
+        // 掛かる倍率が変わり、すでに拡大しているときにコンパクトモードへ切り替えると二重に掛かっていた)
+        if (ctx.zoom_factor() - z).abs() > 1e-3 {
             ctx.set_zoom_factor(z);
+            return;
+        }
+        if (z - self.applied_zoom.0).abs() > 1e-3 || compact != self.applied_zoom.1 {
             // コンパクトモードはメニューバーを隠す
             let size = if compact {
                 egui::vec2(crate::compact::CLIENT_W, crate::compact::CLIENT_H)
             } else {
                 egui::vec2(CLIENT_W, CLIENT_H + 24.0)
             };
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size * z));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
             self.applied_zoom = (z, compact);
         }
     }
