@@ -3,6 +3,7 @@
 
 mod app;
 mod classic;
+mod compact;
 mod detail;
 mod dialog;
 mod dtld;

@@ -155,6 +155,8 @@ pub struct Settings {
     pub show_detail: bool,
     /// 画面の拡大率
     pub zoom: f32,
+    /// コンパクトモード (g_6300D0(103) = 1)
+    pub compact: bool,
     /// メイン画面の位置 (前回終了したときの左上。拡大率 1 の論理座標)。元の frmMain は Left / Top を保存する
     pub window_pos: Option<[f32; 2]>,
     /// 記録詳細の [F1] 表示切替 (g_6300D0(5)): 0 = 語句, 1 = グラフ, 2 = 速度メーター
@@ -200,6 +202,7 @@ impl Default for Settings {
             flow_box: true,
             show_detail: true,
             zoom: 1.0,
+            compact: false,
             window_pos: None,
             detail_view: 0,
             detail_per_key: false,

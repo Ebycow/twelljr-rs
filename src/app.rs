@@ -82,7 +82,8 @@ pub struct App {
     /// 実行中・完了直後のトライアルに適用された目標タイム合計 (秒、m192 * 8 相当)
     pub trial_target_secs: Option<f64>,
     pub view: crate::views::ViewState,
-    applied_zoom: f32,
+    /// 今の窓の大きさを決めたときの (拡大率, コンパクトモード)
+    applied_zoom: (f32, bool),
     /// 右クリックメニューの「あと１回で終了」(m572)
     pub once: bool,
     /// 完走後、順位ダイアログと TOP15 を出している間だけ、隠す設定の経過タイム・ラップ・ミス数を見せる
@@ -157,7 +158,7 @@ impl App {
             shown_time: 0.0,
             trial_target_secs: None,
             view: Default::default(),
-            applied_zoom: 0.0,
+            applied_zoom: (0.0, false),
             once: false,
             reveal: false,
             quit_pending: false,
@@ -529,7 +530,14 @@ impl App {
                     Key::Enter if !repeat && matches!(self.phase, Phase::Idle | Phase::Done) && !self.is_modal() => self.start(),
                     Key::Escape if self.busy() => self.abort(),
                     Key::Escape if !self.is_modal() => self.reset_screen(),
-                    Key::F1 | Key::F2 | Key::F3 | Key::F4 if !self.is_modal() && (modifiers.ctrl || !self.busy()) => {
+                    // 単独の F2 はコンパクトモードの切替 (ready ボタンの KeyDown: KeyCode 113 で Shift が Ctrl でない)
+                    Key::F2 if !modifiers.ctrl && !self.busy() && !self.is_modal() => self.toggle_compact(),
+                    // Ctrl+F1〜F4 で練習モード。通常モードはメニューのショートカットなので計測中も効き、
+                    // コンパクトモードは ready ボタンの KeyDown なので待機中だけ。
+                    // 単独の F1 / F3 / F4 は Rust 版で足したもの (待機中だけ)
+                    Key::F1 | Key::F2 | Key::F3 | Key::F4
+                        if !self.is_modal() && ((modifiers.ctrl && !self.settings.compact) || !self.busy()) =>
+                    {
                         let m = match key {
                             Key::F1 => Mode::Kihon,
                             Key::F2 => Mode::Katakana,
@@ -550,6 +558,8 @@ impl App {
                         }
                     }
                     Key::F6 if !self.busy() && !self.is_modal() => self.open_sougou(),
+                    // コンパクトモードのキーは F7 (練習実績) だけで、日別練習履歴・月別起動履歴・苦手語句練習は開けない
+                    Key::F7 | Key::N if (modifiers.ctrl || modifiers.shift) && self.settings.compact => {}
                     Key::F7 if (modifiers.ctrl || modifiers.shift) && self.settings.is_smallest() => {}
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.windows.history = true,
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.shift => self.windows.sessions = true,
@@ -748,11 +758,29 @@ impl App {
 
     fn apply_zoom(&mut self, ctx: &egui::Context) {
         let z = self.settings.zoom.clamp(0.9, 3.0); // 原版の「最小」は 93.1%
-        if (z - self.applied_zoom).abs() > 1e-3 {
+        let compact = self.settings.compact;
+        if (z - self.applied_zoom.0).abs() > 1e-3 || compact != self.applied_zoom.1 {
             ctx.set_zoom_factor(z);
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(CLIENT_W * z, (CLIENT_H + 24.0) * z)));
-            self.applied_zoom = z;
+            // コンパクトモードはメニューバーを隠す
+            let size = if compact {
+                egui::vec2(crate::compact::CLIENT_W, crate::compact::CLIENT_H)
+            } else {
+                egui::vec2(CLIENT_W, CLIENT_H + 24.0)
+            };
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size * z));
+            self.applied_zoom = (z, compact);
         }
+    }
+
+    /// 通常モード ⇔ コンパクトモード (frmMain.proc_51C018)。待機中だけ ([F2] は ready ボタンの KeyDown、
+    /// 右クリックメニューは待機中だけ出る)
+    pub fn toggle_compact(&mut self) {
+        if self.busy() {
+            return;
+        }
+        self.settings.compact = !self.settings.compact;
+        self.reset_screen();
+        self.save_settings();
     }
 }
 
@@ -824,14 +852,23 @@ impl eframe::App for App {
             self.settings.window_pos = Some([r.min.x * z, r.min.y * z]);
         }
         self.update_title(&ctx);
-        egui::Panel::top("menu").show(ui, |ui| {
-            crate::views::menu_bar(self, ui);
-        });
+        if !self.settings.compact {
+            egui::Panel::top("menu").show(ui, |ui| {
+                crate::views::menu_bar(self, ui);
+            });
+        }
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
-            self.move_cursor_off(ui);
             // 背景の右クリック (frmMain の MouseUp: Button = 2)。部品はこの上に重なるので、部品のクリックは部品が受ける
             let bg = ui.interact(ui.max_rect(), ui.scope_id().with("main-bg"), egui::Sense::click());
-            if self.classic(ui) {
+            let ready = if self.settings.compact {
+                self.move_cursor = false;
+                self.compact(ui)
+            } else {
+                // コンパクトモードではマウスを動かさない (Start_Click: g_6300D0(103) = 0 のときだけ)
+                self.move_cursor_off(ui);
+                self.classic(ui)
+            };
+            if ready {
                 self.start();
             }
             self.context_menu(&bg);

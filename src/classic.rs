@@ -472,7 +472,7 @@ impl App {
     }
 
     /// Timer3: 目標ペースとの差を 20 マスで表示
-    fn indicator_cells(&self) -> [Color32; 20] {
+    pub(crate) fn indicator_cells(&self) -> [Color32; 20] {
         let (Some(target_secs), Some(t)) = (self.trial_target_secs, self.trial.as_ref()) else {
             return [face(); 20];
         };
@@ -557,7 +557,7 @@ pub(crate) fn romaji_color(m: crate::words::Mode) -> Color32 {
 }
 
 /// かなの色。None = 表示しない (未入力の区切り "_")
-fn kana_color(t: &crate::engine::Trial, k: usize, done: bool) -> Option<Color32> {
+pub(crate) fn kana_color(t: &crate::engine::Trial, k: usize, done: bool) -> Option<Color32> {
     let s = &t.kana[k];
     if done {
         // 終了時 (proc_5286BC): 全部黒、ミスした文字は赤、区切りは非表示
