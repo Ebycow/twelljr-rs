@@ -4,12 +4,12 @@
 
 mod menu;
 mod screens;
-mod state;
-mod views;
 
-use screens::Win;
 use serde::Serialize;
-use state::{Core, Effect, MainView, TrialNow};
+use twelljr_app::menu as menu_def;
+use twelljr_app::state::{Core, Effect, MainView, TrialNow};
+use twelljr_app::views;
+use twelljr_app::win::Win;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -30,7 +30,7 @@ const MENU_H: f64 = 0.0;
 pub struct Shared {
     core: Mutex<Core>,
     /// 今出しているメニューバーの中身
-    menu: Mutex<Option<Vec<menu::Item>>>,
+    menu: Mutex<Option<Vec<menu_def::Item>>>,
     /// 今の窓の大きさを決めたときの (拡大率, コンパクトモード)
     applied: Mutex<Option<(f32, bool)>>,
     /// 指定した大きさと、実際に WebView に見えている大きさの差 (論理 px)。
@@ -143,7 +143,7 @@ fn apply(app: &AppHandle, sh: &Shared, eff: Effect) {
 fn popup(app: &AppHandle, sh: &Shared, (x, y): (f64, f64)) {
     let items = {
         let c = sh.core.lock().unwrap();
-        menu::context(&c)
+        menu_def::context(&c)
     };
     let (Some(items), Some(w)) = (items, app.get_webview_window("main")) else { return };
     let z = sh.core.lock().unwrap().settings.zoom.clamp(0.9, 3.0) as f64;
@@ -241,7 +241,7 @@ fn close_message(app: AppHandle, sh: S) -> MainView {
 /// 順位ダイアログの OK (memo = 入力したメモ) か × (memo = None)
 #[tauri::command]
 fn close_rank(app: AppHandle, sh: S, memo: Option<String>) -> MainView {
-    run(&app, &sh, |c| c.close_rank(memo).unwrap_or(Effect::None))
+    run(&app, &sh, |c| c.close_rank(memo))
 }
 
 #[tauri::command]
@@ -396,7 +396,7 @@ fn main() {
         })
         .on_menu_event(|app, ev| {
             let Some(sh) = app.try_state::<Shared>() else { return };
-            let view = run(app, &sh, |c| menu::run(c, ev.id().as_ref()));
+            let view = run(app, &sh, |c| menu_def::run(c, ev.id().as_ref()));
             let _ = app.emit_to("main", "view", view);
         })
         .on_window_event(|win, ev| {

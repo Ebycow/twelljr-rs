@@ -1,0 +1,13 @@
+[package]
+name = "twelljr-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "TWellJR の画面に依らない部分: 練習の流れ・メニューの定義・画面へ送る中身 (デスクトップ版と Web 版で共用)"
+
+[dependencies]
+twelljr-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rand.workspace = true
+chrono.workspace = true

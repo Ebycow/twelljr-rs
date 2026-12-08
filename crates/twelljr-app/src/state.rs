@@ -3,7 +3,7 @@
 //! 打鍵の時刻は画面 (WebView) の KeyboardEvent.timeStamp から GO 基準のミリ秒にして受け取る。
 //! 壁時計 (完走時の時計の確認) と中断時の経過はこちらで測る。
 
-use crate::screens::Win;
+use crate::win::Win;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use serde::Serialize;
@@ -409,16 +409,16 @@ impl Core {
     }
 
     /// 順位ダイアログ (frmDialog) を閉じる。memo = None は × で閉じた (Form_Unload: g_630078 を更新しない)。
-    /// メモが半角 12 文字を超えていたら注意を出して閉じない (Err)
-    pub fn close_rank(&mut self, memo: Option<String>) -> Result<Effect, ()> {
-        let Some(Dialog::Rank { memo_enabled, warn, .. }) = &mut self.dialog else { return Ok(Effect::None) };
+    /// メモが半角 12 文字を超えていたら注意を出して閉じない (warn を立てて Effect::None)
+    pub fn close_rank(&mut self, memo: Option<String>) -> Effect {
+        let Some(Dialog::Rank { memo_enabled, warn, .. }) = &mut self.dialog else { return Effect::None };
         let top15 = *memo_enabled;
         if let Some(m) = &memo
             && top15
             && practice::memo_len(m) > practice::MEMO_MAX
         {
             *warn = true;
-            return Err(());
+            return Effect::None;
         }
         self.dialog = None;
         self.reveal = false;
@@ -445,7 +445,7 @@ impl Core {
         if eff == Effect::None {
             self.after_result();
         }
-        Ok(eff)
+        eff
     }
 
     /// frmDialog2 を閉じる: 15 位以内は前回のメモをそのまま付け、待機画面に戻す (TOP15 も記録詳細も出さない)

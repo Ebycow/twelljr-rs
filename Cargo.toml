@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/twelljr-core", "crates/twelljr-egui", "src-tauri"]
+members = ["crates/twelljr-core", "crates/twelljr-app", "crates/twelljr-egui", "src-tauri"]
 # `cargo test` / `cargo run` を引数なしで実行したときの対象 (Tauri 版はフロントエンドを先にビルドするので npm から)
-default-members = ["crates/twelljr-core", "crates/twelljr-egui"]
+default-members = ["crates/twelljr-core", "crates/twelljr-app", "crates/twelljr-egui"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,7 @@ license = "MIT"
 
 [workspace.dependencies]
 twelljr-core = { path = "crates/twelljr-core" }
+twelljr-app = { path = "crates/twelljr-app" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rand = "0.9"

@@ -317,8 +317,9 @@
 
 ## F. Tauri 版への移植
 
-Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML/CSS（Preact, `ui/src/`）で作り直す。Tauri 側 (`src-tauri/src/`) は状態 (`state.rs`)・メニュー (`menu.rs`)・別窓 (`screens.rs`)・コマンド (`main.rs`) だけを持つ。  
-別窓は 1 枚ずつ、下の順（フォーム対応サマリーの表の順）に移す。1 枚ごとにコミットし、移したら `screens.rs` の `Win::size` に元の大きさを入れ、画面側で `fitTo` を呼ぶ。
+Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML/CSS（Preact, `ui/src/`）で作り直す。画面に依らない状態・メニューの定義・画面へ送る中身は `crates/twelljr-app`（デスクトップ版と Web 版で共用）、Tauri 側 (`src-tauri/src/`) は OS の窓 (`screens.rs`)・OS のメニュー (`menu.rs`)・コマンド (`main.rs`) だけを持つ。  
+順番と決めることは [tauri-roadmap.md](tauri-roadmap.md) にある。  
+別窓は 1 枚ずつ、下の順（フォーム対応サマリーの表の順）に移す。1 枚ごとにコミットし、移したら `crates/twelljr-app/src/win.rs` の `Win::size` に元の大きさを入れ、画面側で `fitTo` を呼ぶ。
 
 - [x] **[F-00] 土台**: ワークスペース化（core / egui / src-tauri）、Vite + Preact + TypeScript、アイコン、capabilities、窓のラベルで画面を選ぶ仕組み、二重起動の「起動中」窓、macOS で窓の中身が足りない分の補正 (`fit_window` / `Shared.extra`)、スキン（CSS 変数: modern / classic）、フォント設定（`font-set-N`）
 - [ ] **[F-01] メイン画面と計測 (`frmMain` / `frmDialog` / `frmDialog2` / `frmKeikoku`)**
@@ -332,7 +333,7 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [ ] スタート時にマウスをローマ字欄から退かす処理の実機確認（`setCursorPosition`）
   - [ ] Linux のメニューバーの高さ (`MENU_H`) と窓の大きさの確認
 - [x] **[F-02] 記録詳細 (`FormD`)**: `ui/src/screens/detail/`。集計は core の `detail::Data` をそのまま送り、グラフ (Picture2) は canvas、それ以外は twips の絶対配置。キー R / F1 / F3 / F4 / F5 / F6 / F7 / Enter・Space。表示の設定 (F1 / F3 / F4) は設定に残す
-  - 別窓の共通の仕組みもここで作った: `views.rs` が窓ごとに { look, body } を作り、`sync` のたびに前回と違えば "screen" イベントで送る (`screen_view` は開いたときの 1 回)。拡大率は別窓にも掛ける。ツールチップは `TipLayer`（スキンで見た目を変えられる）
+  - 別窓の共通の仕組みもここで作った: `twelljr-app` の `views.rs` が窓ごとに { look, body } を作り、`sync` のたびに前回と違えば "screen" イベントで送る (`screen_view` は開いたときの 1 回)。拡大率は別窓にも掛ける。ツールチップは `TipLayer`（スキンで見た目を変えられる）
   - [x] 実機で確認: 語句表示・グラフ・F4 安定度・F7 予想線・速度メーター・リプレイ（途中と終了後）・外部リプレイ（タイトル・ミスの赤・ロス/打）・クラシック / モダン・125%
   - [ ] 実機で未確認: クリック・ホバーでの強調（語句・遅いローマ字・20 打・グラフのカーソルとポップアップ・平均のダブルクリック）、ツールチップ、F5（100 位より下の記録が必要）、F6（補足データは F-16 まで仮の画面）
 - [ ] **[F-03] TOP15 (`FormT`)**

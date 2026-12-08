@@ -3,7 +3,7 @@
 //! 送る形は { look, body }。look はどの窓にも共通の見た目 (スキン・フォント・拡大率)、body は画面ごと。
 //! 状態が変わるたびに main.rs の sync が作り直し、前に送ったものと違うときだけ送る。
 
-use crate::screens::Win;
+use crate::win::Win;
 use crate::state::{Core, romaji_color};
 use serde::Serialize;
 use serde_json::{Value, json};
