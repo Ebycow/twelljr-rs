@@ -51,6 +51,24 @@ pub struct Windows {
     pub about: bool,
 }
 
+/// 右クリックメニュー (別窓) の項目
+#[derive(Clone)]
+enum MenuAct {
+    Abort,
+    Once(bool),
+    Quit,
+    Toggle,
+    Reset,
+    Mode(Mode),
+    Target(crate::settings::Target),
+    Top15,
+    Top99,
+    Detail(crate::detail::Kind),
+    Sougou,
+    Daily,
+    Zoom(f32),
+}
+
 pub struct App {
     pub db: WordDb,
     pub settings: Settings,
@@ -69,6 +87,8 @@ pub struct App {
     message_keikoku: bool,
     /// 完了後の順位ダイアログ (frmDialog)
     pub rank_dialog: Option<crate::dialog::RankDialog>,
+    /// コンパクトモードの完了ダイアログ (frmDialog2)
+    pub rank_dialog2: Option<crate::compact::Dialog2>,
     /// 前回入力したメモ (g_630078)。次のダイアログの入力欄に入れておく
     last_memo: String,
     pub result: Option<TrialRecord>,
@@ -82,11 +102,12 @@ pub struct App {
     /// 実行中・完了直後のトライアルに適用された目標タイム合計 (秒、m192 * 8 相当)
     pub trial_target_secs: Option<f64>,
     pub view: crate::views::ViewState,
-    applied_zoom: f32,
+    /// 今の窓の大きさを決めたときの (拡大率, コンパクトモード)
+    applied_zoom: (f32, bool),
     /// 右クリックメニューの「あと１回で終了」(m572)
     pub once: bool,
-    /// 完走後、順位ダイアログと TOP15 を出している間だけ、隠す設定の経過タイム・ラップ・ミス数を見せる
-    /// (frmMain.proc_543D18 の最初で表示し、記録詳細を出す前の proc_557108 でまた隠す)
+    /// 完走後、順位ダイアログを出している間だけ、隠す設定の経過タイム・ラップ・ミス数を見せる
+    /// (frmMain.proc_543D18 の最初で文字色を戻し、ダイアログを閉じたあとの proc_557108 で ButtonFace 色にしてまた隠す)
     pub reveal: bool,
     /// 「あと１回で終了」で完走した。結果の画面を閉じたら「終了します。」を出す
     quit_pending: bool,
@@ -98,17 +119,28 @@ pub struct App {
     debug_menu: bool,
     /// 右クリックメニューを開いている位置
     ctx_menu_at: Option<egui::Pos2>,
+    /// コンパクトモードの右クリックメニュー (別窓)
+    ctx_popup: Option<crate::popup::PopupMenu>,
+    /// 確認用 (TWELLJR_AUTOTYPE=ミリ秒): 計測中に正しいキーを自動で打つ間隔
+    autotype: Option<f64>,
+    autotype_next: f64,
+    /// コマンドラインで外部リプレイを開いた。記録詳細を閉じたら終了する (FormD.Form_Unload: g_630130 があれば End)
+    external_exit: bool,
+    /// スタートしたので、マウスがローマ字欄の上にあれば退かす (frmMain.Start_Click の SetCursorPos)
+    move_cursor: bool,
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, data_dir: PathBuf) -> Self {
         cc.egui_ctx.set_theme(egui::Theme::Light);
+        // 初回起動 (原版は ComJR.twl がなく m528 = 0) ならローマ字表示設定を開く
+        let first_run = !data_dir.join("settings.json").exists();
         let settings = Settings::load(&data_dir);
         let font_paths = crate::fonts::install(&cc.egui_ctx, &data_dir, settings.font_set);
         apply_skin(&cc.egui_ctx, settings.skin);
         let store = Store::open(data_dir.clone());
         // 確認用: TWELLJR_OPEN=daily,history,sessions,top15,overall,kana で起動時にその画面を開く
-        let mut windows = Windows::default();
+        let mut windows = Windows { romaji: first_run, ..Default::default() };
         for w in std::env::var("TWELLJR_OPEN").unwrap_or_default().split(',') {
             match w.trim() {
                 "daily" => windows.daily = true,
@@ -141,6 +173,7 @@ impl App {
             message_keikoku: false,
             message: None,
             rank_dialog: None,
+            rank_dialog2: None,
             last_memo: String::new(),
             result: None,
             detail: None,
@@ -151,7 +184,7 @@ impl App {
             shown_time: 0.0,
             trial_target_secs: None,
             view: Default::default(),
-            applied_zoom: 0.0,
+            applied_zoom: (0.0, false),
             once: false,
             reveal: false,
             quit_pending: false,
@@ -159,6 +192,11 @@ impl App {
             open_ctx_menu: false,
             debug_menu: false,
             ctx_menu_at: None,
+            ctx_popup: None,
+            autotype: std::env::var("TWELLJR_AUTOTYPE").ok().and_then(|v| v.parse().ok()),
+            autotype_next: 0.0,
+            external_exit: false,
+            move_cursor: false,
         };
         if app.windows.nigate_settei {
             app.open_nigate_settei();
@@ -180,8 +218,69 @@ impl App {
             app.message = Some(crate::engine::AbortReason::TooManyMisses.message());
             app.message_keikoku = true;
         }
+        // 確認用: TWELLJR_OPEN=dialog2 でコンパクトモードの完了ダイアログ (frmDialog2) を出す
+        if std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "dialog2")) {
+            app.rank_dialog2 = Some(crate::compact::Dialog2::new(2, None, 52.4, 3, app.mode));
+        }
         app.debug_menu = std::env::var("TWELLJR_OPEN").is_ok_and(|v| v.split(',').any(|w| w.trim() == "menu"));
         app
+    }
+
+    /// 外部リプレイファイルを記録詳細で開く (frmMain.Form_Load の最後: コマンドラインのファイル)。
+    /// from_cli: コマンドラインで渡された。記録詳細を閉じたら、読めなければ OK で終了する (原版どおり)。
+    /// ファイル名が Dtld*.log でなければ何もしない
+    pub fn open_external(&mut self, path: &std::path::Path, from_cli: bool) {
+        if crate::dtld::mode_of(path).is_none() {
+            return;
+        }
+        if self.busy() {
+            self.abort();
+        }
+        match crate::dtld::load(path) {
+            Some(rec) => {
+                self.detail = Some(rec);
+                self.view.detail.kind = crate::detail::Kind::External;
+                self.windows.detail = true;
+                self.external_exit = from_cli;
+            }
+            None => {
+                self.message = Some("ファイルを読み込めませんでした。".to_string());
+                self.message_keikoku = false;
+                self.quit_on_ok = from_cli;
+            }
+        }
+    }
+
+    /// コマンドライン・ドロップで渡されたファイル。2 つ以上なら「参照できるファイルはひとつだけです。」
+    pub fn open_files(&mut self, paths: &[std::path::PathBuf], from_cli: bool) {
+        match paths {
+            [] => {}
+            [p] => self.open_external(p, from_cli),
+            _ => {
+                self.message = Some("参照できるファイルはひとつだけです。".to_string());
+                self.message_keikoku = false;
+            }
+        }
+    }
+
+    /// ヘルプの ReadMe (frmMain.mnuReadMe_Click): 実行ファイルの隣の ReadMe.txt を既定のアプリで開く。
+    /// macOS の .app では Contents/Resources、ポータブルでなければデータフォルダも探す
+    pub fn open_readme(&mut self) {
+        let mut dirs = Vec::new();
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(d) = exe.parent()
+        {
+            dirs.push(d.to_path_buf());
+            dirs.push(d.join("../Resources"));
+        }
+        dirs.push(self.data_dir.clone());
+        match dirs.iter().map(|d| d.join("ReadMe.txt")).find(|p| p.is_file()) {
+            Some(p) => crate::shell::open(&p),
+            None => {
+                self.message = Some("ReadMe.txtが見つかりません。".to_string());
+                self.message_keikoku = false;
+            }
+        }
     }
 
     pub fn save_settings(&mut self) {
@@ -212,6 +311,7 @@ impl App {
             Kind::Best => self.store.top(self.mode, 1, crate::records::MissFilter::All).first().map(|r| (*r).clone()),
             Kind::FewMiss => self.store.top(self.mode, 1, crate::records::MissFilter::OneToFour).first().map(|r| (*r).clone()),
             Kind::NoMiss => self.store.top(self.mode, 1, crate::records::MissFilter::NoMiss).first().map(|r| (*r).clone()),
+            Kind::External => self.detail.clone(),
         };
         self.detail = rec;
         self.view.detail.kind = k;
@@ -279,6 +379,7 @@ impl App {
     }
 
     pub fn start(&mut self) {
+        self.move_cursor = true;
         let opts = EngineOpts { miss_limit: self.settings.miss_limit, backspace_mode: self.settings.backspace_mode };
         self.trial = Some(Trial::generate(&self.db, self.mode, &self.settings.romaji, opts, &mut self.rng, None));
         self.phase = Phase::Countdown;
@@ -360,7 +461,12 @@ impl App {
                 if self.once {
                     self.quit_pending = true;
                 }
-                self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
+                if self.settings.compact {
+                    // コンパクトモードはメモを入れず、frmDialog2 だけを出す (proc_543D18)
+                    self.rank_dialog2 = Some(crate::compact::Dialog2::new(rank, tie, time, self.trial.as_ref().map_or(0, |t| t.misses), self.mode));
+                } else {
+                    self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
+                }
             }
             State::Aborted(r) => {
                 use crate::engine::AbortReason as A;
@@ -406,6 +512,7 @@ impl App {
     fn is_modal(&self) -> bool {
         self.message.is_some()
             || self.rank_dialog.is_some()
+            || self.rank_dialog2.is_some()
             || self.view.info.is_some()
             || self.windows.settings
             || self.windows.keika
@@ -462,7 +569,14 @@ impl App {
                     Key::Enter if !repeat && matches!(self.phase, Phase::Idle | Phase::Done) && !self.is_modal() => self.start(),
                     Key::Escape if self.busy() => self.abort(),
                     Key::Escape if !self.is_modal() => self.reset_screen(),
-                    Key::F1 | Key::F2 | Key::F3 | Key::F4 if !self.is_modal() && (modifiers.ctrl || !self.busy()) => {
+                    // 単独の F2 はコンパクトモードの切替 (ready ボタンの KeyDown: KeyCode 113 で Shift が Ctrl でない)
+                    Key::F2 if !modifiers.ctrl && !self.busy() && !self.is_modal() => self.toggle_compact(),
+                    // Ctrl+F1〜F4 で練習モード。通常モードはメニューのショートカットなので計測中も効き、
+                    // コンパクトモードは ready ボタンの KeyDown なので待機中だけ。
+                    // 単独の F1 / F3 / F4 は Rust 版で足したもの (待機中だけ)
+                    Key::F1 | Key::F2 | Key::F3 | Key::F4
+                        if !self.is_modal() && ((modifiers.ctrl && !self.settings.compact) || !self.busy()) =>
+                    {
                         let m = match key {
                             Key::F1 => Mode::Kihon,
                             Key::F2 => Mode::Katakana,
@@ -483,6 +597,8 @@ impl App {
                         }
                     }
                     Key::F6 if !self.busy() && !self.is_modal() => self.open_sougou(),
+                    // コンパクトモードのキーは F7 (練習実績) だけで、日別練習履歴・月別起動履歴・苦手語句練習は開けない
+                    Key::F7 | Key::N if (modifiers.ctrl || modifiers.shift) && self.settings.compact => {}
                     Key::F7 if (modifiers.ctrl || modifiers.shift) && self.settings.is_smallest() => {}
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.ctrl => self.windows.history = true,
                     Key::F7 if !self.busy() && !self.is_modal() && modifiers.shift => self.windows.sessions = true,
@@ -523,7 +639,19 @@ impl App {
             Phase::Running => {
                 let now = self.now_ms();
                 if let Some(t) = &mut self.trial {
-                    let o = t.tick(now);
+                    let mut o = t.tick(now);
+                    // 確認用 (TWELLJR_AUTOTYPE=ミリ秒): 正しいキーをその間隔で自動で打つ
+                    if let Some(step) = self.autotype {
+                        self.autotype_next = self.autotype_next.max(now - 1000.0);
+                        while t.is_running()
+                            && now >= self.autotype_next
+                            && let Some(c) = t.next_char()
+                        {
+                            self.autotype_next += step;
+                            // 語の区切り ('_') はスペースで打つ
+                            o = t.key(KeyIn::Char(if c == '_' { ' ' } else { c }), now);
+                        }
+                    }
                     self.handle_outcome(o);
                 }
             }
@@ -570,7 +698,8 @@ impl App {
                 }
             }
         }
-        if self.reveal && self.rank_dialog.is_none() && !self.windows.top15 {
+        // 隠す設定のラベルを見せるのは順位ダイアログの間だけ (閉じたら proc_557108 で設定どおりに戻る)
+        if self.reveal && self.rank_dialog.is_none() && self.rank_dialog2.is_none() {
             self.reveal = false;
         }
         if self.quit_pending && !self.is_modal() {
@@ -579,11 +708,28 @@ impl App {
             self.message = Some("終了します。".to_string());
             self.message_keikoku = false;
         }
+        // frmDialog2 を閉じたら、15 位以内は前回のメモをそのまま付け、待機画面に戻す (TOP15 も記録詳細も出さない)
+        if let Some(d) = &mut self.rank_dialog2
+            && crate::compact::show_dialog2(d, ctx)
+        {
+            let keep = d.memo_kept();
+            self.rank_dialog2 = None;
+            if keep {
+                self.store.set_last_memo(self.mode, &self.last_memo);
+                if let Some(r) = &mut self.detail {
+                    r.memo = self.last_memo.clone();
+                }
+            }
+            self.reset_screen();
+        }
         if let Some(d) = &mut self.rank_dialog
             && let Some(opt_memo) = crate::dialog::show(d, ctx)
         {
             let top15 = d.memo_enabled();
             self.rank_dialog = None;
+            // 順位ダイアログを閉じたら、TOP15・記録詳細を出す前に待機画面へ戻す
+            // (proc_543D18: frmDialog の Show 1 から戻ったあと proc_557108 を呼んでから FormT / FormD を Show する)
+            self.reset_screen();
             let memo = match opt_memo {
                 Some(m) => {
                     self.last_memo = m.clone();
@@ -603,9 +749,12 @@ impl App {
         }
     }
 
-    /// 右クリックメニュー (mnuTimea)。計測中は出さない (通常モードの frmMain は Start が無効なら何もしない)
+    /// 右クリックメニュー (mnuTimea)。通常モードの計測中は出さない (frmMain の MouseUp: Start が無効なら何もしない)。
+    /// コンパクトモードの計測中は「やり直し」だけのメニュー (mnuEscape) を出す。
+    /// コンパクトモードは窓が低くて egui のポップアップでは切れるので、別窓のメニュー (popup.rs) にする
     fn context_menu(&mut self, bg: &egui::Response) {
-        let can = !self.busy() && !self.is_modal();
+        let compact = self.settings.compact;
+        let can = (!self.busy() || compact) && !self.is_modal();
         // 確認用: 起動 1 秒後に 1 回だけ F11 と同じく開く
         if self.debug_menu && self.store.current_session.start + chrono::Duration::seconds(1) < chrono::Local::now().naive_local() {
             self.debug_menu = false;
@@ -619,21 +768,38 @@ impl App {
         } else if bg.secondary_clicked() {
             // マウスなら指した位置
             self.ctx_menu_at = bg.interact_pointer_pos();
-        } else if self.open_ctx_menu {
-            // F11 なら流れる文字の枠のあたり (元は Picture1 の左上)
-            self.ctx_menu_at = Some(bg.rect.center() - egui::vec2(bg.rect.width() * 0.3, 0.0));
-        } else if bg.clicked() {
+            self.ctx_popup = None;
+        } else if self.open_ctx_menu && !self.busy() {
+            // F11 なら流れる文字の枠のあたり (元は通常モードは Label1(0)、コンパクトモードは Picture1 の左上)
+            self.ctx_menu_at =
+                Some(if compact { bg.rect.min + egui::vec2(6.0, 6.0) } else { bg.rect.center() - egui::vec2(bg.rect.width() * 0.3, 0.0) });
+            self.ctx_popup = None;
+        } else if bg.clicked() || (compact && bg.ctx.input(|i| i.key_pressed(egui::Key::Escape))) {
             self.ctx_menu_at = None;
         }
         self.open_ctx_menu = false;
-        let Some(at) = self.ctx_menu_at else { return };
+        let Some(at) = self.ctx_menu_at else {
+            self.ctx_popup = None;
+            return;
+        };
+        if compact {
+            let entries = self.compact_menu();
+            let origin = bg.ctx.input(|i| i.viewport().inner_rect).map_or(egui::Pos2::ZERO, |r| r.min);
+            let st = self.ctx_popup.get_or_insert_with(|| crate::popup::PopupMenu::new(origin + at.to_vec2()));
+            if let Some(act) = crate::popup::show(&bg.ctx, st, &entries) {
+                self.ctx_menu_at = None;
+                self.ctx_popup = None;
+                if let Some(act) = act {
+                    self.menu_act(act, &bg.ctx);
+                }
+            }
+            return;
+        }
         let mut open = true;
         // 起動してからの時間 ("00時間 00分 経過")
-        let secs = (chrono::Local::now().naive_local() - self.store.current_session.start).num_seconds().max(0);
-        let elapsed = format!("{:02}時間 {:02}分 経過(J)", secs / 3600, secs / 60 % 60);
         let check = |on: bool, s: &str| format!("{}{}", if on { "✔ " } else { "    " }, s);
         egui::Popup::menu(bg).open_bool(&mut open).at_position(at).show(|ui| {
-            ui.menu_button(elapsed, |ui| {
+            ui.menu_button(self.elapsed_caption(), |ui| {
                 if ui.button(check(!self.once, "練習続行(C)")).clicked() {
                     self.once = false;
                     ui.close();
@@ -648,11 +814,139 @@ impl App {
                 }
             });
             ui.separator();
-            // コンパクトモードは未移植
-            ui.add_enabled(false, egui::Button::new("コンパクトモード(C)        F2"));
+            // mnuNormal: キャプションはモードで変わる (Form_MouseUp / Start_KeyDown)
+            if ui.button("コンパクトモード(C)        F2").clicked() {
+                self.toggle_compact();
+                ui.close();
+            }
         });
         if !open {
             self.ctx_menu_at = None;
+        }
+    }
+
+    /// mnuTimea のキャプション: 起動してからの時間
+    fn elapsed_caption(&self) -> String {
+        let secs = (chrono::Local::now().naive_local() - self.store.current_session.start).num_seconds().max(0);
+        format!("{:02}時間 {:02}分 経過(J)", secs / 3600, secs / 60 % 60)
+    }
+
+    /// コンパクトモードの右クリックメニュー。計測中は mnuEscape (やり直し) だけ。
+    /// 待機中は mnuTimea に、コンパクトモードでだけ出る項目 (proc_5586D0 で mnucc〜mnuSizeP を Visible にする) を足したもの
+    fn compact_menu(&self) -> Vec<crate::popup::Entry<MenuAct>> {
+        use crate::detail::Kind;
+        use crate::popup::Entry;
+        use crate::settings::Target;
+        if self.busy() {
+            // mnuYarinaoshiP_Click: 計測中なら中断として数えてから待機画面へ
+            return vec![Entry::item("やり直し", "Esc", MenuAct::Abort)];
+        }
+        let has_best = self.store.best(self.mode, MissFilter::All).is_some();
+        let cur = self.settings.target(self.mode);
+        let has_any = self.has_record(MissFilter::All);
+        let modes = [
+            (Mode::Kihon, "基本常用語(1)", "Ctrl+F1"),
+            (Mode::Katakana, "カタカナ語(2)", "Ctrl+F2"),
+            (Mode::Kanji, "漢　字(3)", "Ctrl+F3"),
+            (Mode::Kotowaza, "慣用句・ことわざ(4)", "Ctrl+F4"),
+        ];
+        // レベル目標はなく、なしと自己ベスト系だけ (mnuNashiP / mnuJikoshinP 〜 mnuJikoshin20P)
+        let targets = [
+            (Target::None, "なし(N)", true),
+            (Target::Best, "自己ベスト(K)", has_best),
+            (Target::BestMinus05, "ベスト(-)0.5秒(1)", has_best),
+            (Target::BestMinus10, "ベスト(-)1.0秒(2)", has_best),
+            (Target::BestMinus20, "ベスト(-)2.0秒(3)", has_best),
+        ];
+        let details = [
+            ("前回の記録詳細(S)", "Ctrl+S", Kind::Last, MissFilter::All),
+            ("最高記録詳細(B)", "Ctrl+B", Kind::Best, MissFilter::All),
+            ("１-４ミス最高記録詳細(F)", "Ctrl+F", Kind::FewMiss, MissFilter::OneToFour),
+            ("ノーミス最高記録詳細(O)", "Ctrl+O", Kind::NoMiss, MissFilter::NoMiss),
+        ];
+        let mut results = vec![
+            Entry::item("トップ15(T)...", "F5", MenuAct::Top15).enabled(has_any),
+            Entry::item("トップ99(Q)", "Ctrl+F5", MenuAct::Top99).enabled(has_any),
+            Entry::Sep,
+        ];
+        results.extend(details.into_iter().map(|(l, k, kind, f)| Entry::item(l, k, MenuAct::Detail(kind)).enabled(self.has_record(f))));
+        results.extend([Entry::Sep, Entry::item("総合成績(G)", "F6", MenuAct::Sougou), Entry::item("練習実績(R)", "F7", MenuAct::Daily)]);
+        vec![
+            Entry::sub(
+                self.elapsed_caption(),
+                vec![
+                    Entry::item("練習続行(C)", "", MenuAct::Once(false)).checked(!self.once),
+                    Entry::item("あと１回で終了(O)", "", MenuAct::Once(true)).checked(self.once),
+                    Entry::Sep,
+                    Entry::item("終了(X)", "", MenuAct::Quit),
+                ],
+            ),
+            Entry::Sep,
+            // mnuNormal: キャプションはモードで変わる (Form_MouseUp / Start_KeyDown)
+            Entry::item("通常モード(N)", "F2", MenuAct::Toggle),
+            Entry::item("やり直し", "Esc", MenuAct::Reset),
+            Entry::Sep,
+            Entry::sub(
+                "練習モード(T)",
+                modes.into_iter().map(|(m, l, k)| Entry::item(l, k, MenuAct::Mode(m)).checked(self.mode == m)).collect(),
+            ),
+            Entry::sub(
+                "目標設定(M)",
+                targets
+                    .into_iter()
+                    .map(|(t, l, on)| Entry::item(l, "", MenuAct::Target(t.clone())).enabled(on).checked(cur == t))
+                    .collect(),
+            ),
+            Entry::sub("結果表示(K)", results),
+            Entry::Sep,
+            // mnuPointP(1〜5)。Rust 版で足した 125% などはない
+            Entry::sub(
+                "文字・画面サイズ設定(S)",
+                [(1.357, "最大(G)"), (1.286, "大(L)"), (1.143, "中(M)"), (1.0, "小(S)"), (0.931, "最小(A)")]
+                    .into_iter()
+                    .map(|(z, l)| Entry::item(l, "", MenuAct::Zoom(z)).checked((self.settings.zoom - z).abs() < 1e-3))
+                    .collect(),
+            ),
+        ]
+    }
+
+    fn menu_act(&mut self, act: MenuAct, ctx: &egui::Context) {
+        match act {
+            MenuAct::Abort => self.abort(),
+            MenuAct::Once(on) => self.once = on,
+            MenuAct::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            MenuAct::Toggle => self.toggle_compact(),
+            MenuAct::Reset => self.reset_screen(),
+            MenuAct::Mode(m) => self.set_mode(m),
+            MenuAct::Target(t) => {
+                self.settings.set_target(self.mode, t);
+                self.reset_screen();
+                self.save_settings();
+            }
+            MenuAct::Top15 => self.open_top15(false),
+            MenuAct::Top99 => self.export_top99(),
+            MenuAct::Detail(k) => self.open_detail(k),
+            MenuAct::Sougou => self.open_sougou(),
+            MenuAct::Daily => self.windows.daily = true,
+            MenuAct::Zoom(z) => {
+                self.settings.zoom = z;
+                self.save_settings();
+            }
+        }
+    }
+
+    /// スタートしたとき、マウスがローマ字欄 (lblMoji(400): 270,2880 9300×1935 twips) の上にあれば、
+    /// 横はそのまま、縦はメイン画面のクライアントの上端へ動かす (frmMain.Start_Click の SetCursorPos)
+    fn move_cursor_off(&mut self, ui: &egui::Ui) {
+        if !std::mem::take(&mut self.move_cursor) {
+            return;
+        }
+        let o = ui.max_rect().min;
+        let area = egui::Rect::from_min_size(o + egui::vec2(270.0 / 15.0, 2880.0 / 15.0), egui::vec2(9300.0 / 15.0, 1935.0 / 15.0));
+        if let Some(p) = ui.ctx().input(|i| i.pointer.latest_pos())
+            && area.contains(p)
+        {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CursorPosition(egui::pos2(p.x, o.y)));
         }
     }
 
@@ -666,11 +960,35 @@ impl App {
 
     fn apply_zoom(&mut self, ctx: &egui::Context) {
         let z = self.settings.zoom.clamp(0.9, 3.0); // 原版の「最小」は 93.1%
-        if (z - self.applied_zoom).abs() > 1e-3 {
+        let compact = self.settings.compact;
+        // 拡大率はこのフレームの終わりに切り替わる。窓の大きさの指定には egui-winit がその時の拡大率を掛けるので、
+        // 切り替わった次のフレームで、拡大率を掛けない大きさを送る (同じフレームで送ると、拡大率を変えたかどうかで
+        // 掛かる倍率が変わり、すでに拡大しているときにコンパクトモードへ切り替えると二重に掛かっていた)
+        if (ctx.zoom_factor() - z).abs() > 1e-3 {
             ctx.set_zoom_factor(z);
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(CLIENT_W * z, (CLIENT_H + 24.0) * z)));
-            self.applied_zoom = z;
+            return;
         }
+        if (z - self.applied_zoom.0).abs() > 1e-3 || compact != self.applied_zoom.1 {
+            // コンパクトモードはメニューバーを隠す
+            let size = if compact {
+                egui::vec2(crate::compact::CLIENT_W, crate::compact::CLIENT_H)
+            } else {
+                egui::vec2(CLIENT_W, CLIENT_H + 24.0)
+            };
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+            self.applied_zoom = (z, compact);
+        }
+    }
+
+    /// 通常モード ⇔ コンパクトモード (frmMain.proc_51C018)。待機中だけ ([F2] は ready ボタンの KeyDown、
+    /// 右クリックメニューは待機中だけ出る)
+    pub fn toggle_compact(&mut self) {
+        if self.busy() {
+            return;
+        }
+        self.settings.compact = !self.settings.compact;
+        self.reset_screen();
+        self.save_settings();
     }
 }
 
@@ -742,19 +1060,38 @@ impl eframe::App for App {
             self.settings.window_pos = Some([r.min.x * z, r.min.y * z]);
         }
         self.update_title(&ctx);
-        egui::Panel::top("menu").show(ui, |ui| {
-            crate::views::menu_bar(self, ui);
-        });
+        if !self.settings.compact {
+            egui::Panel::top("menu").show(ui, |ui| {
+                crate::views::menu_bar(self, ui);
+            });
+        }
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(face())).show(ui, |ui| {
             // 背景の右クリック (frmMain の MouseUp: Button = 2)。部品はこの上に重なるので、部品のクリックは部品が受ける
             let bg = ui.interact(ui.max_rect(), ui.scope_id().with("main-bg"), egui::Sense::click());
-            if self.classic(ui) {
+            let ready = if self.settings.compact {
+                self.move_cursor = false;
+                self.compact(ui)
+            } else {
+                // コンパクトモードではマウスを動かさない (Start_Click: g_6300D0(103) = 0 のときだけ)
+                self.move_cursor_off(ui);
+                self.classic(ui)
+            };
+            if ready {
                 self.start();
             }
             self.context_menu(&bg);
         });
+        // ウィンドウに落としたリプレイファイル (原版は実行ファイルへのドロップ = コマンドラインだけ)
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        if !dropped.is_empty() && self.message.is_none() && self.rank_dialog.is_none() && self.rank_dialog2.is_none() {
+            self.open_files(&dropped, false);
+        }
         self.dialogs(&ctx);
         crate::views::windows(self, &ctx);
+        if self.external_exit && !self.windows.detail {
+            self.external_exit = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
     }
 
     fn on_exit(&mut self) {

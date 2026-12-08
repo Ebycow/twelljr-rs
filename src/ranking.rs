@@ -210,17 +210,22 @@ impl Table {
 
 /// TOP15 ウィンドウを出す
 pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
+    // コンパクトモードから開いたときはメイン画面の左上に重ねる (frmMain の F5 / mnuTopLP_Click)
+    let at = crate::compact::open_pos(ctx, "top15", app.windows.top15, app.settings.compact, egui::vec2(CLIENT_W, CLIENT_H));
     if !app.windows.top15 {
         return;
     }
     // 大きさは論理座標で渡す (egui が拡大率を掛ける)
-    let builder = egui::ViewportBuilder::default()
+    let mut builder = egui::ViewportBuilder::default()
         .with_title("タイプウェル国語Ｒ")
         .with_inner_size([CLIENT_W, CLIENT_H])
         .with_resizable(false)
         .with_maximize_button(false)
         .with_minimize_button(false)
         .with_active(true);
+    if let Some(p) = at {
+        builder = builder.with_position(p);
+    }
     let mut close = false;
     let mut ok = false;
     ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("twelljr-top15"), builder, |ui, _class| {

@@ -244,7 +244,8 @@ impl App {
 
         // READY ボタン (Start)
         let rs = g.r(1650.0, 300.0, 1695.0, 405.0);
-        let enabled = !(running || counting);
+        // 完走後、順位ダイアログを閉じて待機画面に戻るまで (proc_557108 まで) は押せない
+        let enabled = !(running || counting || self.phase == Phase::Done);
         let resp = ui.interact(rs, ui.scope_id().with("ready"), if enabled { Sense::click() } else { Sense::hover() });
         let pressed = resp.is_pointer_button_down_on();
         g.button_face(rs, pressed, enabled && resp.hovered(), false);
@@ -472,7 +473,7 @@ impl App {
     }
 
     /// Timer3: 目標ペースとの差を 20 マスで表示
-    fn indicator_cells(&self) -> [Color32; 20] {
+    pub(crate) fn indicator_cells(&self) -> [Color32; 20] {
         let (Some(target_secs), Some(t)) = (self.trial_target_secs, self.trial.as_ref()) else {
             return [face(); 20];
         };
@@ -557,7 +558,7 @@ pub(crate) fn romaji_color(m: crate::words::Mode) -> Color32 {
 }
 
 /// かなの色。None = 表示しない (未入力の区切り "_")
-fn kana_color(t: &crate::engine::Trial, k: usize, done: bool) -> Option<Color32> {
+pub(crate) fn kana_color(t: &crate::engine::Trial, k: usize, done: bool) -> Option<Color32> {
     let s = &t.kana[k];
     if done {
         // 終了時 (proc_5286BC): 全部黒、ミスした文字は赤、区切りは非表示
