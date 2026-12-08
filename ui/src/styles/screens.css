@@ -1,0 +1,130 @@
+/* 別窓に共通の部品 (screens/common.tsx) と、画面ごとの色 */
+
+:root {
+  /* 記録詳細 (FormD) の色。元ソフトの VB の色 (&H00BBGGRR) から */
+  --d-fast: #c7e1fe;
+  --d-slow: #fed7f0;
+  --d-pick: #ffffc0;
+  --d-sep: #e0e0e0;
+  --d-red: #ff0000;
+  --d-blue: #0000ff;
+  --d-navy: #000080;
+  --d-maroon: #800000;
+  --d-front: #8080ff;
+  --d-back: #ff00ff;
+  --frame-cap: #000040;
+}
+
+.s9 {
+  font-size: 9pt;
+}
+.blue {
+  color: var(--d-blue);
+}
+.navy2 {
+  color: var(--d-navy);
+}
+.maroon {
+  color: var(--d-maroon);
+}
+.layer {
+  position: absolute;
+}
+
+/* Frame: 彫り込みの枠。上辺は見出しの高さの中央 (6px 下) */
+.frame-line {
+  left: 0;
+  top: 6px;
+  right: 0;
+  bottom: 0;
+}
+.frame-cap {
+  left: 7px;
+  top: -1px;
+  padding: 0 2px 0 1px;
+  font-size: 9pt;
+  line-height: 14px;
+  color: var(--frame-cap);
+  background: var(--face);
+  white-space: nowrap;
+}
+.wline {
+  height: 1px;
+}
+.skin-classic .frame-line {
+  border: 1px solid #a0a0a0;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    1px 1px 0 #fff;
+}
+.skin-classic .wline {
+  background: #fff;
+}
+.skin-modern .frame-line {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.skin-modern .wline {
+  background: var(--line);
+}
+
+/* 数値の欄 */
+.num {
+  font-size: 9pt;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ツールチップ */
+.screen .tip {
+  position: fixed;
+  z-index: 100;
+  padding: 2px 5px;
+  font-family: var(--ui-font);
+  font-size: 11px;
+  white-space: pre;
+  pointer-events: none;
+  color: #000;
+  background: #ffffe1;
+  border: 1px solid #000;
+}
+.skin-modern .screen .tip {
+  background: #fff;
+  border-color: var(--line);
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+}
+
+/* 記録詳細 */
+.d-rule {
+  height: 1px;
+  background: #000;
+}
+.graph-in {
+  overflow: hidden;
+}
+.graph-pop {
+  background: #fff;
+  border: 1px solid #000;
+}
+.meter-peak {
+  background: #fff;
+  border: 1px solid #000;
+  line-height: 12px;
+}
+
+/* 別窓の文字は折り返さない。元のフォントより幅の広い書体で入りきらないときは、
+   右寄せは左へ、中央寄せは両側へはみ出させる (元の配置の右端・中心をずらさない) */
+.sub div:not(.pre) {
+  white-space: nowrap;
+}
+.sub .right:not(.sunken),
+.sub .center:not(.sunken) {
+  display: flex;
+}
+.sub .right:not(.sunken) {
+  justify-content: flex-end;
+}
+.sub .center:not(.sunken) {
+  justify-content: center;
+}

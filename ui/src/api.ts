@@ -97,7 +97,81 @@ export const api = {
   autotypeMs: () => invoke<number | null>("autotype_ms"),
   /** 見えている大きさの不足 (論理 px) を窓に足してもらう */
   fitWindow: (dw: number, dh: number) => invoke<void>("fit_window", { dw, dh }),
+
+  // 別窓
+  /** この窓の今の中身 (src-tauri/src/views.rs) */
+  screenView: <T>() => invoke<Screen<T> | null>("screen_view"),
+  detailToggle: (what: "view" | "perKey" | "stability") => invoke<void>("detail_toggle", { what }),
+  detailDeepRank: () => invoke<DeepRank | null>("detail_deep_rank"),
+  detailHeavy: () => invoke<void>("detail_heavy"),
 };
+
+/** どの別窓にも共通の見た目 */
+export interface Look {
+  skin: Skin;
+  fontSet: number;
+  zoom: number;
+}
+
+/** 別窓へ送る中身 */
+export interface Screen<T> {
+  look: Look;
+  body: T;
+}
+
+/** 状態が変わって別窓の中身が変わったとき */
+export function onScreen<T>(f: (s: Screen<T>) => void): Promise<UnlistenFn> {
+  return listen<Screen<T>>("screen", (e) => f(e.payload));
+}
+
+/** 記録詳細の集計 (twelljr-core detail::Data。名前はそのまま snake_case) */
+export interface DetailData {
+  mode: Mode;
+  ch: string[];
+  ms: number[];
+  /** 位置 → 語番号 (区切りは 400) */
+  word: number[];
+  /** ミスロス ms (> 0 でミス) */
+  loss: number[];
+  time: number;
+  laps: number[];
+  misses: number;
+  disp: string[];
+  cum: number[];
+  good: [number, number][];
+  bad: [number, number, number][];
+  slow: [string, number, number][];
+  syl: number[];
+  total_loss: number;
+  top: number;
+  worst: number;
+  top_at: number;
+  worst_at: number;
+  lap_mark: [string, boolean][];
+  rank: number | null;
+  rank_top: number | null;
+  rank_worst: number | null;
+  rank_first: number | null;
+  pred: [string, string, string];
+  front_at: number;
+  back_at: number;
+  stab: [string, string, string];
+}
+
+export interface DetailView {
+  title: string;
+  external: boolean;
+  data: DetailData | null;
+  upper: boolean;
+  modeColor: string;
+  view: number;
+  perKey: boolean;
+  stability: boolean;
+  canHeavy: boolean;
+  levels: [number, string][];
+}
+
+export type DeepRank = { Rank: { rank: number; index: number; total: number } } | "Overflow";
 
 /** メニューなど画面の外で状態が変わったとき */
 export function onView(f: (v: MainView) => void): Promise<UnlistenFn> {

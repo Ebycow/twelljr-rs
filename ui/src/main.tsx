@@ -5,10 +5,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { applyLook } from "./look";
 import { Main } from "./main/Main";
 import { Already } from "./screens/Already";
+import { Detail } from "./screens/detail/Detail";
 import { Placeholder } from "./screens/Placeholder";
 import "./styles/base.css";
 import "./styles/skins/modern.css";
 import "./styles/skins/classic.css";
+import "./styles/screens.css";
 
 const label = getCurrentWindow().label;
 document.documentElement.dataset.window = label;
@@ -23,6 +25,8 @@ function App() {
       return <Main />;
     case "already":
       return <Already />;
+    case "detail":
+      return <Detail />;
     default:
       return <Placeholder />;
   }

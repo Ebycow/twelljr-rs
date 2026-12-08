@@ -153,6 +153,10 @@ pub struct Core {
     /// 記録詳細に出す記録と、その種類
     pub detail: Option<TrialRecord>,
     pub detail_kind: Kind,
+    /// 記録詳細の集計 (views::detail が記録ごとに作る)
+    pub detail_cache: Option<(crate::views::DetailKey, twelljr_core::detail::Data)>,
+    /// コマンドラインで外部リプレイを開いた。記録詳細を閉じたら終了する (FormD.Form_Unload: g_630130 があれば End)
+    external_exit: bool,
     shown_time: f64,
     /// 実行中・完了直後のトライアルに適用された目標タイム合計 (秒、m192 * 8 相当)
     trial_target_secs: Option<f64>,
@@ -192,6 +196,8 @@ impl Core {
             result: None,
             detail: None,
             detail_kind: Kind::Auto,
+            detail_cache: None,
+            external_exit: false,
             shown_time: 0.0,
             trial_target_secs: None,
             once: false,
@@ -592,9 +598,84 @@ impl Core {
         self.open_windows.insert(w);
     }
 
-    pub fn window_closed(&mut self, w: Win) {
+    /// 別窓が閉じた。コマンドラインの外部リプレイを開いた記録詳細なら終了する
+    pub fn window_closed(&mut self, w: Win) -> Effect {
         self.open_windows.remove(&w);
+        if w == Win::Detail && std::mem::take(&mut self.external_exit) {
+            return Effect::Quit;
+        }
         self.after_result();
+        Effect::None
+    }
+
+    /// 外部リプレイファイル (原版の Dtld*.log) を記録詳細で開く (frmMain.Form_Load の最後: コマンドラインのファイル)。
+    /// from_cli: コマンドラインで渡された。記録詳細を閉じたら終了し、読めなければ OK で終了する (原版どおり)。
+    /// ファイル名が Dtld*.log でなければ何もしない
+    pub fn open_external(&mut self, path: &std::path::Path, from_cli: bool) -> Effect {
+        if twelljr_core::dtld::mode_of(path).is_none() {
+            return Effect::None;
+        }
+        if self.busy() {
+            self.abort();
+        }
+        match twelljr_core::dtld::load(path) {
+            Some(rec) => {
+                self.detail = Some(rec);
+                self.detail_kind = Kind::External;
+                self.external_exit = from_cli;
+                Effect::Open(Win::Detail)
+            }
+            None => {
+                self.message("ファイルを読み込めませんでした。", false);
+                self.quit_on_ok = from_cli;
+                Effect::None
+            }
+        }
+    }
+
+    /// コマンドライン・ドロップで渡されたファイル。2 つ以上なら「参照できるファイルはひとつだけです。」
+    pub fn open_files(&mut self, paths: &[PathBuf], from_cli: bool) -> Effect {
+        // 結果のダイアログを出している間は受けない
+        if self.dialog.is_some() {
+            return Effect::None;
+        }
+        match paths {
+            [] => Effect::None,
+            [p] => self.open_external(p, from_cli),
+            _ => {
+                self.message("参照できるファイルはひとつだけです。", false);
+                Effect::None
+            }
+        }
+    }
+
+    /// 記録詳細のキー (Form_KeyDown): F1 表示切替・F3 平均の単位・F4 安定度。設定に残す
+    pub fn detail_toggle(&mut self, what: &str) {
+        let s = &mut self.settings;
+        match what {
+            "view" => s.detail_view = (s.detail_view + 1) % 3,
+            "perKey" => s.detail_per_key = !s.detail_per_key,
+            "stability" => s.detail_stability = !s.detail_stability,
+            _ => return,
+        }
+        self.save_settings();
+    }
+
+    /// 記録詳細の F5: 100 位より下の順位を全完走記録から数える (proc_52B86C)。外部リプレイでは数えない
+    pub fn detail_deep_rank(&self) -> Option<twelljr_core::detail::DeepRank> {
+        let r = self.detail.as_ref()?;
+        if self.detail_kind == Kind::External {
+            return None;
+        }
+        Some(twelljr_core::detail::deep_rank(&self.store, r.mode, r.time?))
+    }
+
+    /// 記録詳細の F6: 補足データ (frmHeavy) を開く。日別履歴が 30 日分以上・完走 100 回以上のとき
+    pub fn detail_heavy(&self) -> Effect {
+        match &self.detail {
+            Some(r) if self.detail_kind != Kind::External && twelljr_core::heavy::can_open(&self.store, r.mode) => Effect::Open(Win::Heavy),
+            _ => Effect::None,
+        }
     }
 
     /// 終了の処理 (frmMain.Form_Unload)。計測中なら中断として数え、起動ログとセッションを書く。2 回目からは何もしない

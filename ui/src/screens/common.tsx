@@ -1,0 +1,143 @@
+// 別窓に共通の部品: 中身の受け取り・枠 (Frame)・数値の欄・ツールチップ・レベル表
+
+import type { ComponentChildren, CSSProperties } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, onScreen, type Screen } from "../api";
+import { fitTo } from "../fit";
+import { applyLook } from "../look";
+import { box, tw } from "../main/logic";
+
+/** この窓の中身。最初に 1 回取りに行き、あとは "screen" イベントで受ける。見た目 (スキン・フォント) もここで合わせる */
+export function useScreen<T>(): Screen<T> | null {
+  const [s, set] = useState<Screen<T> | null>(null);
+  useEffect(() => {
+    const take = (v: Screen<T> | null) => {
+      if (!v) return;
+      applyLook(v.look.skin, v.look.fontSet);
+      set(v);
+    };
+    const un = onScreen<T>(take);
+    api.screenView<T>().then(take);
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+  return s;
+}
+
+/** 画面の大きさに窓を合わせる (窓の拡大率が変わったときも) */
+export function useFit(zoom: number | undefined) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (zoom != null) fitTo(ref.current, zoom);
+  }, [zoom]);
+  return ref;
+}
+
+export const closeWindow = () => getCurrentWindow().close();
+
+/** Frame: 彫り込みの枠。見出しは上辺の上に重ねる (座標は twips、中身は枠の左上から) */
+export function Frame(props: { l: number; t: number; w: number; h: number; caption?: string; children?: ComponentChildren }) {
+  return (
+    <div style={box(props.l, props.t, props.w, props.h)}>
+      <div class="frame-line" />
+      {props.caption && <div class="pg frame-cap">{props.caption}</div>}
+      {props.children}
+    </div>
+  );
+}
+
+/** 白い区切り線 (Line) */
+export function WLine({ l, t, w }: { l: number; t: number; w: number }) {
+  return <div class="wline" style={{ left: tw(l), top: tw(t), width: tw(w) }} />;
+}
+
+/** BorderStyle=1 の数値の欄 (右寄せ)。入りきらないときは文字を小さくする */
+export function Num(props: { b: CSSProperties; v: string; bg?: string; tip?: string; class?: string; onClick?: () => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.fontSize = "";
+    const over = el.scrollWidth / Math.max(el.clientWidth, 1);
+    if (over > 1) el.style.fontSize = `${9 / over}pt`;
+  }, [props.v]);
+  return (
+    <div class={`sunken ${props.class ?? ""}`} style={{ ...props.b, background: props.bg ?? "#fff" }} data-tip={props.tip} onClick={props.onClick}>
+      <span ref={ref} class="pg right num">
+        {props.v}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * ツールチップ。data-tip を持つ要素の上で少し止まると出す (OS のツールチップと違い、スキンで見た目を変えられる)
+ */
+export function TipLayer() {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    let timer = 0;
+    let cur: Element | null = null;
+    const move = (e: MouseEvent) => {
+      const el = (e.target as Element | null)?.closest?.("[data-tip]") ?? null;
+      const text = el?.getAttribute("data-tip") ?? "";
+      if (el !== cur) {
+        cur = el;
+        clearTimeout(timer);
+        setTip(null);
+        if (el && text) {
+          const { clientX: x, clientY: y } = e;
+          timer = window.setTimeout(() => setTip({ text, x, y }), 450);
+        }
+      }
+    };
+    const hide = () => {
+      cur = null;
+      clearTimeout(timer);
+      setTip(null);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mousedown", hide);
+    document.addEventListener("mouseleave", hide);
+    return () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mousedown", hide);
+      document.removeEventListener("mouseleave", hide);
+    };
+  }, []);
+  if (!tip) return null;
+  // 窓の右・下からはみ出さないよう、端では反対側に出す
+  const right = tip.x > window.innerWidth - 160;
+  const below = tip.y < window.innerHeight - 40;
+  const style: CSSProperties = {
+    left: right ? undefined : `${tip.x + 2}px`,
+    right: right ? `${window.innerWidth - tip.x + 2}px` : undefined,
+    top: below ? `${tip.y + 18}px` : undefined,
+    bottom: below ? undefined : `${window.innerHeight - tip.y + 4}px`,
+  };
+  return (
+    <div class="tip" style={style}>
+      {tip.text}
+    </div>
+  );
+}
+
+/** レベル表 (この秒数未満, レベル)。画面の中身と一緒に届く */
+export type Levels = [number, string][];
+
+/** タイム (400 打換算の秒) → レベル。表を外れたら "-" */
+export function level(levels: Levels, t: number): string {
+  for (const [lim, name] of levels) if (t < lim) return name;
+  return "-";
+}
+
+/** レベルの書体: 2 文字のレベル (76 秒未満) は ＭＳ ゴシック、1 文字と「-」は ＭＳ Ｐゴシック */
+export const levelClass = (t: number) => (t < 76 ? "g" : "pg");
+
+/** VB の Format(v, "#0.000")。ちょうど半分は切り上げる */
+export function vbFixed(v: number, digits: number): string {
+  const k = 10 ** digits;
+  return (Math.round(v * k * (1 + 1e-12)) / k).toFixed(digits);
+}

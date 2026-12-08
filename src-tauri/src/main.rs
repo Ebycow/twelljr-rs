@@ -5,10 +5,12 @@
 mod menu;
 mod screens;
 mod state;
+mod views;
 
 use screens::Win;
 use serde::Serialize;
 use state::{Core, Effect, MainView, TrialNow};
+use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use twelljr_core::engine::KeyIn;
@@ -34,10 +36,12 @@ pub struct Shared {
     /// 指定した大きさと、実際に WebView に見えている大きさの差 (論理 px)。
     /// macOS の新しい版ではタイトルバーまで「内側」に数えられ、そのぶん画面が狭くなるので、画面側で測って足す
     extra: Mutex<(f64, f64)>,
+    /// 別窓へ最後に送った中身 (窓のラベル → JSON)。変わったときだけ送る
+    sent: Mutex<HashMap<String, String>>,
 }
 
 /// 状態を変えたあと: メニューバー・タイトル・窓の大きさ・別窓を合わせる
-fn sync(app: &AppHandle, sh: &Shared, c: &Core) {
+fn sync(app: &AppHandle, sh: &Shared, c: &mut Core) {
     menu::install(app, c, &mut sh.menu.lock().unwrap());
     let Some(w) = app.get_webview_window("main") else { return };
     let _ = w.set_title(&c.title());
@@ -45,19 +49,57 @@ fn sync(app: &AppHandle, sh: &Shared, c: &Core) {
     let key = (z, c.settings.compact);
     let mut applied = sh.applied.lock().unwrap();
     if *applied != Some(key) {
+        let zoom_changed = applied.is_none_or(|(old, _)| old != z);
         *applied = Some(key);
         let (bw, bh) = if c.settings.compact { (COMPACT_W, COMPACT_H) } else { (MAIN_W, MAIN_H) };
         let menu_h = if c.settings.compact { 0.0 } else { MENU_H };
         let _ = w.set_zoom(z as f64);
         let (ew, eh) = *sh.extra.lock().unwrap();
         let _ = w.set_size(LogicalSize::new(bw * z as f64 + ew, bh * z as f64 + menu_h + eh));
+        // 開いている別窓も同じ拡大率にする
+        if zoom_changed {
+            for sw in Win::ALL {
+                if let Some(win) = app.get_webview_window(sw.label()) {
+                    let (bw, bh) = sw.size();
+                    let _ = win.set_zoom(z as f64);
+                    let _ = win.set_size(LogicalSize::new(bw * z as f64 + ew, bh * z as f64 + eh));
+                }
+            }
+        }
     }
+    drop(applied);
+    push_screens(app, sh, c);
     // キーのガイドは設定に合わせて出す・閉じる
     let shown = app.get_webview_window(Win::KeyGuide.label()).is_some();
     if c.settings.key_guide && !shown {
-        screens::open(app, Win::KeyGuide, *sh.extra.lock().unwrap());
+        screens::open(app, Win::KeyGuide, *sh.extra.lock().unwrap(), z as f64);
     } else if !c.settings.key_guide && shown {
         screens::close(app, Win::KeyGuide);
+    }
+}
+
+/// 開いている別窓の中身を作り、前に送ったものと違えば送る ("screen" イベント)
+fn push_screens(app: &AppHandle, sh: &Shared, c: &mut Core) {
+    for w in Win::ALL {
+        let Some(win) = app.get_webview_window(w.label()) else { continue };
+        let Some(v) = views::screen(c, w) else { continue };
+        let text = v.to_string();
+        {
+            let mut sent = sh.sent.lock().unwrap();
+            if sent.get(w.label()) == Some(&text) {
+                continue;
+            }
+            sent.insert(w.label().to_string(), text);
+        }
+        retitle(&win, &v);
+        let _ = app.emit_to(w.label(), "screen", v);
+    }
+}
+
+/// 中身でタイトルが変わる窓 (記録詳細の「前回の記録詳細 〔 … 〕」など)
+fn retitle(win: &tauri::WebviewWindow, v: &serde_json::Value) {
+    if let Some(t) = v["body"]["title"].as_str() {
+        let _ = win.set_title(t);
     }
 }
 
@@ -65,9 +107,15 @@ fn sync(app: &AppHandle, sh: &Shared, c: &Core) {
 fn run(app: &AppHandle, sh: &Shared, f: impl FnOnce(&mut Core) -> Effect) -> MainView {
     let eff = f(&mut sh.core.lock().unwrap());
     apply(app, sh, eff);
-    let c = sh.core.lock().unwrap();
-    sync(app, sh, &c);
+    let mut c = sh.core.lock().unwrap();
+    sync(app, sh, &mut c);
     c.view()
+}
+
+/// 別窓から状態を変えたとき: メイン画面にも新しい中身を送る
+fn run_emit(app: &AppHandle, sh: &Shared, f: impl FnOnce(&mut Core) -> Effect) {
+    let view = run(app, sh, f);
+    let _ = app.emit_to("main", "view", view);
 }
 
 fn apply(app: &AppHandle, sh: &Shared, eff: Effect) {
@@ -77,7 +125,8 @@ fn apply(app: &AppHandle, sh: &Shared, eff: Effect) {
             if w.modal() {
                 sh.core.lock().unwrap().window_opened(w);
             }
-            screens::open(app, w, *sh.extra.lock().unwrap());
+            let z = sh.core.lock().unwrap().settings.zoom.clamp(0.9, 3.0) as f64;
+            screens::open(app, w, *sh.extra.lock().unwrap(), z);
         }
         Effect::Close(w) => screens::close(app, w),
         Effect::ContextMenu => {
@@ -222,12 +271,43 @@ fn fit_window(app: AppHandle, sh: S, window: tauri::WebviewWindow, dw: f64, dh: 
     }
     if window.label() == "main" {
         *sh.applied.lock().unwrap() = None;
-        let c = sh.core.lock().unwrap();
-        sync(&app, &sh, &c);
+        let mut c = sh.core.lock().unwrap();
+        sync(&app, &sh, &mut c);
     } else if let (Ok(size), Ok(sf)) = (window.inner_size(), window.scale_factor()) {
         let s = size.to_logical::<f64>(sf);
         let _ = window.set_size(LogicalSize::new(s.width + dw, s.height + dh));
     }
+}
+
+/// 別窓の今の中身 (開いたときに 1 回。あとは "screen" イベントで届く)
+#[tauri::command]
+fn screen_view(sh: S, window: tauri::WebviewWindow) -> Option<serde_json::Value> {
+    let w = Win::from_label(window.label())?;
+    let v = views::screen(&mut sh.core.lock().unwrap(), w)?;
+    sh.sent.lock().unwrap().insert(w.label().to_string(), v.to_string());
+    retitle(&window, &v);
+    Some(v)
+}
+
+/// 記録詳細の F1 / F3 / F4 (what = "view" / "perKey" / "stability")
+#[tauri::command]
+fn detail_toggle(app: AppHandle, sh: S, what: String) {
+    run_emit(&app, &sh, |c| {
+        c.detail_toggle(&what);
+        Effect::None
+    });
+}
+
+/// 記録詳細の F5: 100 位より下の順位
+#[tauri::command]
+fn detail_deep_rank(sh: S) -> Option<twelljr_core::detail::DeepRank> {
+    sh.core.lock().unwrap().detail_deep_rank()
+}
+
+/// 記録詳細の F6: 補足データ
+#[tauri::command]
+fn detail_heavy(app: AppHandle, sh: S) {
+    run_emit(&app, &sh, |c| c.detail_heavy());
 }
 
 /// 確認用 (TWELLJR_AUTOTYPE=ミリ秒): 計測中に正しいキーをその間隔で自動で打つ
@@ -258,6 +338,10 @@ fn main() {
             close_rank2,
             context_menu,
             fit_window,
+            screen_view,
+            detail_toggle,
+            detail_deep_rank,
+            detail_heavy,
             autotype_ms,
             exit_app
         ])
@@ -287,17 +371,26 @@ fn main() {
                 Some([x, y]) if x.is_finite() && y.is_finite() => b.position(x as f64, y as f64),
                 _ => b.center(),
             };
-            app.manage(Shared { core: Mutex::new(core), menu: Mutex::new(None), applied: Mutex::new(None), extra: Mutex::new((0.0, 0.0)) });
+            app.manage(Shared { core: Mutex::new(core), menu: Mutex::new(None),
+                applied: Mutex::new(None),
+                extra: Mutex::new((0.0, 0.0)),
+                sent: Mutex::new(HashMap::new()),
+            });
             b.build()?;
             let sh = app.state::<Shared>();
             let first_run = {
-                let c = sh.core.lock().unwrap();
-                sync(app.handle(), &sh, &c);
+                let mut c = sh.core.lock().unwrap();
+                sync(app.handle(), &sh, &mut c);
                 c.first_run
             };
             // 初回起動 (原版は ComJR.twl がなく m528 = 0) ならローマ字表示設定を開く
             if first_run {
                 apply(app.handle(), &sh, Effect::Open(Win::Romaji));
+            }
+            // コマンドラインのファイル (外部リプレイ。原版は実行ファイルへのドロップでも同じ)
+            let files: Vec<std::path::PathBuf> = std::env::args_os().skip(1).map(std::path::PathBuf::from).collect();
+            if !files.is_empty() {
+                run(app.handle(), &sh, |c| c.open_files(&files, true));
             }
             Ok(())
         })
@@ -313,18 +406,22 @@ fn main() {
                     api.prevent_close();
                     quit(app);
                 }
+                // 外部リプレイファイルのドロップ
+                ("main", WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. })) => {
+                    let Some(sh) = app.try_state::<Shared>() else { return };
+                    run_emit(app, &sh, |c| c.open_files(paths, false));
+                }
                 (label, WindowEvent::Destroyed) => {
                     let (Some(w), Some(sh)) = (Win::from_label(label), app.try_state::<Shared>()) else { return };
-                    let view = run(app, &sh, |c| {
-                        c.window_closed(w);
+                    sh.sent.lock().unwrap().remove(label);
+                    run_emit(app, &sh, |c| {
                         // キーのガイドを × で閉じたら設定も閉じたことにする
                         if w == Win::KeyGuide && c.settings.key_guide {
                             c.settings.key_guide = false;
                             c.save_settings();
                         }
-                        Effect::None
+                        c.window_closed(w)
                     });
-                    let _ = app.emit_to("main", "view", view);
                 }
                 _ => {}
             }
