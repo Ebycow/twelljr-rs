@@ -1,7 +1,7 @@
 //! アプリ本体: 状態管理と入力処理。描画は classic.rs (メイン画面) と views.rs (各ウィンドウ)。
 
 use crate::classic::{CLIENT_H, CLIENT_W, FlowBox, Skin, face};
-use crate::engine::{EngineOpts, KeyIn, Outcome, State, Trial};
+use crate::engine::{EngineOpts, KeyIn, Outcome, Trial};
 use crate::records::{MissFilter, Store, TrialRecord};
 use crate::settings::Settings;
 use crate::words::{Mode, WordDb};
@@ -266,15 +266,7 @@ impl App {
     /// ヘルプの ReadMe (frmMain.mnuReadMe_Click): 実行ファイルの隣の ReadMe.txt を既定のアプリで開く。
     /// macOS の .app では Contents/Resources、ポータブルでなければデータフォルダも探す
     pub fn open_readme(&mut self) {
-        let mut dirs = Vec::new();
-        if let Ok(exe) = std::env::current_exe()
-            && let Some(d) = exe.parent()
-        {
-            dirs.push(d.to_path_buf());
-            dirs.push(d.join("../Resources"));
-        }
-        dirs.push(self.data_dir.clone());
-        match dirs.iter().map(|d| d.join("ReadMe.txt")).find(|p| p.is_file()) {
+        match twelljr_core::paths::readme(&self.data_dir) {
             Some(p) => crate::shell::open(&p),
             None => {
                 self.message = Some("ReadMe.txtが見つかりません。".to_string());
@@ -285,9 +277,7 @@ impl App {
 
     pub fn save_settings(&mut self) {
         self.settings.last_mode = self.mode;
-        if let Ok(s) = serde_json::to_string_pretty(&self.settings) {
-            let _ = std::fs::write(self.data_dir.join("settings.json"), s);
-        }
+        self.settings.save(&self.data_dir);
     }
 
     pub fn busy(&self) -> bool {
@@ -358,8 +348,9 @@ impl App {
     /// トップ99 をテキストに書き出す
     pub fn export_top99(&mut self) {
         // 原版は書き出したファイルを開くだけで、メッセージは出さない
-        if let Err(e) = self.store.export_top99(self.mode, self.settings.top99_by_date) {
-            self.view.info = Some(format!("トップ99 の出力に失敗しました: {e}"));
+        match self.store.export_top99(self.mode, self.settings.top99_by_date) {
+            Ok(p) => crate::shell::open(&p),
+            Err(e) => self.view.info = Some(format!("トップ99 の出力に失敗しました: {e}")),
         }
     }
 
@@ -418,44 +409,21 @@ impl App {
     }
 
     fn finish_trial(&mut self) {
+        use twelljr_core::practice::{Finish, finish};
         let Some(t) = &self.trial else { return };
         self.shown_time = self.elapsed_secs();
-        let mut rec = TrialRecord::from_trial(t, self.settings.backspace_mode);
-        self.store.current_session.esc_saved = self.settings.save_aborted;
-        match t.state {
-            State::Finished => {
+        let wall = self.go_wall.and_then(|w| w.elapsed().ok()).map(|d| d.as_secs_f64());
+        let done = finish(&mut self.store, &self.settings, t, self.shown_time, wall);
+        match done {
+            Finish::Running => return,
+            Finish::Done { rec, rank } => {
+                let rec = *rec;
                 let time = rec.time.unwrap();
-                // 時計の不整合 (proc_5286BC): 計測時計の合計と壁時計の経過が 0.5 秒を超えてずれ、
-                // しかも 36 秒未満なら記録を保存しない
-                let wall = self.go_wall.and_then(|w| w.elapsed().ok()).map(|d| d.as_secs_f64());
-                if wall.is_some_and(|w| clock_mismatch(w, time)) {
-                    self.reset_screen();
-                    self.go = None;
-                    self.message = Some("動作が不安定になっています。記録の保存に失敗しました。".to_string());
-                    self.message_keikoku = false;
-                    return;
-                }
-                // 順位 (frmMain.proc_543D18): 同タイムは前の記録の後ろに入る
-                let ms = |t: f64| (t * 1000.0).round() as i64;
-                let mut prev: Vec<i64> = self.store.completed(self.mode).filter_map(|r| r.time).map(ms).collect();
-                prev.sort();
-                let me = ms(time);
-                let rank = prev.iter().filter(|&&t| t <= me).count();
-                let tie = (rank > 0 && prev[rank - 1] == me).then(|| prev.iter().position(|&t| t == me).unwrap() + 1);
-                // 1 位・15 位との差 (16 位以下のとき)
-                let diff = |i: usize| prev.get(i).map_or(0.0, |&t| (me - t) as f64 / 1000.0);
-                let diff = (diff(0), diff(14));
                 self.shown_time = time;
-                // 保存時点の順位 (frmMain: m324(0).m8844 = g_630048 または g_630048 − g_630049)
-                rec.rank_at = Some(tie.map_or(rank, |k| k - 1).min(100) as u16);
-                let day = crate::history::DayFile { date: rec.date.date(), escape: false };
-                self.store.add(rec.clone());
-                crate::history::write_day_file(&self.store, day);
                 self.result = Some(rec.clone());
                 self.detail = Some(rec);
                 self.view.detail.kind = crate::detail::Kind::Auto;
                 // 15 位以内: メモ入力 → TOP15 → 記録詳細。それ以外: 順位表示 → 記録詳細
-                let rank = rank.min(100);
                 self.reveal = true;
                 // あと１回で終了 (完走の処理がすべて終わってから「終了します。」)
                 if self.once {
@@ -463,33 +431,21 @@ impl App {
                 }
                 if self.settings.compact {
                     // コンパクトモードはメモを入れず、frmDialog2 だけを出す (proc_543D18)
-                    self.rank_dialog2 = Some(crate::compact::Dialog2::new(rank, tie, time, self.trial.as_ref().map_or(0, |t| t.misses), self.mode));
+                    let misses = self.trial.as_ref().map_or(0, |t| t.misses);
+                    self.rank_dialog2 = Some(crate::compact::Dialog2::new(rank.rank, rank.tie, time, misses, self.mode));
                 } else {
-                    self.rank_dialog = Some(crate::dialog::RankDialog::new(rank, tie, diff, self.last_memo.clone()));
+                    self.rank_dialog = Some(crate::dialog::RankDialog::new(rank.rank, rank.tie, rank.diff, self.last_memo.clone()));
                 }
             }
-            State::Aborted(r) => {
-                use crate::engine::AbortReason as A;
-                if self.settings.save_miss_aborts && matches!(r, A::Miss | A::MissLimit(_) | A::TooManyMisses) {
-                    self.store.add_miss_abort(rec.clone());
-                }
-                // 1 ラップ 99.9 秒超えの中断だけは原版でも Esc 記録に残らない
-                if self.settings.save_aborted && r != A::LapTooSlow {
-                    // 中断までの秒数 (元の Esc 時間 = timeGetTime − スタート時刻)
-                    rec.abort_secs = Some(self.shown_time);
-                    let day = crate::history::DayFile { date: rec.date.date(), escape: true };
-                    self.store.add(rec);
-                    crate::history::write_day_file(&self.store, day);
-                }
+            other => {
                 self.reset_screen();
                 self.go = None;
-                if r != crate::engine::AbortReason::User {
-                    self.message = Some(r.message());
-                    self.message_keikoku = true;
+                if let Some((msg, keikoku)) = other.message() {
+                    self.message = Some(msg);
+                    self.message_keikoku = keikoku;
                 }
                 return;
             }
-            State::Running => {}
         }
         self.phase = Phase::Done;
         self.go = None;
@@ -1099,35 +1055,7 @@ impl eframe::App for App {
         if self.busy() {
             self.abort();
         }
-        self.store.current_session.esc_saved = self.settings.save_aborted;
-        self.store.save_session();
-        // 元と同じく JR起動ログ\yymmBoot.txt に 1 行足す (失敗しても終了は続ける)
-        let s = &self.store.current_session;
-        let line = crate::history::boot_line(s, s.done_secs);
-        let dir = self.data_dir.join("JR起動ログ");
-        if std::fs::create_dir_all(&dir).is_ok() {
-            use std::io::Write;
-            let path = dir.join(format!("{}Boot.txt", s.end.format("%y%m")));
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-                let _ = write!(f, "{line}\r\n");
-            }
-        }
+        self.store.shut_down(self.settings.save_aborted);
         self.save_settings();
-    }
-}
-
-/// 完走時の時計の不整合判定 (frmMain.proc_5286BC: Abs(Timer 経過 − 合計) > 0.5 And 合計 < 36)
-fn clock_mismatch(wall_secs: f64, total_secs: f64) -> bool {
-    (wall_secs - total_secs).abs() > 0.5 && total_secs < 36.0
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn clock_mismatch() {
-        assert!(super::clock_mismatch(30.6, 30.0));
-        assert!(!super::clock_mismatch(30.5, 30.0));
-        // 36 秒以上は見ない
-        assert!(!super::clock_mismatch(40.0, 36.0));
     }
 }

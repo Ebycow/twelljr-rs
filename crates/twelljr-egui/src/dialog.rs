@@ -38,10 +38,7 @@ fn qb(n: u32) -> Color32 {
     bgr(T[(n & 15) as usize])
 }
 
-/// 半角換算の長さ (StrConv(vbFromUnicode) 後の LenB): 半角英数・半角カナは 1、他は 2
-fn len_b(s: &str) -> usize {
-    s.chars().map(|c| if c.is_ascii() || ('\u{FF61}'..='\u{FF9F}').contains(&c) { 1 } else { 2 }).sum()
-}
+use twelljr_core::practice::{MEMO_MAX, memo_len};
 
 pub struct RankDialog {
     /// g_630048 (0 始まり)。100 = 100 位以内に入らず
@@ -263,7 +260,7 @@ fn body(d: &mut RankDialog, ui: &mut egui::Ui) -> bool {
     let ok_clicked = button(ui, &g, g.r(4560.0, 1230.0, 1095.0, 375.0), "OK", true).clicked();
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
     if ok_clicked || enter {
-        if enabled && len_b(&d.memo) > 12 {
+        if enabled && memo_len(&d.memo) > MEMO_MAX {
             d.warn = true;
             return false;
         }
@@ -275,13 +272,6 @@ fn body(d: &mut RankDialog, ui: &mut egui::Ui) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn half_width_length() {
-        assert_eq!(len_b("abcdefghijkl"), 12);
-        assert_eq!(len_b("あいう"), 6);
-        assert_eq!(len_b("ｱｲｳ"), 3);
-    }
 
     /// Timer3 の点: 4 本の斜線 × 7 点 (左右対称)
     #[test]

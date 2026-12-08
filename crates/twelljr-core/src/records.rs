@@ -318,6 +318,23 @@ impl Store {
         write_json(&self.dir.join("sessions.json"), &all);
     }
 
+    /// 終了するとき (frmMain.Form_Unload): セッションを保存し、元と同じく JR起動ログ\yymmBoot.txt に 1 行足す
+    /// (失敗しても終了は続ける)。`esc_saved` は中断した記録を保存する設定か
+    pub fn shut_down(&mut self, esc_saved: bool) {
+        self.current_session.esc_saved = esc_saved;
+        self.save_session();
+        let s = &self.current_session;
+        let line = crate::history::boot_line(s, s.done_secs);
+        let dir = self.dir.join("JR起動ログ");
+        if std::fs::create_dir_all(&dir).is_ok() {
+            use std::io::Write;
+            let path = dir.join(format!("{}Boot.txt", s.end.format("%y%m")));
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = write!(f, "{line}\r\n");
+            }
+        }
+    }
+
     pub fn completed(&self, m: Mode) -> impl DoubleEndedIterator<Item = &TrialRecord> {
         self.modes[&m].trials.iter().filter(|t| t.completed())
     }
@@ -388,7 +405,7 @@ impl Store {
         write_json(&self.dir.join(format!("records_{}.json", m.file_key())), data);
     }
 
-    /// トップ99 を JRTOP99 フォルダへ書き出して開く (frmMain.proc_5B2CB4)
+    /// トップ99 を JRTOP99 フォルダへ書き出す (frmMain.proc_5B2CB4)。開くのは呼んだ側
     pub fn export_top99(&self, m: Mode, by_date: bool) -> std::io::Result<PathBuf> {
         let top = self.top(m, 99, MissFilter::All);
         crate::top99::export(&self.dir, m, &top, by_date.then(|| Local::now().date_naive()))

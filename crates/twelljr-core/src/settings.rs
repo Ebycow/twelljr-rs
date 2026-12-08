@@ -71,6 +71,16 @@ impl Target {
     }
 }
 
+/// 画面の見た目 (スキン)。配置・フォント・判定は共通で、部品の描き方と色だけが変わる
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Skin {
+    /// 細枠・角丸・落ち着いた配色 (既定)
+    #[default]
+    Modern,
+    /// 元ソフトどおりの 3D 枠と原色
+    Classic,
+}
+
 /// ローマ字表記の好み (frmSetting の OptJi/OptFu/OptSha/OptWho/OptN/OptKa/OptCha)
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
@@ -145,7 +155,7 @@ pub struct Settings {
     /// ミスで中断した記録を専用に残す (本家にない追加機能)
     pub save_miss_aborts: bool,
     /// 画面の見た目 (モダン / クラシック)
-    pub skin: crate::classic::Skin,
+    pub skin: Skin,
     /// 苦手語句の閾値 (g_6300A0): 1 位の記録の 秒/打 よりこの秒数以上遅い語を苦手語句にする (0.01〜0.50)
     pub weak_threshold: f32,
     pub last_mode: crate::words::Mode,
@@ -228,6 +238,13 @@ impl Settings {
             .unwrap_or_default();
         s.migrate();
         s
+    }
+
+    /// データフォルダの settings.json に書く
+    pub fn save(&self, dir: &std::path::Path) {
+        if let Ok(s) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(dir.join("settings.json"), s);
+        }
     }
 
     /// 旧形式 (target_label / target_lap) で保存された設定をモード別の targets へ移行する

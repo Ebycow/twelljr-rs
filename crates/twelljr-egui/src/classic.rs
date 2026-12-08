@@ -14,15 +14,7 @@ use std::time::{Duration, Instant};
 pub const CLIENT_W: f32 = 9840.0 / 15.0;
 pub const CLIENT_H: f32 = 5430.0 / 15.0;
 
-/// 画面の見た目 (スキン)。配置・フォント・判定は共通で、部品の描き方と色だけが変わる
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Skin {
-    /// 細枠・角丸・落ち着いた配色 (既定)
-    #[default]
-    Modern,
-    /// 元ソフトどおりの 3D 枠と原色
-    Classic,
-}
+pub use crate::settings::Skin;
 
 static MODERN: AtomicBool = AtomicBool::new(true);
 

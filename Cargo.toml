@@ -1,12 +1,16 @@
-[package]
-name = "twelljr"
+[workspace]
+resolver = "3"
+members = ["crates/twelljr-core", "crates/twelljr-egui"]
+# `cargo test` / `cargo run` を引数なしで実行したときの対象 (Tauri 版はフロントエンドを先にビルドするので npm から)
+default-members = ["crates/twelljr-core", "crates/twelljr-egui"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-description = "TypeWell 国語R (ver2.2.3) の Rust クロスプラットフォーム移植"
 license = "MIT"
 
-[dependencies]
-eframe = "0.37"
+[workspace.dependencies]
+twelljr-core = { path = "crates/twelljr-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rand = "0.9"

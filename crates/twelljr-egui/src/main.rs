@@ -6,8 +6,6 @@ mod classic;
 mod compact;
 mod detail;
 mod dialog;
-mod dtld;
-mod engine;
 mod fonts;
 mod heavy;
 mod history;
@@ -15,47 +13,14 @@ mod kana;
 mod nigate;
 mod popup;
 mod ranking;
-mod records;
 mod reference;
-mod settings;
-mod shell;
 mod sougou;
-mod stats;
-mod top99;
 mod views;
-mod words;
+
+// 画面を持たない部分は twelljr-core にある。今までどおり crate::engine などで参照できるようにする
+use twelljr_core::{dtld, engine, records, settings, shell, stats, words};
 
 use eframe::egui;
-
-fn data_dir() -> std::path::PathBuf {
-    // 実行ファイルの隣に "TWellJR-data" フォルダがあればそれを使う (ポータブル運用)
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        let p = dir.join("TWellJR-data");
-        if p.is_dir() {
-            return p;
-        }
-    }
-    directories::ProjectDirs::from("", "", "TWellJR")
-        .map(|d| d.data_dir().to_path_buf())
-        .unwrap_or_else(|| std::path::PathBuf::from("TWellJR-data"))
-}
-
-/// 同じデータフォルダを使う TWellJR がもう動いていれば None。動いている間は返したファイルのロックを持ち続ける
-/// (原版は App.PrevInstance で調べる。Rust 版は記録ファイルを守るためデータフォルダ単位にする)
-fn single_instance(dir: &std::path::Path) -> Option<Option<std::fs::File>> {
-    let _ = std::fs::create_dir_all(dir);
-    let Ok(f) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("twelljr.lock")) else {
-        // ロックファイルを作れない (読み取り専用など) ときは調べずに起動する
-        return Some(None);
-    };
-    match f.try_lock() {
-        Ok(()) => Some(Some(f)),
-        Err(std::fs::TryLockError::WouldBlock) => None,
-        Err(_) => Some(None),
-    }
-}
 
 /// 「すでに起動しています。」だけを出して終わる (frmMain.Form_Load: MsgBox のあと End)
 fn already_running(dir: std::path::PathBuf) -> eframe::Result {
@@ -87,8 +52,8 @@ fn already_running(dir: std::path::PathBuf) -> eframe::Result {
 }
 
 fn main() -> eframe::Result {
-    let dir = data_dir();
-    let Some(_lock) = single_instance(&dir) else {
+    let dir = twelljr_core::paths::data_dir();
+    let Some(_lock) = twelljr_core::paths::single_instance(&dir) else {
         return already_running(dir);
     };
     let mut viewport = egui::ViewportBuilder::default()

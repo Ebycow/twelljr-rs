@@ -3416,8 +3416,19 @@ name = "twelljr"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "directories",
  "eframe",
+ "rand",
+ "serde",
+ "serde_json",
+ "twelljr-core",
+]
+
+[[package]]
+name = "twelljr-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "directories",
  "encoding_rs",
  "rand",
  "serde",
