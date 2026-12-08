@@ -199,23 +199,19 @@ impl Dialog2 {
         self.rank < 15
     }
 
-    /// lbl1: 「新記録！」/「    N 位」/「100 位外」(Format "@@@@@" で右寄せ 5 桁)
+    /// lbl1 (順位)
     pub fn rank_text(&self) -> String {
-        match self.rank {
-            0 => "新記録！".to_string(),
-            r if r < 100 => format!("{:>5} 位", self.tie.unwrap_or(r + 1)),
-            _ => "100 位外".to_string(),
-        }
+        twelljr_core::practice::rank2_text(self.rank, self.tie)
     }
 
-    /// lbl2: "Time:" & Format(Format(time, "#0.000"), "@@@@@@@") & "s"
+    /// lbl2 (タイム)
     pub fn time_text(&self) -> String {
-        format!("Time:{:>7}s", format!("{:.3}", self.time))
+        twelljr_core::practice::time2_text(self.time)
     }
 
-    /// lbl4: "Ms:" & Format(misses, "@@")
+    /// lbl4 (ミス数)
     pub fn miss_text(&self) -> String {
-        format!("Ms:{:>2}", self.misses)
+        twelljr_core::practice::miss2_text(self.misses)
     }
 }
 

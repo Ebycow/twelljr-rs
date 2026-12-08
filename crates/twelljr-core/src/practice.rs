@@ -112,6 +112,25 @@ pub fn memo_len(s: &str) -> usize {
 /// メモに入れられる長さ (半角換算)
 pub const MEMO_MAX: usize = 12;
 
+/// コンパクトモードの完了ダイアログ (frmDialog2) の lbl1: 「新記録！」/「    N 位」/「100 位外」(Format "@@@@@" で右寄せ 5 桁)
+pub fn rank2_text(rank: usize, tie: Option<usize>) -> String {
+    match rank {
+        0 => "新記録！".to_string(),
+        r if r < 100 => format!("{:>5} 位", tie.unwrap_or(r + 1)),
+        _ => "100 位外".to_string(),
+    }
+}
+
+/// frmDialog2 の lbl2: "Time:" & Format(Format(time, "#0.000"), "@@@@@@@") & "s"
+pub fn time2_text(time: f64) -> String {
+    format!("Time:{:>7}s", format!("{time:.3}"))
+}
+
+/// frmDialog2 の lbl4: "Ms:" & Format(misses, "@@")
+pub fn miss2_text(misses: u32) -> String {
+    format!("Ms:{misses:>2}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +148,16 @@ mod tests {
         assert_eq!(memo_len("abcdefghijkl"), 12);
         assert_eq!(memo_len("あいう"), 6);
         assert_eq!(memo_len("ｱｲｳ"), 3);
+    }
+
+    #[test]
+    fn dialog2_texts() {
+        assert_eq!(rank2_text(0, None), "新記録！");
+        assert_eq!(time2_text(52.4), "Time: 52.400s");
+        assert_eq!(miss2_text(3), "Ms: 3");
+        assert_eq!(rank2_text(2, None), "    3 位");
+        assert_eq!(rank2_text(4, Some(3)), "    3 位");
+        assert_eq!(rank2_text(100, None), "100 位外");
+        assert_eq!(time2_text(152.4), "Time:152.400s");
     }
 }

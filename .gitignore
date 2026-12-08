@@ -10,3 +10,8 @@ TWellJR-data/
 Thumbs.db
 *.swp
 /.idea/
+
+# Tauri 版の画面 (npm)
+/node_modules/
+/ui/dist/
+/src-tauri/gen/

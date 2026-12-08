@@ -40,34 +40,11 @@ fn mac_asset(name: &str) -> Option<PathBuf> {
     None
 }
 
-/// フォント設定 (mnuFontA): 0 = ゴシック、1 = 明朝、2 = UI Gothic。
-/// 原版は g_6300EC(1) (ＭＳ Ｐゴシック 系) と g_6300EC(2) (ＭＳ ゴシック 系) を組で切り替える
-pub const FONT_SETS: [&str; 3] = ["ゴシック(G)", "明朝(M)", "UI Gothic(U)"];
+pub use twelljr_core::fonts::{FONT_SETS, available};
 
 /// 明朝・UI Gothic の候補 (OS に入っているものだけ使う)
 fn set_candidates(kind: &str, set: u8) -> Vec<Cand> {
-    let win = |f: &str| PathBuf::from(format!("C:\\Windows\\Fonts\\{f}"));
-    match set {
-        1 => {
-            let mut v = vec![(win("msmincho.ttc"), if kind == GOTHIC { 0 } else { 1 })]; // ＭＳ 明朝 / ＭＳ Ｐ明朝
-            v.push((PathBuf::from("/System/Library/Fonts/ヒラギノ明朝 ProN.ttc"), 0));
-            for p in [
-                if kind == GOTHIC { "/usr/share/fonts/opentype/ipafont-mincho/ipam.ttf" } else { "/usr/share/fonts/opentype/ipafont-mincho/ipamp.ttf" },
-                "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
-                "/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc",
-            ] {
-                v.push((PathBuf::from(p), 0));
-            }
-            v
-        }
-        2 => vec![(win("msgothic.ttc"), 1)], // MS UI Gothic (Windows だけ)
-        _ => vec![],
-    }
-}
-
-/// そのフォント設定の書体が OS にあるか (原版も Screen.Fonts にあるものだけメニューを有効にする)
-pub fn available(set: u8) -> bool {
-    set == 0 || [GOTHIC, PGOTHIC].iter().all(|k| set_candidates(k, set).iter().any(|(p, _)| p.exists()))
+    twelljr_core::fonts::set_candidates(kind == GOTHIC, set)
 }
 
 fn candidates(kind: &str) -> Vec<Cand> {

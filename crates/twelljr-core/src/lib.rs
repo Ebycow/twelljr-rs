@@ -5,6 +5,7 @@
 
 pub mod detail;
 pub mod dtld;
+pub mod fonts;
 pub mod engine;
 pub mod heavy;
 pub mod history;

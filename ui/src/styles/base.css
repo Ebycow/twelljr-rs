@@ -1,0 +1,371 @@
+/* 全スキン共通: 配置・書体・部品の形。色と枠の描き方は skins/ の変数とクラスで変える */
+
+:root {
+  /* 書体 (フォント設定 0: ゴシック)。元ソフトは「ＭＳ ゴシック」(ローマ字・流れる文字) と「ＭＳ Ｐゴシック」(かな・数値) */
+  --gothic: "ＭＳ ゴシック", "MS Gothic", "BIZ UDGothic", "Osaka-Mono", "IPAGothic", "Noto Sans Mono CJK JP", "Hiragino Kaku Gothic ProN", monospace;
+  --pgothic: "ＭＳ Ｐゴシック", "MS PGothic", "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "IPAPGothic", "Noto Sans CJK JP", "Osaka", "Meiryo", sans-serif;
+  /* メニュー・ダイアログの枠などはフォント設定に関係なく OS の書体 */
+  --ui-font: "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "MS UI Gothic", "Noto Sans CJK JP", system-ui, sans-serif;
+}
+/* フォント設定 1: 明朝 */
+:root.font-set-1 {
+  --gothic: "ＭＳ 明朝", "MS Mincho", "Hiragino Mincho ProN", "IPAMincho", "Noto Serif CJK JP", serif;
+  --pgothic: "ＭＳ Ｐ明朝", "MS PMincho", "Hiragino Mincho ProN", "IPAPMincho", "Noto Serif CJK JP", serif;
+}
+/* フォント設定 2: MS UI Gothic (Windows だけ) */
+:root.font-set-2 {
+  --gothic: "MS UI Gothic", "ＭＳ ゴシック", "MS Gothic", monospace;
+  --pgothic: "MS UI Gothic", "ＭＳ Ｐゴシック", "MS PGothic", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--face);
+  color: #000;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  font-family: var(--ui-font);
+  font-size: 12px;
+}
+
+/* 文字 */
+.g {
+  font-family: var(--gothic);
+}
+.pg {
+  font-family: var(--pgothic);
+  /* ＭＳ Ｐゴシック のようにかな・記号の幅を詰める (プロポーショナル字形のある書体だけ効く) */
+  font-feature-settings: "palt";
+}
+.bold {
+  font-weight: 700;
+}
+.center {
+  text-align: center;
+}
+.right {
+  text-align: right;
+}
+.pre {
+  white-space: pre;
+}
+.red {
+  color: var(--red);
+}
+.navy {
+  color: #000040;
+}
+.label-dim {
+  color: #404040;
+}
+.version {
+  color: #808080;
+}
+
+/* 画面: 子はすべて twips の座標で絶対配置する */
+.screen {
+  position: relative;
+  overflow: hidden;
+  background: var(--face);
+  line-height: 1.2;
+}
+.screen div,
+.screen button,
+.screen input,
+.dlg-body > *,
+.group > * {
+  position: absolute;
+}
+.layer {
+  inset: 0;
+}
+
+/* BorderStyle=1 のラベル。中の文字は上下中央 */
+.sunken > span {
+  position: absolute;
+  inset: 0 3px 0 2px;
+  display: flex;
+  align-items: center;
+}
+.sunken > span.right {
+  justify-content: flex-end;
+}
+.sunken.white {
+  background: #fff;
+}
+.sunken.face {
+  background: var(--face);
+}
+
+/* かな・ローマ字 */
+.k-typed {
+  color: var(--typed-kana);
+}
+.k-miss {
+  color: var(--red);
+}
+.k-unreach {
+  color: var(--unreach);
+}
+.k-blue {
+  color: var(--blue-word);
+}
+.k-ink {
+  color: var(--ink-text);
+}
+.r-typed {
+  color: var(--typed-romaji);
+}
+.r-miss {
+  color: var(--red);
+}
+.kana {
+  font-size: 11pt;
+}
+.romaji {
+  font-size: 12pt;
+}
+.big {
+  font-size: 15.75pt;
+  line-height: 23px;
+}
+.kana-card {
+  background: #fff;
+}
+.kana-rule {
+  background: var(--kana-rule);
+}
+.flow-inner {
+  position: absolute;
+  inset: 1px;
+}
+.flow .cur {
+  border: 1px solid var(--cur-line);
+  border-radius: var(--radius);
+}
+
+/* ボタン */
+.btn {
+  font-family: var(--ui-font);
+  font-size: 12px;
+  color: #000;
+  padding: 0;
+  margin: 0;
+  outline: none;
+}
+.btn:disabled {
+  color: #a0a0a0;
+}
+.btn.ready {
+  font-family: var(--gothic);
+  font-size: 12pt;
+}
+.btn.ready.small {
+  font-size: 9pt;
+}
+
+/* インジケーター */
+.ind.ahead {
+  background: var(--ahead);
+}
+.ind.behind {
+  background: var(--behind);
+}
+.ind.late {
+  background: var(--red);
+}
+.compact-ind .ind {
+  border: 1px solid #808080;
+  border-radius: 0;
+  background: var(--face);
+}
+.compact-ind .ind.ahead {
+  background: var(--ahead);
+}
+.compact-ind .ind.behind {
+  background: var(--behind);
+}
+.compact-ind .ind.late {
+  background: var(--red);
+}
+
+/* コンパクトモード */
+.band {
+  background: #fff;
+}
+.lap-square {
+  background: #fff;
+  border: 1px solid #808080;
+}
+.lap-square.on {
+  background: #000;
+}
+
+/* ダイアログ (画面の中に重ねる) */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+.dlg {
+  position: absolute;
+  background: var(--face);
+  z-index: 11;
+}
+.center-dlg {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.dlg-title {
+  height: 20px;
+  line-height: 20px;
+  padding: 0 6px;
+  font-family: var(--ui-font);
+  font-size: 12px;
+}
+.dlg-body {
+  position: relative;
+  line-height: 1.2;
+}
+.dlg .btn {
+  font-size: 12px;
+}
+.msgbox {
+  min-width: 220px;
+}
+.flow-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px 12px;
+}
+.flow-body > * {
+  position: static;
+}
+.msg-text {
+  font-size: 9.75pt;
+  white-space: pre-wrap;
+}
+.msg-ok {
+  width: 75px;
+  height: 23px;
+}
+.keikoku {
+  color: #c00000;
+}
+.msg-bar {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--face);
+  font-size: 9.75pt;
+}
+.msg-bar .btn {
+  width: 60px;
+  height: 22px;
+  flex: none;
+}
+.memo-help {
+  line-height: 1.35;
+  color: #000040;
+}
+.memo-help.warn {
+  color: #c00000;
+}
+input.memo {
+  padding: 1px 3px;
+  background: #fff;
+  color: #000;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+input.memo:disabled {
+  background: var(--face);
+  color: #808080;
+}
+.group {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+}
+.dot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+}
+.rank2 {
+  display: flex;
+  align-items: center;
+  font-size: 9pt;
+}
+.rank2-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-left: 24px;
+  font-size: 9pt;
+}
+.rank2-row > * {
+  position: static;
+}
+.r2-rank {
+  color: #0000c0;
+}
+.r2-miss {
+  color: #ff0000;
+}
+.r2-level {
+  padding: 0 3px;
+  line-height: 14px;
+}
+.r2-ok {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 54px;
+  height: 22px;
+}
+
+/* 仮の画面 */
+.placeholder,
+.already {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100vh;
+  padding: 16px;
+  font-size: 13px;
+  text-align: center;
+}
+.placeholder p,
+.already p {
+  margin: 0;
+}
+.dim {
+  color: #666;
+}
+.placeholder .btn,
+.already .btn {
+  min-width: 80px;
+  height: 24px;
+}

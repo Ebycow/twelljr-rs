@@ -1,0 +1,22 @@
+{
+  "name": "twelljr-tauri",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "TWellJR (タイプウェル国語Ｒ 移植) の Tauri 版の画面",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@tauri-apps/cli": "^2.13.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
