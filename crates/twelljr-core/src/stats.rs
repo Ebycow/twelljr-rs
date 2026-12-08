@@ -49,6 +49,28 @@ pub const LEVELS: [(f64, &str); 44] = [
     (206.0, "J"),
 ];
 
+/// 文字の書体 (原版の ＭＳ ゴシック / ＭＳ Ｐゴシック)。どちらに近いフォントを使うかは画面側で決める
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Font {
+    #[default]
+    Gothic,
+    PGothic,
+}
+
+/// レベルの書体 (proc_51B39C の g_630044): 2 文字のレベル (76 秒未満) は ＭＳ ゴシック、1 文字と「-」は ＭＳ Ｐゴシック
+pub fn level_font(t: f64) -> Font {
+    if t < 76.0 { Font::Gothic } else { Font::PGothic }
+}
+
+/// 強調の色 (原版の赤 = &H0000FF・青 = &HFF0000)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Hi {
+    Red,
+    Blue,
+}
+
 /// 秒数を元ソフト (timeGetTime) と同じミリ秒整数へ丸める
 pub fn ms(t: f64) -> i64 {
     (t * 1000.0).round() as i64
@@ -121,7 +143,7 @@ pub fn speed_window(d: &[f64], n: usize) -> Option<(f64, f64)> {
 mod tests {
     use super::*;
     #[test]
-    fn levels() {
+    pub fn levels() {
         assert_eq!(level(9.99), "ZS");
         assert_eq!(level(55.999), "SS");
         assert_eq!(level(56.0), "SA");
@@ -131,7 +153,7 @@ mod tests {
         assert_eq!(level(206.0), "-");
     }
     #[test]
-    fn target_unlock() {
+    pub fn target_unlock() {
         // proc_55312C の閾値: ZS は 12 秒以上で無効、A は 86、I は 206、J は無効にならない
         assert!(!target_locked("ZS", 11.999));
         assert!(target_locked("ZS", 12.0));

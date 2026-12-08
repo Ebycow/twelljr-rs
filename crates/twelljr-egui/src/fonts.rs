@@ -12,6 +12,14 @@ use std::sync::Arc;
 pub const GOTHIC: &str = "gothic";
 pub const PGOTHIC: &str = "pgothic";
 
+/// core の書体の区別 (ＭＳ ゴシック / ＭＳ Ｐゴシック) を egui のフォントファミリー名にする
+pub fn fam(f: twelljr_core::stats::Font) -> &'static str {
+    match f {
+        twelljr_core::stats::Font::Gothic => GOTHIC,
+        twelljr_core::stats::Font::PGothic => PGOTHIC,
+    }
+}
+
 /// (パス, ttc 内の番号)
 type Cand = (PathBuf, u32);
 

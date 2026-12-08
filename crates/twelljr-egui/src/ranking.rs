@@ -15,10 +15,10 @@
 //!
 //! OK (Command1_Click) で閉じ、今回の記録から開いたときは記録詳細へ進む。
 
+pub use twelljr_core::ranking::*;
 use crate::classic::{Al, face, P, romaji_color};
 use crate::detail::{button, frame, level_font};
 use crate::fonts::{GOTHIC, PGOTHIC};
-use crate::records::{MissFilter, Store, TrialRecord};
 use crate::stats::{level, vb_fixed};
 use crate::words::Mode;
 use chrono::NaiveDateTime;
@@ -39,35 +39,6 @@ const MAROON: Color32 = bgr(0x80);
 const POSSIBLE: Color32 = bgr(0x400040);
 /// Label12
 const SCORE: Color32 = bgr(0x400000);
-
-/// 下段の表示 (Label4(1) の Caption)
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum LapView {
-    #[default]
-    TopLap,
-    TopSpeed,
-    WorstSpeed,
-    FirstSpeed,
-}
-
-impl LapView {
-    fn title(self) -> &'static str {
-        match self {
-            LapView::TopLap => "TOP Lap 10",
-            LapView::TopSpeed => "Top Speed 10",
-            LapView::WorstSpeed => "Worst Speed 10",
-            LapView::FirstSpeed => "First Speed 10",
-        }
-    }
-    fn next(self) -> Self {
-        match self {
-            LapView::TopLap => LapView::TopSpeed,
-            LapView::TopSpeed => LapView::WorstSpeed,
-            LapView::WorstSpeed => LapView::FirstSpeed,
-            LapView::FirstSpeed => LapView::TopLap,
-        }
-    }
-}
 
 #[derive(Default)]
 pub struct State {
@@ -92,121 +63,6 @@ impl State {
 
 type Key = (Mode, usize, Option<NaiveDateTime>, String);
 
-struct Row {
-    name: String,
-    time: f64,
-    laps: Vec<f64>,
-    misses: u32,
-    date: String,
-}
-
-/// 下段の値 (上位 10 件) と、そのうち今回の記録の位置 (m88(101..105).m8(7))
-#[derive(Default)]
-struct Ten {
-    v: Vec<f64>,
-    new: Option<usize>,
-}
-
-struct Table {
-    rows: Vec<Row>,
-    /// 今回の記録の行 (g_630048)
-    new_row: Option<usize>,
-    laps: Vec<f64>,
-    top_speed: Ten,
-    worst_speed: Ten,
-    first: Ten,
-}
-
-fn ms(t: f64) -> i64 {
-    (t * 1000.0).round() as i64
-}
-
-impl Table {
-    fn new(store: &Store, mode: Mode, from_trial: bool) -> Table {
-        let newest = store.completed(mode).next_back().map(|r| r.date).filter(|_| from_trial);
-        let top = store.top(mode, 15, MissFilter::All);
-        let new_row = newest.and_then(|d| top.iter().position(|r| r.date == d));
-        let rows = top
-            .iter()
-            .map(|r| Row {
-                name: if r.memo.is_empty() { r.date.format("%H:%M:%S").to_string() } else { r.memo.clone() },
-                time: crate::stats::round_ms(r.time.unwrap_or(0.0)),
-                laps: r.laps.iter().map(|&l| crate::stats::round_ms(l)).collect(),
-                misses: r.misses,
-                date: format!("{}{}", r.date.format("%y.%m.%d"), if r.backspace { " *" } else { "" }),
-            })
-            .collect();
-        let ten = |f: &dyn Fn(&TrialRecord) -> Option<f64>, desc: bool| {
-            let mut v: Vec<(f64, bool)> =
-                store.completed(mode).filter_map(|r| f(r).map(|x| (x, Some(r.date) == newest))).collect();
-            v.sort_by(|a, b| if desc { b.0.partial_cmp(&a.0).unwrap() } else { a.0.partial_cmp(&b.0).unwrap() });
-            v.truncate(10);
-            Ten { new: v.iter().position(|x| x.1), v: v.into_iter().map(|x| x.0).collect() }
-        };
-        Table {
-            rows,
-            new_row,
-            laps: store.top_laps(mode, 10),
-            top_speed: ten(&|r| r.speeds().map(|s| s.0), true),
-            worst_speed: ten(&|r| r.speeds().map(|s| s.1), true),
-            first: ten(&|r| r.first(), false),
-        }
-    }
-
-    /// 下段の Caption (レベル表示でないとき)。Label2 の同順位判定にも使う
-    fn lap_caption(&self, view: LapView, i: usize) -> String {
-        let (v, f): (&[f64], fn(f64) -> String) = match view {
-            LapView::TopLap => (&self.laps, |x| if x > 99.0 { "-    ".into() } else { format!("{x:.3}") }),
-            LapView::TopSpeed => (&self.top_speed.v, |x| if x == 0.0 { "-    ".into() } else { vb_fixed(x, 1) }),
-            LapView::WorstSpeed => (&self.worst_speed.v, |x| if x == 0.0 { "-    ".into() } else { vb_fixed(x, 1) }),
-            LapView::FirstSpeed => {
-                (&self.first.v, |x| if x == 999.0 || x == 0.0 { "-    ".into() } else { format!("{x:.3}") })
-            }
-        };
-        v.get(i).map(|&x| f(x)).unwrap_or_else(|| "-    ".into())
-    }
-
-    /// F3: 下段のレベル表示 (Caption, フォント)
-    fn lap_level(&self, view: LapView, i: usize) -> Option<(String, &'static str)> {
-        let (v, lap) = match view {
-            LapView::TopLap => (self.laps.get(i).copied(), true),
-            LapView::TopSpeed => (self.top_speed.v.get(i).copied(), false),
-            LapView::WorstSpeed => (self.worst_speed.v.get(i).copied(), false),
-            LapView::FirstSpeed => return None,
-        };
-        let Some(v) = v.filter(|&v| v > 0.0 && (!lap || v <= 99.0)) else {
-            return Some(("-".into(), PGOTHIC));
-        };
-        // ラップは 8 倍、スピード (打/分) は 400 打にかかる秒数
-        let t = if lap { v * 8.0 } else { 24000.0 / v };
-        Some((level(t).to_string(), level_font(t)))
-    }
-
-    /// TOP Lap 10 のうち今回のラップを赤にする (Form_Load 0CFC〜: 同じ値は 1 回だけ使う)
-    fn lap_red(&self) -> [bool; 10] {
-        let mut red = [false; 10];
-        if let Some(r) = self.new_row.and_then(|i| self.rows.get(i)) {
-            for &l in &r.laps {
-                if let Some(i) = (0..self.laps.len().min(10)).find(|&i| !red[i] && self.laps[i] == l) {
-                    red[i] = true;
-                }
-            }
-        }
-        red
-    }
-
-    /// 達成可能タイム (Possible = TOP Lap 1〜8 位の合計)
-    fn possible(&self) -> Option<f64> {
-        (self.laps.len() >= 8).then(|| self.laps[..8].iter().sum())
-    }
-
-    /// Label12
-    fn score(&self, mode: Mode) -> i64 {
-        let Some(best) = self.rows.first().map(|r| ms(r.time)) else { return 0 };
-        let v = if mode == Mode::Kihon { 512000 - best * 2 } else { 256000 - best };
-        v.max(0)
-    }
-}
 
 /// TOP15 ウィンドウを出す
 pub fn show(app: &mut crate::app::App, ctx: &egui::Context) {
@@ -415,7 +271,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     for row in 0..15 {
         // lblJuni: 同タイムは同じ順位
         if row > 0 {
-            let same = matches!((tb.rows.get(row - 1), tb.rows.get(row)), (Some(a), Some(b)) if ms(a.time) == ms(b.time));
+            let same = matches!((tb.rows.get(row - 1), tb.rows.get(row)), (Some(a), Some(b)) if crate::stats::ms(a.time) == crate::stats::ms(b.time));
             if !same {
                 juni = row + 1;
             }
@@ -488,7 +344,7 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
         };
         if st.level {
             if let Some((s, f)) = tb.lap_level(st.lap_view, i) {
-                label(&g, r, Some(b.shrink(2.0)), &s, f, 9.75, c, Al::C, false, false);
+                label(&g, r, Some(b.shrink(2.0)), &s, crate::fonts::fam(f), 9.75, c, Al::C, false, false);
             }
         } else {
             label(&g, r, Some(b.shrink(2.0)), &caps[i], PGOTHIC, 9.75, c, Al::R, false, false);
@@ -508,54 +364,4 @@ fn body(app: &mut crate::app::App, ui: &mut egui::Ui) -> bool {
     let score = tb.score(mode).to_string();
     label(&g, g.r(8640.0, 4595.0, 810.0, 240.0), Some(rect), &score, PGOTHIC, 12.0, SCORE, Al::R, false, false);
     ok
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn table(laps: Vec<f64>, rows: Vec<(f64, Vec<f64>)>, new_row: Option<usize>) -> Table {
-        Table {
-            rows: rows
-                .into_iter()
-                .map(|(time, laps)| Row { name: String::new(), time, laps, misses: 0, date: String::new() })
-                .collect(),
-            new_row,
-            laps,
-            top_speed: Ten::default(),
-            worst_speed: Ten::default(),
-            first: Ten::default(),
-        }
-    }
-
-    /// 架空の記録で式を確かめる: Possible = TOP Lap 1〜8 位の合計 47.091 (XG)、
-    /// Label12 = 512000 - 52000 × 2 = 408000
-    #[test]
-    fn possible_and_score() {
-        let top = vec![5.512, 5.604, 5.733, 5.801, 5.948, 6.077, 6.150, 6.266, 6.301, 6.389];
-        let mine = vec![5.948, 6.512, 6.301, 6.805, 6.150, 6.623, 7.104, 6.557];
-        let t = table(top, vec![(52.0, mine)], Some(0));
-        let p = t.possible().unwrap();
-        assert_eq!(format!("{p:.3}"), "47.091");
-        assert_eq!(level(p), "XG");
-        assert_eq!(t.score(Mode::Kihon), 408000);
-        // 今回のラップ 5.948 / 6.150 / 6.301 が赤
-        let red = t.lap_red();
-        let idx: Vec<usize> = (0..10).filter(|&i| red[i]).collect();
-        assert_eq!(idx, vec![4, 6, 8]);
-    }
-
-    /// 記録が 1 件だけのとき (63.417): 基本常用語は 2 倍
-    #[test]
-    fn score_first_record() {
-        let t = table(vec![], vec![(63.417, vec![])], None);
-        assert_eq!(t.score(Mode::Kihon), 385166);
-        assert_eq!(t.score(Mode::Katakana), 256000 - 63417);
-    }
-
-    #[test]
-    fn same_value_marked_once() {
-        let t = table(vec![5.0, 5.0, 6.0], vec![(50.0, vec![5.0, 7.0])], Some(0));
-        assert_eq!(&t.lap_red()[..3], &[true, false, false]);
-    }
 }
