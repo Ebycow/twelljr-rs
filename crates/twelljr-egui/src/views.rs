@@ -222,15 +222,6 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                     changed = true;
                     ui.close();
                 }
-                menu(ui, "    キーのガイド設定", |ui| {
-                    for (v, l) in [(false, "全部の文字をガイドする"), (true, "ミスした文字だけガイドする")] {
-                        if ui.button(check(s.key_guide_miss_only == v, l)).clicked() {
-                            s.key_guide_miss_only = v;
-                            changed = true;
-                            ui.close();
-                        }
-                    }
-                });
                 ui.separator();
                 menu(ui, "文字・画面サイズ設定(S)", |ui| {
                     // 原版の 5 段階 (mnuPoint(1〜5)。proc_54CD78 などでフォームを 9840×5430 twips の何倍にするか)。
@@ -307,6 +298,15 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                         }
                     }
                 });
+                menu(ui, "キーのガイド設定(D)", |ui| {
+                    for (v, l) in [(false, "全文字ガイドする(A)"), (true, "ミスした文字だけガイドする(M)")] {
+                        if ui.button(check(s.key_guide_miss_only == v, l)).clicked() {
+                            s.key_guide_miss_only = v;
+                            changed = true;
+                            ui.close();
+                        }
+                    }
+                });
                 menu(ui, "ミスの音設定(O)", |ui| {
                     for (v, l) in [(true, "音を出す(Y)"), (false, "音を出さない(N)")] {
                         if ui.button(check(s.miss_beep == v, l)).clicked() {
@@ -325,8 +325,8 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                         }
                     }
                 });
-                menu(ui, "TOP99出力設定(Q)", |ui| {
-                    for (v, l) in [(false, "常に上書き保存する"), (true, "日付単位で保存する")] {
+                menu(ui, "TOP99保存設定(T)", |ui| {
+                    for (v, l) in [(false, "常に上書き保存する(U)"), (true, "日付単位で保存する(H)")] {
                         if ui.button(check(s.top99_by_date == v, l)).clicked() {
                             s.top99_by_date = v;
                             changed = true;

@@ -59,6 +59,11 @@ fn same_zoom(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-3
 }
 
+/// 目標設定のレベルの表記 (原版: "レベル - ZS   (&S)"。アクセスキーは最後の文字)
+fn level_caption(name: &str) -> String {
+    format!("レベル - {name}\u{3000}({})", name.chars().last().unwrap_or(' '))
+}
+
 /// 目標設定 (段階的解放 frmMain.proc_55312C): 最高記録より 2 段以上速いレベルは選べず、
 /// 今のレベルの直前にだけ区切り線が出る。記録なしは 999.9 秒扱いで J だけ選べる
 fn target_menu(c: &Core) -> Vec<Item> {
@@ -66,7 +71,7 @@ fn target_menu(c: &Core) -> Vec<Item> {
     let best_t = c.store.best(c.mode, MissFilter::All).unwrap_or(999.9);
     let level = |name: &str| {
         let on = !stats::target_locked(name, best_t);
-        check(format!("target:level:{name}"), format!("レベル - {name}"), on, cur == Target::Level(name.to_string()))
+        check(format!("target:level:{name}"), level_caption(name), on, cur == Target::Level(name.to_string()))
     };
     // サブメニュー最後の ZJ / XJ / SJ の線はサブメニューの外に出る
     let levels = |names: &[&str]| {
@@ -82,14 +87,14 @@ fn target_menu(c: &Core) -> Vec<Item> {
     let line = |name: &str| if stats::target_line_after(name, best_t) { vec![Item::Sep] } else { vec![] };
     let sub_on = |name: &str| !stats::target_locked(name, best_t);
     // 元のメニューは S の中に X、X の中に Z が入れ子になっている
-    let z = sub("レベル - Z", sub_on("ZJ"), levels(&["ZS", "ZA", "ZB", "ZC", "ZD", "ZE", "ZF", "ZG", "ZH", "ZI", "ZJ"]));
+    let z = sub(level_caption("Z"), sub_on("ZJ"), levels(&["ZS", "ZA", "ZB", "ZC", "ZD", "ZE", "ZF", "ZG", "ZH", "ZI", "ZJ"]));
     let mut x = vec![z];
     x.extend(line("ZJ"));
     x.extend(levels(&["XX", "XS", "XA", "XB", "XC", "XD", "XE", "XF", "XG", "XH", "XI", "XJ"]));
-    let mut s = vec![sub("レベル - X", sub_on("XJ"), x)];
+    let mut s = vec![sub(level_caption("X"), sub_on("XJ"), x)];
     s.extend(line("XJ"));
     s.extend(levels(&["SS", "SA", "SB", "SC", "SD", "SE", "SF", "SG", "SH", "SI", "SJ"]));
-    let mut v = vec![check("target:none", "なし(N)", true, cur == Target::None), Item::Sep, sub("レベル - S", sub_on("SJ"), s)];
+    let mut v = vec![check("target:none", "なし(N)", true, cur == Target::None), Item::Sep, sub(level_caption("S"), sub_on("SJ"), s)];
     v.extend(line("SJ"));
     v.extend(levels(&["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]));
     v.push(Item::Sep);
@@ -155,14 +160,6 @@ pub fn bar(c: &Core) -> Vec<Item> {
         !busy,
         vec![
             act("keyguide", if s.key_guide { "キーのガイドを閉じる(G)" } else { "キーのガイドを表示(G)" }),
-            sub(
-                "キーのガイド設定",
-                true,
-                vec![
-                    check("keyguide_miss:0", "全部の文字をガイドする", true, !s.key_guide_miss_only),
-                    check("keyguide_miss:1", "ミスした文字だけガイドする", true, s.key_guide_miss_only),
-                ],
-            ),
             Item::Sep,
             sub("文字・画面サイズ設定(S)", true, zooms),
             sub("フォント設定(F)", true, fonts),
@@ -181,12 +178,20 @@ pub fn bar(c: &Core) -> Vec<Item> {
                     .collect(),
             ),
             sub("結果表示設定(K)", true, onoff("show_detail", s.show_detail, "一回ごとに詳細を表示する(Y)", "一回ごとに詳細を表示しない(N)")),
+            sub(
+                "キーのガイド設定(D)",
+                true,
+                vec![
+                    check("keyguide_miss:0", "全文字ガイドする(A)", true, !s.key_guide_miss_only),
+                    check("keyguide_miss:1", "ミスした文字だけガイドする(M)", true, s.key_guide_miss_only),
+                ],
+            ),
             sub("ミスの音設定(O)", true, onoff("beep", s.miss_beep, "音を出す(Y)", "音を出さない(N)")),
             sub("Esc等履歴設定(E)", true, onoff("save_aborted", s.save_aborted, "中断した記録も保存する(Y)", "中断した記録は保存しない(N)")),
             sub(
-                "TOP99出力設定(Q)",
+                "TOP99保存設定(T)",
                 true,
-                vec![check("top99_by_date:0", "常に上書き保存する", true, !s.top99_by_date), check("top99_by_date:1", "日付単位で保存する", true, s.top99_by_date)],
+                vec![check("top99_by_date:0", "常に上書き保存する(U)", true, !s.top99_by_date), check("top99_by_date:1", "日付単位で保存する(H)", true, s.top99_by_date)],
             ),
             Item::Sep,
             act("win:keika", "経過タイム等表示設定(Q)..."),
@@ -350,20 +355,34 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
     Effect::None
 }
 
+/// 「(X)」を原版の「(&X)」にする (Windows / Linux ではアクセスキーになり、macOS では & が消える)
+fn mnemonic(text: &str) -> String {
+    let c: Vec<char> = text.chars().collect();
+    for i in (0..c.len().saturating_sub(2)).rev() {
+        if c[i] == '(' && c[i + 2] == ')' && c[i + 1].is_ascii_alphanumeric() {
+            let mut out: String = c[..=i].iter().collect();
+            out.push('&');
+            out.extend(&c[i + 1..]);
+            return out;
+        }
+    }
+    text.to_string()
+}
+
 /// 項目の木を OS のメニュー項目にする
 fn realize<R: Runtime>(app: &AppHandle<R>, items: &[Item]) -> tauri::Result<Vec<MenuItemKind<R>>> {
     let mut out = Vec::new();
     for it in items {
         out.push(match it {
             Item::Sep => MenuItemKind::Predefined(PredefinedMenuItem::separator(app)?),
-            Item::Act(id, text, on, key) => MenuItemKind::MenuItem(MenuItem::with_id(app, id.as_str(), text, *on, *key)?),
+            Item::Act(id, text, on, key) => MenuItemKind::MenuItem(MenuItem::with_id(app, id.as_str(), mnemonic(text), *on, *key)?),
             Item::Check(id, text, on, checked) => {
-                MenuItemKind::Check(CheckMenuItem::with_id(app, id.as_str(), text, *on, *checked, None::<&str>)?)
+                MenuItemKind::Check(CheckMenuItem::with_id(app, id.as_str(), mnemonic(text), *on, *checked, None::<&str>)?)
             }
             Item::Sub(text, on, items) => {
                 let kids = realize(app, items)?;
                 let refs: Vec<&dyn IsMenuItem<R>> = kids.iter().map(|k| k as &dyn IsMenuItem<R>).collect();
-                MenuItemKind::Submenu(Submenu::with_items(app, text, *on, &refs)?)
+                MenuItemKind::Submenu(Submenu::with_items(app, mnemonic(text), *on, &refs)?)
             }
         });
     }
@@ -434,5 +453,19 @@ pub fn install<R: Runtime>(app: &AppHandle<R>, c: &Core, last: &mut Option<Vec<I
         } else {
             let _ = main.set_menu(menu);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mnemonics_like_original() {
+        assert_eq!(mnemonic("ファイル(F)"), "ファイル(&F)");
+        assert_eq!(mnemonic("ベスト(-)0.5秒(1)"), "ベスト(-)0.5秒(&1)");
+        assert_eq!(mnemonic("苦手語句練習(N)..."), "苦手語句練習(&N)...");
+        assert_eq!(mnemonic("やり直し          Esc"), "やり直し          Esc");
+        assert_eq!(level_caption("ZS"), "レベル - ZS\u{3000}(S)");
     }
 }

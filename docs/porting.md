@@ -3,6 +3,9 @@
 原版 `TWellJR.exe`（VB6 / P-code, ver2.2.3）と `twelljr-rs` の突き合わせに基づく、未移植・近似実装・細部差分の作業一覧です。  
 各項目はそのまま1作業（チケット／コミット単位）として進められる粒度でまとめています。
 
+> **パスの読み替え**: A〜E 節の `src/…` はクレートを分ける前のパスです。今は、画面に依らない処理（`engine` `stats` `records` `settings` `detail` `ranking` `history` `kana` `nigate` `heavy` `reference` `top99` など）が `crates/twelljr-core/src/`、egui 版の画面が `crates/twelljr-egui/src/`、Tauri 版が `src-tauri/src/`（Rust 側）と `ui/src/`（画面）にあります。  
+> **Tauri 版の進み具合**は F 節、移植版だけの機能は G 節、原版の手続きとの突き合わせの記録は H 節にあります。
+
 ## ステータスの書き方
 
 - `- [ ]` 未着手
@@ -13,32 +16,32 @@
 
 ## フォーム対応サマリー（全24フォーム）
 
-| 元フォーム | 役割 | 状態 | Rust 実装先 |
-|---|---|---|---|
-| `frmMain` | メイン画面・メニュー・計測制御（コンパクトモード含む） | 完了（全国ランキング関連は省略） | `src/app.rs`, `src/classic.rs`, `src/compact.rs`, `src/popup.rs`, `src/engine.rs`, `src/views.rs` |
-| `FormD` | 記録詳細・グラフ・リプレイ | 完了 | `src/detail.rs` |
-| `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` |
-| `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` |
-| `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` |
-| `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` |
-| `frmKidou` | 月別起動履歴 | 完了 | `src/history.rs` |
-| `frmDialog` | 完了時順位・メモ入力ダイアログ | 完了（ズームは egui が掛けるので不要） | `src/dialog.rs` |
-| `frmKeikoku` | 警告ダイアログ | 完了（枠は egui::Window） | `src/app.rs` |
-| `KeyGuid` | キーのガイド | 完了 | `src/views.rs` |
-| `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` |
-| `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` |
-| `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` |
-| `frmSetting` | ローマ字表示設定 | 統合設定窓で代替 | `src/views.rs` |
-| `frmIndicator` | 目標インジケーター設定 | 統合設定窓で代替 | `src/views.rs` |
-| `frmMiss` | ミス制限設定 | 統合設定窓で代替 | `src/views.rs` |
-| `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` |
-| `frmDialog2` | コンパクトモード完了ダイアログ | 完了 | `src/compact.rs` |
-| `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | 完了（キャッシュなし） | `src/heavy.rs` |
-| `frmReference` | 参考指標一覧（frmMain `F12`） | 完了 | `src/reference.rs` |
-| `frmWebrkg` | 全国ランキング閲覧（`Ctrl+Z`） | 省略（未実装） | — |
-| `frmLoad` | 全国ランキング読込プログレス | 省略（未実装） | — |
-| `FormSoufu` | ネットランキング記録送付（`F9`） | 省略（未実装） | — |
-| `frmCopyOK` | 応募テキストコピー完了通知 | 省略（未実装） | — |
+| 元フォーム | 役割 | 状態 (egui 版) | Rust 実装先 (egui 版) | Tauri 版 |
+|---|---|---|---|---|
+| `frmMain` | メイン画面・メニュー・計測制御（コンパクトモード含む） | 完了（全国ランキング関連は省略） | `src/app.rs`, `src/classic.rs`, `src/compact.rs`, `src/popup.rs`, `src/engine.rs`, `src/views.rs` | 移植済み（F-01。残りは F-01 の未チェック項目） |
+| `FormD` | 記録詳細・グラフ・リプレイ | 完了 | `src/detail.rs` | 未（F-02） |
+| `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` | 未（F-03） |
+| `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` | 未（F-04） |
+| `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` | 未（F-05） |
+| `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` | 未（F-06） |
+| `frmKidou` | 月別起動履歴 | 完了 | `src/history.rs` | 未（F-07） |
+| `frmDialog` | 完了時順位・メモ入力ダイアログ | 完了（ズームは egui が掛けるので不要） | `src/dialog.rs` | 移植済み（メイン画面の中に重ねる） |
+| `frmKeikoku` | 警告ダイアログ | 完了（枠は egui::Window） | `src/app.rs` | 移植済み（メイン画面の中に重ねる） |
+| `KeyGuid` | キーのガイド | 完了 | `src/views.rs` | 未（F-08。窓の開閉だけ済み） |
+| `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` | 未（F-09） |
+| `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` | 未（F-10） |
+| `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` | 未（F-11） |
+| `frmSetting` | ローマ字表示設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-12。原版どおり個別の窓にする） |
+| `frmIndicator` | 目標インジケーター設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-13） |
+| `frmMiss` | ミス制限設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-14） |
+| `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-15） |
+| `frmDialog2` | コンパクトモード完了ダイアログ | 完了 | `src/compact.rs` | 移植済み（メイン画面の中に重ねる） |
+| `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | 完了（キャッシュなし） | `src/heavy.rs` | 未（F-16） |
+| `frmReference` | 参考指標一覧（frmMain `F12`） | 完了 | `src/reference.rs` | 未（F-17） |
+| `frmWebrkg` | 全国ランキング閲覧（`Ctrl+Z`） | 省略（未実装） | — | 省略 |
+| `frmLoad` | 全国ランキング読込プログレス | 省略（未実装） | — | 省略 |
+| `FormSoufu` | ネットランキング記録送付（`F9`） | 省略（未実装） | — | 省略 |
+| `frmCopyOK` | 応募テキストコピー完了通知 | 省略（未実装） | — | 省略 |
 
 ---
 
@@ -272,6 +275,14 @@
   - [x] 1ラップ > 99.9秒で中断したときの Esc ログ保存条件を元仕様（Escログに書かない）に合わせる。`AbortReason::LapTooSlow` を分けた。原版で Esc 保存 `proc_52C9B0` を呼ぶのは Esc / やり直し / ミス超過 (KeyPress 2 か所) / 400 秒超過 (Timer1) で、ラップ超過 (`proc_5286BC`) だけ呼ばない
   - [x] タイマー不整合検知（経過差 > 0.5秒かつ合計 < 36秒で破棄）を入れる。原版は GO 時の `Timer` (m576) と完走時の `Timer` の差をラップ合計と比べる。Rust は GO 時の `SystemTime` と計測用 `Instant` の合計で比べ、ずれたら保存せずに「動作が不安定になっています。記録の保存に失敗しました。」を出す (`app::clock_mismatch`)
 
+### [C-08] メニューの見出し・並び・アクセスキーを原版に合わせる
+- 元解析: `../analysis/forms/forms.json` (`frmMain` のメニュー), `scripts/original-inventory.py`
+- Rust対象: `crates/twelljr-egui/src/views.rs`, `src-tauri/src/menu.rs`
+- 作業内容:
+  - [x] 「TOP99保存設定(T)」の見出しと、項目「常に上書き保存する(U)」「日付単位で保存する(H)」を原版の文言にする
+  - [x] 「キーのガイド設定(D)」を「結果表示設定」の後ろへ移し、項目を「全文字ガイドする(A)」「ミスした文字だけガイドする(M)」にする
+  - [x] Tauri 版: 見出しの「(X)」を Windows / Linux のアクセスキー (`&X`) にする（macOS では muda が `&` を外す）。目標設定のレベル項目は「レベル - ZS　(S)」の形（`menu::level_caption`）。テスト `mnemonics_like_original`
+
 ---
 
 ## D. 意図的省略・検討中（オンライン系・元データ互換）
@@ -301,3 +312,86 @@
 - [x] 月別起動履歴 (`frmKidou`) 本体（並び替え・集計・1件時平均0の元の挙動含む） (`src/history.rs`)
 - [x] 完了時順位ダイアログ (`frmDialog`) 本体（☆点滅・新記録斜線アニメ・半角12文字メモ・同タイム表記） (`src/dialog.rs`)
 - [x] `../note.md` の古い記述（`Stable` 未解析の記載や、記録詳細 `F5`/`F6` を全国ランキング用とする誤記）の更新。F6 (frmHeavy) 移植済み・Stable / 苦手語句 / カナ別成績は元の式・ミス音は設定で鳴らす、に直した（note.md は git 管理外）
+
+---
+
+## F. Tauri 版への移植
+
+Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML/CSS（Preact, `ui/src/`）で作り直す。Tauri 側 (`src-tauri/src/`) は状態 (`state.rs`)・メニュー (`menu.rs`)・別窓 (`screens.rs`)・コマンド (`main.rs`) だけを持つ。  
+別窓は 1 枚ずつ、下の順（フォーム対応サマリーの表の順）に移す。1 枚ごとにコミットし、移したら `screens.rs` の `Win::size` に元の大きさを入れ、画面側で `fitTo` を呼ぶ。
+
+- [x] **[F-00] 土台**: ワークスペース化（core / egui / src-tauri）、Vite + Preact + TypeScript、アイコン、capabilities、窓のラベルで画面を選ぶ仕組み、二重起動の「起動中」窓、macOS で窓の中身が足りない分の補正 (`fit_window` / `Shared.extra`)、スキン（CSS 変数: modern / classic）、フォント設定（`font-set-N`）
+- [ ] **[F-01] メイン画面と計測 (`frmMain` / `frmDialog` / `frmDialog2` / `frmKeikoku`)**
+  - [x] 通常・コンパクト両方の画面、カウントダウン、打鍵の時刻（`KeyboardEvent.timeStamp` から GO 基準の ms）、ミス表示・ミス音、ラップ、目標インジケーター、流れる文字の枠
+  - [x] 完走後の順位ダイアログ（☆点滅・新記録の斜線・メモ）、コンパクトモードの成績、メッセージ／警告
+  - [x] メニューバー（macOS はアプリのメニュー、Windows / Linux は窓のメニュー）、右クリックメニュー、ホットキー
+  - [ ] ファイルのドロップ・コマンドラインのリプレイ指定（FormD を移すときに一緒に）
+  - [ ] IME が入っているときの打鍵（`isComposing` で捨てている。日本語入力のまま打ったときの扱いを確かめる）
+  - [ ] `[F11]` 経過時間メニュー（macOS では F11 が OS の「デスクトップを表示」に取られる。`Apps` キーと右クリックで出るかを Windows で確かめる）
+  - [ ] スタート時にマウスをローマ字欄から退かす処理の実機確認（`setCursorPosition`）
+  - [ ] Linux のメニューバーの高さ (`MENU_H`) と窓の大きさの確認
+- [ ] **[F-02] 記録詳細 (`FormD`)**（外部リプレイ・ドロップ・CLI 指定、`[F6]` 補足データへの導線を含む）
+- [ ] **[F-03] TOP15 (`FormT`)**
+- [ ] **[F-04] 総合成績 (`frmSougou`)**
+- [ ] **[F-05] 練習実績 (`frmRireki`)**
+- [ ] **[F-06] 日別練習履歴 (`frmAllRireki`)**
+- [ ] **[F-07] 月別起動履歴 (`frmKidou`)**
+- [ ] **[F-08] キーのガイド (`KeyGuid`)**: 練習中も開いたままにする窓。メイン画面の "trial-now" を受けて描く。フォーカスを取らず、メイン画面の下に付けて置く
+- [ ] **[F-09] 苦手語句練習 (`frmNigate`)**
+- [ ] **[F-10] 苦手語句設定 (`frmNigaSettei`)**
+- [ ] **[F-11] カナ別成績 (`frmRomeBetu`)**
+- [ ] **[F-12] ローマ字表示設定 (`frmSetting`)**（初回起動でも開く）
+- [ ] **[F-13] 目標インジケーター設定 (`frmIndicator`)**
+- [ ] **[F-14] ミス制限設定 (`frmMiss`)**
+- [ ] **[F-15] 経過タイム等表示設定 (`frmKeikaTime`)**
+- [ ] **[F-16] 補足データ (`frmHeavy`)**
+- [ ] **[F-17] 参考指標一覧 (`frmReference`)**
+- [ ] **[F-18] その他の設定**（移植版だけ: データの保存先など。G 節）
+- [ ] **[F-19] このソフトについて**
+- [ ] **[F-20] 配布**: README、CI（Tauri のジョブ・Linux の webkit2gtk）、`scripts/` のバンドル作成、egui 版を残すかの判断
+
+---
+
+## G. 移植版だけの機能（原版にないもの）
+
+原版との差を見落とさないよう、移植版で足したものをまとめておく。どれも原版の動作を変えないように入れている。
+
+- スキン（modern / classic。Tauri 版は CSS 変数で切り替え）
+- 「その他の設定」窓（データの保存先など）、「このソフトについて」窓
+- 文字・画面サイズの 125% / 150% / 200%（区切り線の下）
+- ファイルのドロップでリプレイ／記録詳細を開く
+- 単独 `F1` / `F3` / `F4` でのモード切替（C-05）
+- 環境変数: `TWELLJR_OPEN`（起動時に画面を開く・確認用）、`TWELLJR_AUTOTYPE`（自動打鍵・確認用。Tauri 版）、`TWELLJR_FONT_GOTHIC` / `TWELLJR_FONT_PGOTHIC`（フォントの差し替え）
+- 実行ファイルの隣に `TWellJR-data` フォルダがあればそこにデータを置く（ポータブル）
+- 二重起動を防ぐロックファイル
+- データは独自 JSON 形式（D-03）
+
+---
+
+## H. 原版との突き合わせの記録
+
+`scripts/original-inventory.py` で、原版の全フォームのメニュー・コントロール・イベント手続きを `../analysis/forms/forms.json` と `pseudo.txt` から書き出し、移植版と見比べた（`--missing` で、移植版のソースにも porting.md にも名前の出てこない手続きを出す）。オンライン系（D 節）以外の手続きはどれも移植済みの機能のどこかに当たる。名前だけではわからないものの中身は次のとおり（VB6 のイベント名は P-code 解析での仮の名前で、実際のイベントとずれているものがある）:
+
+| 手続き | 中身 | 移植先 |
+|---|---|---|
+| `frmMain.Start_GotFocus` | KeyDown（`[F11]` / `Apps` の経過時間メニュー、F2 コンパクト切替など） | B-02, C-05 |
+| `frmMain.lblBack_LostFocus` | 右クリックの MouseUp（`mnuEscape` のポップアップ） | B-02 |
+| `frmMain.Timer2_Timer` | カウントダウンの数字 | E |
+| `FormT.Command4_Click` | 表示切替 | E (FormT) |
+| `KeyGuid.Key_DragOver` | 右ボタンのとき frmMain のメソッド `0x2A8` を呼ぶ（`mnuGuid_Click` の最後と同じ呼び出し。メイン画面へフォーカスを戻すものと見ている。未確定） | B-08 |
+| `FormD.Label1_MouseDown` | ローマ字のマスをクリックするとその位置の速度メーターを出す | E (FormD) |
+| `FormD.lblRekidaiT_MouseDown`, `FormD.lblRekidaiW_MouseDown`, `FormD.Label22_MouseDown`, `FormD.Label23_MouseDown` | 最速／最遅の 20 打区間を強調 | E (FormD) |
+| `FormD.BW_MouseDown`, `FormD.GW_MouseDown` | 遅い／速い語句の出現位置を強調 | E (FormD) |
+| `FormD.Frame2_DragOver`〜`FormD.Frame5_DragOver`（Frame3_DragOver, Frame4_DragOver を含む） | マウスが離れたら強調を戻す | E (FormD) |
+| `FormD.Label13_DblClick`, `FormD.Label18_DblClick`, `FormD.Label21_DblClick` | `proc_50DA60`: `[F3]` 秒/打 ⇔ 打/秒 の切替 | E (FormD) |
+| `FormD.Label14_MouseDown`, `FormD.Label37_MouseDown`, `FormD.Label43_MouseDown`, `FormD.Label44_MouseDown`, `FormD.Picture2_LinkClose`, `FormD.Picture3_LinkClose` | `proc_517E14`: カーソル位置（`GetCursorPos`）に速度メーターを出す | E (FormD) |
+| `FormD.Timer2_Timer` | リプレイ | E (FormD) |
+| `frmDialog.Timer2_Timer` | ☆の点滅 | E (frmDialog) |
+| `frmDialog.Command1_GotFocus`, `frmDialog2.Command1_GotFocus`, `frmNigate.Command2_GotFocus`, `frmNigate.Command3_GotFocus` | KeyPress（スペースでボタンを押させない） | E, A-01 |
+| `frmRireki.cmdKuri_MouseDown` / `cmdKuri_Click` | 送りボタンのツールチップ（「一番古い実績へ [F1]」など）とページ送り | E (frmRireki) |
+| `frmAllRireki.List4_Click`, `frmAllRireki.List5_Click`, `frmKidou.List4_Click` | ファイル・種目の選択 | E |
+| `frmSetting.OptCha_Click`, `OptFu_Click`, `OptJi_Click`, `OptKa_Click`, `OptN_Click`, `OptSha_Click`, `OptWho_Click`, `Option1_Click` | ローマ字の表記の選択 | B-09 |
+| `frmIndicator.Text1_DragOver`, `frmIndicator.Text2_DragOver` | 入力欄のカーソルを末尾へ | B-09 |
+| `frmRomeBetu.Page1_Click`, `frmRomeBetu.Page2_Click` | ページの切替 | A-02 |
+
+あわせて見つかった差（メニューの見出し・並び・アクセスキー）は C-08 で直した。
