@@ -197,6 +197,8 @@ pub struct Core {
     /// 日別練習履歴: 開いている日のファイルとその行、種目 (0 = 全種目)。開くたびに今日の完走のファイルから
     pub history: Option<(twelljr_core::history::DayFile, Vec<twelljr_core::history::Line>)>,
     pub history_filter: usize,
+    /// 月別起動履歴で開いている月 (年, 月)。開くたびに今月から
+    pub boot_month: (i32, u32),
     data_dir: PathBuf,
     shut: bool,
 }
@@ -236,6 +238,7 @@ impl Core {
             sougou_view: 0,
             history: None,
             history_filter: 0,
+            boot_month: (2000, 1),
             data_dir,
             shut: false,
         }
@@ -643,6 +646,17 @@ impl Core {
                 let today = chrono::Local::now().date_naive();
                 self.load_day_file(twelljr_core::history::DayFile { date: today, escape: false });
                 self.history_filter = if self.settings.history_all { 0 } else { self.mode.index() + 1 };
+            }
+            // Form_Load: 当月の JR起動ログ\yymmBoot.txt がなければ空で作り、いちばん新しい月を開く
+            Win::Sessions => {
+                use twelljr_core::vfs;
+                let today = chrono::Local::now().date_naive();
+                let dir = self.store.dir().join("JR起動ログ");
+                let path = dir.join(format!("{}Boot.txt", today.format("%y%m")));
+                if !vfs::exists(&path) && vfs::create_dir_all(&dir).is_ok() {
+                    let _ = vfs::write(&path, b"");
+                }
+                self.boot_month = twelljr_core::history::boot_months(&self.store, today)[0];
             }
             _ => {}
         }

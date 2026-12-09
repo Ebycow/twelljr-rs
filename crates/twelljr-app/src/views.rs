@@ -31,6 +31,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::Sougou => serde_json::to_value(sougou(c)).ok()?,
         Win::Daily => serde_json::to_value(rireki(c)).ok()?,
         Win::History => serde_json::to_value(all_rireki(c)).ok()?,
+        Win::Sessions => serde_json::to_value(kidou(c)).ok()?,
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -79,6 +80,21 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             if let Some(i) = arg.as_u64().filter(|&i| i < 3) {
                 c.settings.history_sort = i as u8;
                 c.save_settings();
+            }
+            (Effect::None, Value::Null)
+        }
+        // 月別起動履歴: List2 (並び順)・List4 (月) を選んだ
+        (Win::Sessions, "sort") => {
+            if let Some(i) = arg.as_u64().filter(|&i| i < 5) {
+                c.settings.boot_sort = i as u8;
+                c.save_settings();
+            }
+            (Effect::None, Value::Null)
+        }
+        (Win::Sessions, "month") => {
+            let months = twelljr_core::history::boot_months(&c.store, chrono::Local::now().date_naive());
+            if let Some(&m) = arg.as_u64().and_then(|i| months.get(i as usize)) {
+                c.boot_month = m;
             }
             (Effect::None, Value::Null)
         }
@@ -481,4 +497,36 @@ fn all_rireki(c: &Core) -> Option<AllRirekiView> {
         total: lines.len(),
         avg: lst.avg,
     })
+}
+
+/// 月別起動履歴 (frmKidou)。行は core の history::boot_rows (終了済みのセッションから作る。今の起動は出さない)
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KidouView {
+    title: String,
+    /// List1 の行 (並び順どおり)
+    list: Vec<String>,
+    sort: usize,
+    /// List4: 月 ("2612log")
+    months: Vec<String>,
+    month: Option<usize>,
+    /// 集計 (Label5(0..=8))
+    stats: [String; 9],
+}
+
+fn kidou(c: &Core) -> KidouView {
+    use twelljr_core::history::{boot_months, boot_order, boot_rows, boot_stats};
+    const BOOT_TITLE: [&str; 5] = ["日付昇順", "日付降順", "使用時間順", "打切回数順", "Esc回数順"];
+    let months = boot_months(&c.store, chrono::Local::now().date_naive());
+    let sort = (c.settings.boot_sort as usize).min(4);
+    let rows = boot_rows(&c.store, c.boot_month);
+    let (y, m) = c.boot_month;
+    KidouView {
+        title: format!("月別起動履歴\u{3000}-\u{3000}{:02}{:02}{}", y % 100, m, BOOT_TITLE[sort]),
+        list: boot_order(&rows, sort).iter().map(|&i| rows[i].text()).collect(),
+        sort,
+        month: months.iter().position(|&x| x == c.boot_month),
+        months: months.iter().map(|(y, m)| format!("{:02}{:02}log", y % 100, m)).collect(),
+        stats: boot_stats(&rows),
+    }
 }

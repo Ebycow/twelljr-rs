@@ -10,6 +10,7 @@ import { Already } from "./screens/Already";
 import { Detail } from "./screens/detail/Detail";
 import { Placeholder } from "./screens/Placeholder";
 import { AllRireki } from "./screens/history/AllRireki";
+import { Kidou } from "./screens/history/Kidou";
 import { Rireki } from "./screens/history/Rireki";
 import { Sougou } from "./screens/Sougou";
 import { Top15 } from "./screens/Top15";
@@ -55,6 +56,8 @@ function screen(label: string) {
       return <Rireki key="daily" />;
     case "history":
       return <AllRireki key="history" />;
+    case "sessions":
+      return <Kidou key="sessions" />;
     default:
       return <Placeholder key={label} />;
   }
