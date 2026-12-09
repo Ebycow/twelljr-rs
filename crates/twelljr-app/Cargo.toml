@@ -11,3 +11,4 @@ serde.workspace = true
 serde_json.workspace = true
 rand.workspace = true
 chrono.workspace = true
+web-time.workspace = true

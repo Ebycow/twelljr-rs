@@ -21,4 +21,5 @@ pub mod shell;
 pub mod sougou;
 pub mod stats;
 pub mod top99;
+pub mod vfs;
 pub mod words;

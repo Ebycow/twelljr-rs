@@ -174,13 +174,12 @@ impl Raw {
 /// (原版はこのとき「ファイルを読み込めませんでした。」を出して終了する)
 pub fn load(path: &Path) -> Option<TrialRecord> {
     let mode = mode_of(path)?;
-    let b = std::fs::read(path).ok()?;
+    let b = crate::vfs::read(path).ok()?;
     let recs = parse(&b)?;
     // 記録した日時はファイルにないので、ファイルの更新日時を使う
-    let date = std::fs::metadata(path)
-        .and_then(|m| m.modified())
+    let date = crate::vfs::modified(path)
         .map(|t| chrono::DateTime::<chrono::Local>::from(t).naive_local())
-        .unwrap_or_else(|_| chrono::Local::now().naive_local());
+        .unwrap_or_else(|| chrono::Local::now().naive_local());
     recs[BEST].to_record(mode, date)
 }
 

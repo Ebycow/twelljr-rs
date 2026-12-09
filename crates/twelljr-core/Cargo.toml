@@ -11,4 +11,11 @@ serde_json.workspace = true
 rand.workspace = true
 chrono.workspace = true
 encoding_rs.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 directories.workspace = true
+
+# Web 版 (crates/twelljr-web): 乱数はブラウザの crypto、日時はブラウザのタイムゾーン
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.3", features = ["wasm_js"] }
+chrono = { workspace = true, features = ["wasmbind"] }

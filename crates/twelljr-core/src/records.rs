@@ -240,21 +240,21 @@ pub struct Store {
 }
 
 fn read_json<T: for<'de> Deserialize<'de> + Default>(p: &Path) -> T {
-    std::fs::read_to_string(p).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    crate::vfs::read_to_string(p).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
 fn write_json<T: Serialize>(p: &Path, v: &T) {
     let tmp = p.with_extension("tmp");
     if let Ok(s) = serde_json::to_string(v)
-        && std::fs::write(&tmp, s).is_ok()
+        && crate::vfs::write(&tmp, s.as_bytes()).is_ok()
     {
-        let _ = std::fs::rename(&tmp, p);
+        let _ = crate::vfs::rename(&tmp, p);
     }
 }
 
 impl Store {
     pub fn open(dir: PathBuf) -> Self {
-        let _ = std::fs::create_dir_all(&dir);
+        let _ = crate::vfs::create_dir_all(&dir);
         let mut modes = BTreeMap::new();
         for m in Mode::ALL {
             let mut data: ModeData = read_json(&dir.join(format!("records_{}.json", m.file_key())));
@@ -326,12 +326,9 @@ impl Store {
         let s = &self.current_session;
         let line = crate::history::boot_line(s, s.done_secs);
         let dir = self.dir.join("JR起動ログ");
-        if std::fs::create_dir_all(&dir).is_ok() {
-            use std::io::Write;
+        if crate::vfs::create_dir_all(&dir).is_ok() {
             let path = dir.join(format!("{}Boot.txt", s.end.format("%y%m")));
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-                let _ = write!(f, "{line}\r\n");
-            }
+            let _ = crate::vfs::append(&path, format!("{line}\r\n").as_bytes());
         }
     }
 

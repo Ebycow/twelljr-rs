@@ -18,6 +18,8 @@ rand = "0.9"
 directories = "6"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 encoding_rs = "0.8"
+# std::time::Instant / SystemTime::now は wasm で使えないので、ネイティブでは std をそのまま使うこちらを通す
+web-time = "1"
 
 [profile.release]
 opt-level = 3

@@ -246,13 +246,13 @@ pub fn day_lines(store: &Store, f: DayFile) -> Vec<String> {
 pub fn write_day_file(store: &Store, f: DayFile) -> Vec<String> {
     let raw = day_lines(store, f);
     let dir = store.dir().join("JR全履歴");
-    if std::fs::create_dir_all(&dir).is_ok() {
+    if crate::vfs::create_dir_all(&dir).is_ok() {
         let mut s = String::new();
         for l in &raw {
             s += l;
             s += "\r\n";
         }
-        let _ = std::fs::write(dir.join(f.file_name()), s);
+        let _ = crate::vfs::write(&dir.join(f.file_name()), s.as_bytes());
     }
     raw
 }

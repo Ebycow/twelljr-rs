@@ -9,7 +9,7 @@ use rand::rngs::StdRng;
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::time::{Instant, SystemTime};
+use web_time::{Instant, SystemTime};
 use twelljr_core::detail::Kind;
 use twelljr_core::engine::{EngineOpts, KeyIn, Outcome, State as TrialState, Trial};
 use twelljr_core::practice::{self, Finish};
@@ -177,7 +177,7 @@ pub struct Core {
 
 impl Core {
     pub fn new(data_dir: PathBuf) -> Self {
-        let first_run = !data_dir.join("settings.json").exists();
+        let first_run = !twelljr_core::vfs::exists(&data_dir.join("settings.json"));
         let settings = Settings::load(&data_dir);
         let store = Store::open(data_dir.clone());
         Core {

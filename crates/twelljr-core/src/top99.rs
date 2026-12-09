@@ -208,18 +208,11 @@ pub fn render(m: Mode, top: &[&TrialRecord]) -> String {
 pub fn export(dir: &Path, m: Mode, top: &[&TrialRecord], by_date: Option<NaiveDate>) -> std::io::Result<PathBuf> {
     let p = path(dir, m, by_date);
     if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d)?;
+        crate::vfs::create_dir_all(d)?;
     }
     // 読み取り専用なら外す (rtcSetFileAttr(..., 0))
-    if let Ok(meta) = std::fs::metadata(&p) {
-        let mut perm = meta.permissions();
-        if perm.readonly() {
-            #[allow(clippy::permissions_set_readonly_false)]
-            perm.set_readonly(false);
-            let _ = std::fs::set_permissions(&p, perm);
-        }
-    }
-    std::fs::write(&p, render(m, top))?;
+    crate::vfs::clear_readonly(&p);
+    crate::vfs::write(&p, render(m, top).as_bytes())?;
     Ok(p)
 }
 

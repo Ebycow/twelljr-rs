@@ -5,7 +5,7 @@
 - [x] W-1 状態・メニューの定義・画面の種類・画面の中身を `crates/twelljr-app` に分ける
   - `state.rs` `views.rs` と、`menu.rs` `screens.rs` のうち Tauri に依らない部分を移した。
   - `src-tauri` に残るのは OS の窓・OS のメニュー・コマンドだけ。
-- [ ] W-2 記録・設定の保存、時刻、乱数をデスクトップとブラウザで切り替えられるようにする
+- [x] W-2 記録・設定の保存、時刻、乱数をデスクトップとブラウザで切り替えられるようにする
   - 記録・設定の読み書きを、デスクトップはファイル、Web は IndexedDB などにする。
   - 時刻は `web-time`、乱数は getrandom の `wasm_js`、日時は chrono の `wasmbind`。`directories` はデスクトップだけで使う。
 - [ ] W-3 コアを WebAssembly にして、Tauri のコマンドと同じ呼び出しを出す

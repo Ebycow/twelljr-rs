@@ -232,7 +232,7 @@ impl Settings {
 
     /// データフォルダの settings.json を読む (なければ既定値)
     pub fn load(dir: &std::path::Path) -> Settings {
-        let mut s: Settings = std::fs::read_to_string(dir.join("settings.json"))
+        let mut s: Settings = crate::vfs::read_to_string(&dir.join("settings.json"))
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
@@ -243,7 +243,7 @@ impl Settings {
     /// データフォルダの settings.json に書く
     pub fn save(&self, dir: &std::path::Path) {
         if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(dir.join("settings.json"), s);
+            let _ = crate::vfs::write(&dir.join("settings.json"), s.as_bytes());
         }
     }
 
