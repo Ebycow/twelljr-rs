@@ -107,10 +107,12 @@
 
 - [ ] `tauri build` で各 OS の配布物を作る
   - macOS: .app / .dmg、Windows: .msi または .exe、Linux: AppImage / .deb。
-- [ ] CI に Tauri のジョブを足す (Linux は WebKitGTK)
+- [x] CI に Tauri のジョブを足す (Linux は WebKitGTK)
   - `npm ci` → `npx tsc --noEmit` → `vite build` → `cargo build -p twelljr-tauri`。
+  - `.github/workflows/ci.yml` の `tauri` (3 OS)。まだ GitHub で回していない。
 - [ ] CI で Web 版をビルドして置く
   - `vite build` と WebAssembly のビルドをして、静的なページとして置く。
+  - ビルドして成果物 (`twelljr-web`) に残すところまでは `web` ジョブで済み。置き場所は「決めること」。
 - [ ] README
   - Tauri 版・Web 版の起動とビルドの方法。
 - [ ] `scripts/bundle-macos.sh` を置き換える
