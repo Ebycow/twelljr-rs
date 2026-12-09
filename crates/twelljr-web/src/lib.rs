@@ -3,6 +3,9 @@
 //!
 //! Tauri 版が窓を開く・メニューを出す・終了するところは、[`take_effects`] で画面側に渡す。
 //! 記録・設定のファイルは twelljr-core の vfs にあり、画面側が IndexedDB と行き来させる ([`put_file`] / [`take_dirty`])。
+//!
+//! 中身は wasm32 のときだけ (`cargo check --workspace` などでデスクトップ向けにビルドしても空になる)。
+#![cfg(target_arch = "wasm32")]
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
