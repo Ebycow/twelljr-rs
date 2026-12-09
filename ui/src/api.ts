@@ -1,7 +1,11 @@
-// バックエンド (src-tauri) とのやりとり。型は src-tauri/src/state.rs の Serialize と同じ形
+// バックエンドとのやりとり。型は twelljr-app (state.rs / views.rs) の Serialize と同じ形。
+// 裏はデスクトップ版 (Tauri) と Web 版 (WebAssembly) で差し替える (backend/)。画面のコードは invoke / listen を直接呼ばない
 
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { backend } from "@backend";
+
+type UnlistenFn = () => void;
+const invoke = backend.invoke;
+const listen = backend.listen;
 
 export type Mode = "Kihon" | "Katakana" | "Kanji" | "Kotowaza";
 export type Phase = "idle" | "countdown" | "running" | "done";
@@ -121,7 +125,7 @@ export interface Screen<T> {
 
 /** 状態が変わって別窓の中身が変わったとき */
 export function onScreen<T>(f: (s: Screen<T>) => void): Promise<UnlistenFn> {
-  return listen<Screen<T>>("screen", (e) => f(e.payload));
+  return listen<Screen<T>>("screen", f);
 }
 
 /** 記録詳細の集計 (twelljr-core detail::Data。名前はそのまま snake_case) */
@@ -175,5 +179,13 @@ export type DeepRank = { Rank: { rank: number; index: number; total: number } } 
 
 /** メニューなど画面の外で状態が変わったとき */
 export function onView(f: (v: MainView) => void): Promise<UnlistenFn> {
-  return listen<MainView>("view", (e) => f(e.payload));
+  return listen<MainView>("view", f);
 }
+
+/** 今出している画面のラベル (メイン画面は "main") */
+export const currentLabel = () => backend.label();
+/** この画面を閉じる (Web 版はひとつ前の画面に戻る) */
+export const closeWindow = () => backend.closeWindow();
+export const windowTitle = () => backend.windowTitle();
+/** マウスをメイン画面の (x, y) に動かす (CSS px、拡大前)。Web 版は何もしない */
+export const setCursorPosition = (x: number, y: number, zoom: number) => backend.setCursorPosition(x, y, zoom);

@@ -5,8 +5,7 @@
 // バックエンドへの呼び出しは 1 本の列に積み、打った順に処理させる。
 
 import { useEffect, useState } from "preact/hooks";
-import { getCurrentWindow, LogicalPosition } from "@tauri-apps/api/window";
-import { api, onView, type MainView, type TrialNow } from "../api";
+import { api, currentLabel, onView, setCursorPosition, type MainView, type TrialNow } from "../api";
 
 /** 打鍵として送る特殊キー以外のキー (frmMain の KeyDown・メニューのショートカット) */
 const HOTKEYS = new Set(["Enter", "Escape", " ", "ContextMenu", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F11", "F12"]);
@@ -121,9 +120,7 @@ class Session {
     if (!v || v.compact || !m) return;
     const [x, y] = m;
     if (x >= 18 && x < 18 + 620 && y >= 192 && y < 192 + 129) {
-      getCurrentWindow()
-        .setCursorPosition(new LogicalPosition(x * v.zoom, 0))
-        .catch(() => {});
+      setCursorPosition(x, 0, v.zoom);
     }
   }
 
@@ -137,8 +134,8 @@ class Session {
   onKey(e: KeyboardEvent) {
     const v = this.view;
     if (!v) return;
-    // ダイアログのキーはダイアログが受ける
-    if (v.dialog) return;
+    // ダイアログのキーはダイアログが受ける。Web 版で別の画面を出している間は、その画面が受ける
+    if (v.dialog || currentLabel() !== "main") return;
     if (e.isComposing) return;
     // カウントダウンのタイマーより先に打鍵が届いたら、ここで GO にする
     if (v.phase === "countdown" && !this.running && e.timeStamp >= this.cdStart + v.countdown * 1000) this.fireGo();

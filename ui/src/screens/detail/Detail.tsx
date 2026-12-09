@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, type DeepRank, type DetailData, type DetailView } from "../../api";
 import { box, LEN, tw } from "../../main/logic";
-import { closeWindow, Frame, level, levelClass, Num, TipLayer, useFit, useScreen, vbFixed, WLine } from "../common";
+import { closeWindow, Frame, localXY, level, levelClass, Num, TipLayer, useFit, useScreen, vbFixed, WLine } from "../common";
 import { Graph } from "./Graph";
 import { Meter } from "./Meter";
 
@@ -172,7 +172,8 @@ function Body({ v, d }: { v: DetailView; d: DetailData }) {
   const onMove = (e: MouseEvent) => {
     if (replaying || (mark.kind === "none" && cursor == null)) return;
     if ((e.target as Element).closest(".hot")) return;
-    const [x, y] = [e.clientX * 15, e.clientY * 15];
+    const [px, py] = localXY(e, e.currentTarget as Element);
+    const [x, y] = [px * 15, py * 15];
     const inside = (l: number, t: number, w: number, h: number) => x >= l && x < l + w && y >= t && y < t + h;
     if (inside(330, 240, 8295, 1920)) return;
     if (v.view === 1 && inside(330 + 215, 2340 + 300, 6660, 1690)) return;

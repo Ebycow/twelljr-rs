@@ -1,7 +1,8 @@
 // メイン画面の窓 (ラベル "main")
 
 import { useEffect, useRef } from "preact/hooks";
-import { api } from "../api";
+import { api, currentLabel } from "../api";
+import { localXY } from "../screens/common";
 import { fitTo } from "../fit";
 import { applyLook } from "../look";
 import { Classic } from "./Classic";
@@ -15,11 +16,16 @@ export function Main() {
   useEffect(() => {
     session.init();
     const key = (e: KeyboardEvent) => session.onKey(e);
-    const move = (e: MouseEvent) => (session.mouse = [e.clientX, e.clientY]);
+    const screen = () => root.current?.firstElementChild ?? null;
+    const move = (e: MouseEvent) => {
+      const el = screen();
+      if (el) session.mouse = localXY(e, el);
+    };
     // 右クリックメニュー (frmMain の MouseUp: Button = 2)。WebView の既定のメニューは出さない
     const ctx = (e: MouseEvent) => {
       e.preventDefault();
-      api.contextMenu(e.clientX, e.clientY);
+      const el = screen();
+      if (el && currentLabel() === "main") api.contextMenu(...localXY(e, el));
     };
     window.addEventListener("keydown", key);
     window.addEventListener("mousemove", move);

@@ -2,7 +2,6 @@
 
 import type { ComponentChildren, CSSProperties } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, onScreen, type Screen } from "../api";
 import { fitTo } from "../fit";
 import { applyLook } from "../look";
@@ -35,7 +34,16 @@ export function useFit(zoom: number | undefined) {
   return ref;
 }
 
-export const closeWindow = () => getCurrentWindow().close();
+export { closeWindow } from "../api";
+
+/** マウスの位置を el の左上からの CSS px (拡大前) にする。Web 版は画面を transform で拡大しているので割り戻す */
+export function localXY(e: MouseEvent, el: Element): [number, number] {
+  const r = el.getBoundingClientRect();
+  const h = el as HTMLElement;
+  const sx = h.offsetWidth ? r.width / h.offsetWidth : 1;
+  const sy = h.offsetHeight ? r.height / h.offsetHeight : 1;
+  return [(e.clientX - r.left) / sx, (e.clientY - r.top) / sy];
+}
 
 /** Frame: 彫り込みの枠。見出しは上辺の上に重ねる (座標は twips、中身は枠の左上から) */
 export function Frame(props: { l: number; t: number; w: number; h: number; caption?: string; children?: ComponentChildren }) {
@@ -76,7 +84,7 @@ export function Num(props: { b: CSSProperties; v: string; bg?: string; tip?: str
  * ツールチップ。data-tip を持つ要素の上で少し止まると出す (OS のツールチップと違い、スキンで見た目を変えられる)
  */
 export function TipLayer() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; w: number; h: number } | null>(null);
   useEffect(() => {
     let timer = 0;
     let cur: Element | null = null;
@@ -87,9 +95,12 @@ export function TipLayer() {
         cur = el;
         clearTimeout(timer);
         setTip(null);
-        if (el && text) {
-          const { clientX: x, clientY: y } = e;
-          timer = window.setTimeout(() => setTip({ text, x, y }), 450);
+        // 座標は画面 (.screen) の左上から。デスクトップ版は窓、Web 版は拡大したページの中の画面
+        const screen = el?.closest(".screen") as HTMLElement | null;
+        if (el && text && screen) {
+          const [x, y] = localXY(e, screen);
+          const [w, h] = [screen.offsetWidth, screen.offsetHeight];
+          timer = window.setTimeout(() => setTip({ text, x, y, w, h }), 450);
         }
       }
     };
@@ -109,13 +120,13 @@ export function TipLayer() {
   }, []);
   if (!tip) return null;
   // 窓の右・下からはみ出さないよう、端では反対側に出す
-  const right = tip.x > window.innerWidth - 160;
-  const below = tip.y < window.innerHeight - 40;
+  const right = tip.x > tip.w - 160;
+  const below = tip.y < tip.h - 40;
   const style: CSSProperties = {
     left: right ? undefined : `${tip.x + 2}px`,
-    right: right ? `${window.innerWidth - tip.x + 2}px` : undefined,
+    right: right ? `${tip.w - tip.x + 2}px` : undefined,
     top: below ? `${tip.y + 18}px` : undefined,
-    bottom: below ? undefined : `${window.innerHeight - tip.y + 4}px`,
+    bottom: below ? undefined : `${tip.h - tip.y + 4}px`,
   };
   return (
     <div class="tip" style={style}>

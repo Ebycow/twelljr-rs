@@ -12,7 +12,9 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // vite.config.ts の別名。型を調べるときはデスクトップ版の形 (どちらも backend/types.ts の Backend)
+    "paths": { "@backend": ["./ui/src/backend/tauri.tsx"] }
   },
   "include": ["ui/src", "vite.config.ts"]
 }

@@ -5,7 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { DetailData, DetailView } from "../../api";
 import { box, LEN, tw } from "../../main/logic";
-import { Frame, level, levelClass, Num } from "../common";
+import { Frame, level, levelClass, localXY, Num } from "../common";
 import { avg, avgSpeed, avgTime, inst, instTime, range } from "./calc";
 import type { ReplayAt } from "./Detail";
 
@@ -98,9 +98,8 @@ export function Graph(props: { v: DetailView; d: DetailData; at: ReplayAt; f7: n
   // マウスの位置でカーソル (proc_517E14)。行の切れ目 (50 打ごとの 2px) と上下の外は外す
   const onMove = (e: MouseEvent) => {
     if (at) return;
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const col = Math.round(e.clientX - r.left - 18);
-    const y = e.clientY - r.top;
+    const [x, y] = localXY(e, e.currentTarget as Element);
+    const col = Math.round(x - 18);
     const row = Math.min(Math.max(Math.trunc(col / 52), 0), 7);
     const i = col - 2 * row;
     const inGap = col - row * 52 >= 50;

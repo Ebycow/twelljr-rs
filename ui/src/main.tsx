@@ -1,7 +1,9 @@
-// 窓のラベルで画面を選ぶ。メイン画面は "main"、別窓は src-tauri/src/screens.rs の Win::label
+// 画面のラベルで画面を選ぶ。メイン画面は "main"、別の画面は twelljr-app の Win::label。
+// デスクトップ版は窓ごとにラベルが決まり、Web 版は URL (#/detail など) で切り替わる
 
 import { render } from "preact";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useState } from "preact/hooks";
+import { backend, Shell } from "@backend";
 import { applyLook } from "./look";
 import { Main } from "./main/Main";
 import { Already } from "./screens/Already";
@@ -12,24 +14,47 @@ import "./styles/skins/modern.css";
 import "./styles/skins/classic.css";
 import "./styles/screens.css";
 
-const label = getCurrentWindow().label;
-document.documentElement.dataset.window = label;
 // 別窓はメイン画面の設定を読むまでモダン・ゴシックで描く
 applyLook("Modern", 0);
 // WebView の既定の右クリックメニュー (再読み込み・検査) は出さない
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 
-function App() {
+await backend.init();
+
+function useLabel(): string {
+  const [label, set] = useState(backend.label());
+  useEffect(() => backend.onLabel(set), []);
+  useEffect(() => {
+    document.documentElement.dataset.window = label;
+  }, [label]);
+  return label;
+}
+
+function screen(label: string) {
   switch (label) {
     case "main":
       return <Main />;
     case "already":
       return <Already />;
     case "detail":
-      return <Detail />;
+      return <Detail key="detail" />;
     default:
-      return <Placeholder />;
+      return <Placeholder key={label} />;
   }
+}
+
+function App() {
+  const label = useLabel();
+  if (!backend.singlePage) return screen(label);
+  // Web 版: メイン画面は計測の状態を持つので、別の画面を出している間も隠すだけにする
+  return (
+    <Shell>
+      <div class="stage-main" hidden={label !== "main"}>
+        <Main />
+      </div>
+      {label !== "main" && screen(label)}
+    </Shell>
+  );
 }
 
 render(<App />, document.getElementById("app")!);
