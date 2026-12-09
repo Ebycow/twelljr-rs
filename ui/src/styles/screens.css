@@ -157,3 +157,71 @@
 .sub div.so-wrap {
   white-space: normal;
 }
+
+/* 履歴の画面 (screens/history/parts.tsx) */
+.pic-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.pic-btn svg {
+  flex: none;
+}
+.pic-btn:not(:disabled):active svg {
+  transform: translate(1px, 1px);
+}
+.listbox {
+  overflow: hidden;
+}
+.lb-area {
+  left: 1px;
+  top: 1px;
+  overflow: hidden;
+}
+.lb-row {
+  left: 0;
+  right: 0;
+  padding-left: 1px;
+  color: #000;
+}
+.lb-row.sel {
+  background: var(--accent);
+  color: #fff;
+}
+.lb-row.focus {
+  outline: 1px dotted #000;
+  outline-offset: -1px;
+}
+.lb-sb {
+  right: 1px;
+  top: 1px;
+  width: 16px;
+  background: #e0e0e0;
+}
+.lb-track {
+  left: 0;
+  width: 16px;
+}
+.lb-arrow,
+.lb-thumb {
+  width: 16px;
+}
+.lb-arrow {
+  height: 16px;
+}
+.lb-arrow::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+}
+.lb-arrow.up::after {
+  top: 5px;
+  border-bottom: 4px solid #000;
+}
+.lb-arrow.down::after {
+  top: 6px;
+  border-top: 4px solid #000;
+}

@@ -78,13 +78,14 @@ export function Frame(props: { l: number; t: number; w: number; h: number; capti
 }
 
 /** AutoSize のラベル (座標は twips)。w があれば幅を決める (右寄せ・中央寄せに使う) */
-export function Text(props: { l: number; t: number; w?: number; h?: number; cls?: string; pt: number; c?: string; style?: CSSProperties; children: ComponentChildren }) {
+export function Text(props: { l: number; t: number; w?: number; h?: number; cls?: string; pt: number; c?: string; fit?: boolean; style?: CSSProperties; children: ComponentChildren }) {
   const style: CSSProperties = { left: tw(props.l), top: tw(props.t), fontSize: `${props.pt}pt`, color: props.c, lineHeight: 1, ...props.style };
   if (props.w != null) style.width = tw(props.w);
   if (props.h != null) style.height = tw(props.h);
+  // fit: 幅が足りなければ縮める (useShrink)
   return (
-    <div class={props.cls ?? "pg"} style={style}>
-      {props.children}
+    <div class={`${props.cls ?? "pg"} ${props.fit ? "fit" : ""}`} style={style}>
+      {props.fit ? <span>{props.children}</span> : props.children}
     </div>
   );
 }

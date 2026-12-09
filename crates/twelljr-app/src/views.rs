@@ -29,6 +29,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::Detail => serde_json::to_value(detail(c)).ok()?,
         Win::Top15 => serde_json::to_value(top15(c)).ok()?,
         Win::Sougou => serde_json::to_value(sougou(c)).ok()?,
+        Win::Daily => serde_json::to_value(rireki(c)).ok()?,
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -346,4 +347,68 @@ fn sougou(c: &Core) -> SougouView {
         _ => ("タイプウェル国語Ｒ　　ノーミス総合成績", "各モードのノーミス成績", "ノーミス総合成績"),
     };
     SougouView { title, modes_caption, total_caption, cells, total: sum.total, latest: sum.latest.clone(), class: sum.class(), band }
+}
+
+/// 練習実績 (frmRireki)。ページ送り (F1〜F4) は画面側でする
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RirekiView {
+    title: &'static str,
+    /// 新しい日から最大 360 日
+    days: Vec<RirekiDay>,
+    n_days: usize,
+    counts: [usize; 4],
+    total: usize,
+    pages: isize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RirekiDay {
+    date: String,
+    cells: Vec<Option<RirekiCell>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RirekiCell {
+    time: String,
+    level: &'static str,
+    level_font: Font,
+    n: usize,
+    /// その日に TOP1 を更新していれば青、最後に更新した日は赤
+    color: &'static str,
+}
+
+fn rireki(c: &Core) -> RirekiView {
+    let log = twelljr_core::history::PastLog::new(&c.store);
+    let days = log
+        .days
+        .iter()
+        .enumerate()
+        .map(|(i, d)| RirekiDay {
+            date: d.date.format("%y.%m.%d").to_string(),
+            cells: (0..4)
+                .map(|k| {
+                    let (t, n, rec) = d.cells[k].filter(|c| c.0 > 0.0)?;
+                    let color = if !rec {
+                        "black"
+                    } else if log.last_rec[k] == Some(i) {
+                        "red"
+                    } else {
+                        "blue"
+                    };
+                    Some(RirekiCell { time: stats::vb_fixed(t, 3), level: stats::level(t), level_font: stats::level_font(t), n, color })
+                })
+                .collect(),
+        })
+        .collect();
+    RirekiView {
+        title: "タイプウェル国語Ｒ　　練習実績",
+        days,
+        n_days: log.n_days,
+        counts: log.counts,
+        total: log.counts.iter().sum(),
+        pages: log.pages(),
+    }
 }

@@ -22,7 +22,7 @@
 | `FormD` | 記録詳細・グラフ・リプレイ | 完了 | `src/detail.rs` | 移植済み（F-02） |
 | `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` | 移植済み（F-03） |
 | `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` | 移植済み（F-04） |
-| `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` | 未（F-05） |
+| `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` | 移植済み（F-05） |
 | `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` | 未（F-06） |
 | `frmKidou` | 月別起動履歴 | 完了 | `src/history.rs` | 未（F-07） |
 | `frmDialog` | 完了時順位・メモ入力ダイアログ | 完了（ズームは egui が掛けるので不要） | `src/dialog.rs` | 移植済み（メイン画面の中に重ねる） |
@@ -341,7 +341,8 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [x] Web 版で確認: 3 回完走して赤の行・下線・F1 / F2 / F3・Possible・OK から記録詳細
 - [x] **[F-04] 総合成績 (`frmSougou`)**: `ui/src/screens/Sougou.tsx`。計算は core の `sougou::Summary`。F2 の切り替えはタイトルも変わるので Core (`sougou_view`) に持ち、開くたびに通常に戻す
   - [x] Web 版で確認: 1 モードだけ・4 モード (ZS と ZB の帯・▼・Machine)・F2 のタイトル
-- [ ] **[F-05] 練習実績 (`frmRireki`)**
+- [x] **[F-05] 練習実績 (`frmRireki`)**: `ui/src/screens/history/Rireki.tsx`。表は core の `history::PastLog` から 360 日分を送り、ページ送り (F1〜F4・cmdKuri の絵のボタン) は画面側
+  - [x] Web 版で確認: 90 日ぶんの記録で 6 ページ・赤 / 青 / 黒・ボタンの有効 / 無効
 - [ ] **[F-06] 日別練習履歴 (`frmAllRireki`)**
 - [ ] **[F-07] 月別起動履歴 (`frmKidou`)**
 - [ ] **[F-08] キーのガイド (`KeyGuid`)**: 練習中も開いたままにする窓。メイン画面の "trial-now" を受けて描く。フォーカスを取らず、メイン画面の下に付けて置く
