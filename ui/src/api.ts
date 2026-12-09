@@ -182,6 +182,11 @@ export interface DetailView {
 
 export type DeepRank = { Rank: { rank: number; index: number; total: number } } | "Overflow";
 
+/** 打鍵ごとの進み (キーのガイドの窓へ送る) */
+export function onTrialNow(f: (n: TrialNow) => void): Promise<UnlistenFn> {
+  return listen<TrialNow>("trial-now", f);
+}
+
 /** メニューなど画面の外で状態が変わったとき */
 export function onView(f: (v: MainView) => void): Promise<UnlistenFn> {
   return listen<MainView>("view", f);

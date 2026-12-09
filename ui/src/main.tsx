@@ -8,6 +8,7 @@ import { applyLook } from "./look";
 import { Main } from "./main/Main";
 import { Already } from "./screens/Already";
 import { Detail } from "./screens/detail/Detail";
+import { KeyGuide } from "./screens/KeyGuide";
 import { Placeholder } from "./screens/Placeholder";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
@@ -56,6 +57,8 @@ function screen(label: string) {
       return <Rireki key="daily" />;
     case "history":
       return <AllRireki key="history" />;
+    case "key_guide":
+      return <KeyGuide key="key_guide" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:

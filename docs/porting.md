@@ -27,7 +27,7 @@
 | `frmKidou` | 月別起動履歴 | 完了 | `src/history.rs` | 移植済み（F-07） |
 | `frmDialog` | 完了時順位・メモ入力ダイアログ | 完了（ズームは egui が掛けるので不要） | `src/dialog.rs` | 移植済み（メイン画面の中に重ねる） |
 | `frmKeikoku` | 警告ダイアログ | 完了（枠は egui::Window） | `src/app.rs` | 移植済み（メイン画面の中に重ねる） |
-| `KeyGuid` | キーのガイド | 完了 | `src/views.rs` | 未（F-08。窓の開閉だけ済み） |
+| `KeyGuid` | キーのガイド | 完了 | `src/views.rs` | 移植済み（F-08） |
 | `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` | 未（F-09） |
 | `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` | 未（F-10） |
 | `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` | 未（F-11） |
@@ -347,7 +347,9 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [x] Web 版で確認: ファイルの切り替え・↓ キーで選ぶ・種目と並び順・「?」・閉じて開き直したときの種目
 - [x] **[F-07] 月別起動履歴 (`frmKidou`)**: `ui/src/screens/history/Kidou.tsx`。開いている月は Core (`boot_month`) に持ち、開くたびに今月から (当月の空の起動ログも作る)。並び順は設定に残す
   - [x] Web 版で確認: 月の切り替え・5 つの並び順・集計
-- [ ] **[F-08] キーのガイド (`KeyGuid`)**: 練習中も開いたままにする窓。メイン画面の "trial-now" を受けて描く。フォーカスを取らず、メイン画面の下に付けて置く
+- [x] **[F-08] キーのガイド (`KeyGuid`)**: `ui/src/screens/KeyGuide.tsx`。デスクトップ版は練習中も開いたままの窓で、開いたときの中身は `views.rs` (次のキー・BS 待ち)、打鍵ごとは "trial-now" を受けて描く。フォーカスを取らず、メイン画面の y = 5040 twips に最前面で開く。Web 版は同じ `KeyBoard` をメイン画面の下に並べる
+  - [x] Web 版で確認: 計測中に次のキーが赤くなる
+  - [ ] 実機で未確認: デスクトップ版の窓の位置・フォーカス
 - [ ] **[F-09] 苦手語句練習 (`frmNigate`)**
 - [ ] **[F-10] 苦手語句設定 (`frmNigaSettei`)**
 - [ ] **[F-11] カナ別成績 (`frmRomeBetu`)**

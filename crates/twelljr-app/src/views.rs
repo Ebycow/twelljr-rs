@@ -32,6 +32,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::Daily => serde_json::to_value(rireki(c)).ok()?,
         Win::History => serde_json::to_value(all_rireki(c)).ok()?,
         Win::Sessions => serde_json::to_value(kidou(c)).ok()?,
+        Win::KeyGuide => serde_json::to_value(key_guide(c)).ok()?,
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -529,4 +530,27 @@ fn kidou(c: &Core) -> KidouView {
         months: months.iter().map(|(y, m)| format!("{:02}{:02}log", y % 100, m)).collect(),
         stats: boot_stats(&rows),
     }
+}
+
+/// キーのガイド (KeyGuid)。練習中は打鍵ごとに "trial-now" でも次のキーが届く
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyGuideView {
+    title: &'static str,
+    /// ミスした文字だけガイドする
+    miss_only: bool,
+    /// 点けるキーの文字 (計測中でなければ None)
+    next: Option<char>,
+    /// BS モードでミスして BackSpace を待っている (BS キーも点ける)
+    need_bs: bool,
+}
+
+fn key_guide(c: &Core) -> KeyGuideView {
+    use crate::state::Phase;
+    let running = c.trial.as_ref().filter(|_| c.phase == Phase::Running);
+    let need_bs = running.is_some_and(|t| t.waiting_backspace());
+    let miss_only = c.settings.key_guide_miss_only;
+    // Form_KeyPress: ミスだけガイドなら、ミスしたとき (BS 待ちを含む) だけ点ける
+    let next = running.filter(|t| !miss_only || t.cur_missed || need_bs).and_then(|t| t.next_char());
+    KeyGuideView { title: "キーのガイド", miss_only, next, need_bs }
 }

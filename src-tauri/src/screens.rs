@@ -13,13 +13,24 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, w: Win, extra: (f64, f64), zoom: f64
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let (width, height) = w.size();
-        let b = WebviewWindowBuilder::new(&app, w.label(), WebviewUrl::App("index.html".into()))
+        let mut b = WebviewWindowBuilder::new(&app, w.label(), WebviewUrl::App("index.html".into()))
             .title(w.title())
             .inner_size(width * zoom + extra.0, height * zoom + extra.1)
             .resizable(false)
             .maximizable(false)
             .minimizable(false)
             .focused(w.modal());
+        // KeyGuid.Form_Load: メイン画面と同じ左端、メイン画面のクライアント y = 5040 (Label6) の高さに、
+        // 最前面 (SetWindowPos HWND_TOPMOST) で開く。打鍵の邪魔をしないようフォーカスは取らない
+        if w == Win::KeyGuide {
+            b = b.always_on_top(true);
+            if let Some(main) = app.get_webview_window("main")
+                && let (Ok(p), Ok(sf)) = (main.inner_position(), main.scale_factor())
+            {
+                let p = p.to_logical::<f64>(sf);
+                b = b.position(p.x, p.y + 5040.0 / 15.0 * zoom);
+            }
+        }
         if let Ok(win) = b.build() {
             let _ = win.set_zoom(zoom);
             // Windows / Linux は窓ごとにメニューバーを持つ。別窓には付けない

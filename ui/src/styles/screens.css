@@ -225,3 +225,18 @@
   top: 6px;
   border-top: 4px solid #000;
 }
+
+/* キーのガイド */
+.kb-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9pt;
+  color: #000;
+  background: #f0f0f0;
+  border: 1px solid #6e6e6e;
+}
+.kb-key.hit {
+  color: #fff;
+  background: #ff0000;
+}

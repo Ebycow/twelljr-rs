@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useSession } from "../../main/session";
+import { guideOf, KeyBoard } from "../../screens/KeyGuide";
 import type { Backend } from "../types";
 import { closeScreen, currentLabel, dropFiles, invoke, menuBar, on, runMenu, start } from "./core";
 import { MenuBar, Popup, type Item } from "./Menu";
@@ -26,6 +27,9 @@ export const backend: Backend = {
 /** メイン画面のクライアントの大きさ (twips 9840×5430 / 15) と、F11 の右クリックメニューの位置 */
 const MAIN_W = 9840 / 15;
 const MAIN_H = 5430 / 15;
+/** キーのガイド (KeyGuid: 4620×1665 twips) */
+const KG_W = 4620 / 15;
+const KG_H = 1665 / 15;
 
 /** 知らせを受けて描き直す。get があれば、購読したときにも今の値を読み直す (描いてから購読するまでの知らせを落とさない) */
 function useEvent<T>(event: string, init: T, get?: () => T): [T, (v: T) => void] {
@@ -108,8 +112,12 @@ export function Shell(props: { children: ComponentChildren }) {
           </div>
         </div>
         {v?.keyGuide && !compact && label === "main" && (
-          // キーのガイド: デスクトップ版はメイン画面の下に付ける窓、Web 版はメイン画面の中に並べる (F-08 で中身を作る)
-          <div class="web-keyguide pg dim">キーのガイドは、まだ移していません。</div>
+          // キーのガイド: デスクトップ版はメイン画面の下に付ける窓、Web 版はメイン画面の下に並べる
+          <div class="web-keyguide" style={{ height: `${KG_H * zoom}px` }}>
+            <div class="screen sub key-guide" style={{ width: `${KG_W}px`, height: `${KG_H}px`, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
+              <KeyBoard {...guideOf(v.phase === "running" ? v.now : null, v.keyGuideMissOnly)} />
+            </div>
+          </div>
         )}
       </div>
       {popup}
