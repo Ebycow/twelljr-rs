@@ -113,7 +113,7 @@
 - [ ] CI で Web 版をビルドして置く
   - `vite build` と WebAssembly のビルドをして、静的なページとして置く。
   - ビルドして成果物 (`twelljr-web`) に残すところまでは `web` ジョブで済み。置き場所は「決めること」。
-- [ ] README
+- [x] README
   - Tauri 版・Web 版の起動とビルドの方法。
 - [ ] `scripts/bundle-macos.sh` を置き換える
   - egui 版の .app を作るスクリプト。`tauri build` に置き換えるか、Tauri 版に合わせて直す。
