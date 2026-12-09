@@ -77,12 +77,46 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
                 })),
             }),
         },
+        Win::Kana => kana(c),
         Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
         _ => Value::Null,
     };
     let s = &c.settings;
     let look = Look { skin: s.skin, font_set: s.font_set, zoom: s.zoom.clamp(0.9, 3.0) };
     Some(json!({ "look": look, "body": body }))
+}
+
+/// カナ別成績 (frmRomeBetu)。集計は開いたとき (とモードが変わったとき) だけ。
+/// 枠は [通常タイム, ミスロス, サンプル数]。ページと通常 / ミスの切り替えは画面側
+fn kana(c: &mut Core) -> Value {
+    use twelljr_core::kana::{KANA_N, Marks, Stats, kana_label};
+    let m = c.mode;
+    if c.kana_stats.as_ref().is_none_or(|x| x.0 != m) {
+        c.kana_stats = Some((m, Stats::from_store(&c.store, m)));
+    }
+    let Some((_, s)) = &c.kana_stats else { return Value::Null };
+    let mk = Marks::new(s);
+    let cells = |v: &[twelljr_core::kana::Cell]| v.iter().map(|x| json!([x.normal, x.loss, x.n])).collect::<Vec<_>>();
+    // 漢字は「漢　字」、ことわざは原版どおり「カナ字別成績」
+    let title = match m {
+        Mode::Kihon => "カナ別成績 〔 基本常用語 〕",
+        Mode::Katakana => "カナ別成績 〔 カタカナ語 〕",
+        Mode::Kanji => "カナ別成績 〔 漢\u{3000}字 〕",
+        Mode::Kotowaza => "カナ字別成績 〔 慣用句・ことわざ 〕",
+    };
+    json!({
+        "title": title,
+        "color": romaji_color(m),
+        "labels": (0..KANA_N).map(|i| kana_label(i, m)).collect::<Vec<_>>(),
+        "kana": cells(&s.kana),
+        "vowel": cells(&s.vowel),
+        "row": cells(&s.row),
+        "marks": {
+            "vowelFast": mk.vowel_fast, "vowelSlow": mk.vowel_slow,
+            "rowFast": mk.row_fast, "rowSlow": mk.row_slow,
+            "kanaFast": mk.kana_fast, "kanaSlow": mk.kana_slow,
+        },
+    })
 }
 
 /// データの保存先。Web 版はブラウザの IndexedDB

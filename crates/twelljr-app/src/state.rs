@@ -201,6 +201,8 @@ pub struct Core {
     pub boot_month: (i32, u32),
     /// 補足データ: 開いたときの記録詳細の記録から作る。データ取得のあとは got
     pub heavy: Option<Heavy>,
+    /// カナ別成績の集計 (開いているあいだだけ。モードが変われば作り直す)
+    pub kana_stats: Option<(twelljr_core::words::Mode, twelljr_core::kana::Stats)>,
     data_dir: PathBuf,
     shut: bool,
 }
@@ -250,6 +252,7 @@ impl Core {
             history_filter: 0,
             boot_month: (2000, 1),
             heavy: None,
+            kana_stats: None,
             data_dir,
             shut: false,
         }
@@ -687,6 +690,9 @@ impl Core {
         self.open_windows.remove(&w);
         if w == Win::Heavy {
             self.heavy = None;
+        }
+        if w == Win::Kana {
+            self.kana_stats = None;
         }
         if w == Win::Top15 {
             self.top15_from_trial = false;

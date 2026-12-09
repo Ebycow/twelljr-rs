@@ -18,6 +18,7 @@ import { Romaji } from "./screens/settings/Romaji";
 import { About } from "./screens/other/About";
 import { Reference } from "./screens/Reference";
 import { Heavy } from "./screens/Heavy";
+import { Kana } from "./screens/Kana";
 import { Settings } from "./screens/other/Settings";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
@@ -84,6 +85,8 @@ function screen(label: string) {
       return <Reference key="reference" />;
     case "heavy":
       return <Heavy key="heavy" />;
+    case "kana":
+      return <Kana key="kana" />;
     case "settings":
       return <Settings key="settings" />;
     case "sessions":
