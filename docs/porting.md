@@ -365,7 +365,9 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [x] Web 版で確認: 切り替え・保存・Esc で取り消し
 - [ ] **[F-16] 補足データ (`frmHeavy`)**
 - [ ] **[F-17] 参考指標一覧 (`frmReference`)**
-- [ ] **[F-18] その他の設定**（移植版だけ: データの保存先など。G 節）
+- [x] **[F-18] その他の設定**（移植版だけ。G 節）: `ui/src/screens/other/Settings.tsx`。ミスで中断した記録を専用に残すか (`save_miss_aborts`) とデータの保存先。デスクトップ版は「フォルダを開く」(`views::act` の "openDir")。ほかの移植版だけの設定はメニューにある
+  - [x] Web 版で確認: 切り替え・保存・開き直し
+  - [ ] 実機で未確認: 「フォルダを開く」
 - [x] **[F-19] このソフトについて**: `ui/src/screens/other/About.tsx`。版・非公式の移植であること・データの保存先 (`views::data_place`)。Enter・Space・Esc で閉じる
   - [x] Web 版で確認: ヘルプから開く・Esc で閉じる
 - [ ] **[F-20] 配布**: README、CI（Tauri のジョブ・Linux の webkit2gtk）、`scripts/` のバンドル作成、egui 版を残すかの判断

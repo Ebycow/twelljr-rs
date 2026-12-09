@@ -47,6 +47,13 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::NigateSettei => json!({ "title": w.title(), "text": format!("{}", c.settings.weak_threshold) }),
         // 移植版だけの画面: 版と、非公式の移植であること、データの保存先
         Win::About => json!({ "title": w.title(), "version": env!("CARGO_PKG_VERSION"), "dir": data_place(c) }),
+        // 移植版だけの設定: ミスで中断した記録を残すか、データの保存先 (デスクトップ版はフォルダを開ける)
+        Win::Settings => json!({
+            "title": w.title(),
+            "saveMissAborts": c.settings.save_miss_aborts,
+            "dir": data_place(c),
+            "canOpen": !cfg!(target_arch = "wasm32"),
+        }),
         Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
         _ => Value::Null,
     };
@@ -176,6 +183,17 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             c.settings.uppercase = arg["upper"].as_bool().unwrap_or(c.settings.uppercase);
             c.save_settings();
             (Effect::Close(w), Value::Null)
+        }
+        // その他の設定の OK
+        (Win::Settings, "ok") => {
+            c.settings.save_miss_aborts = arg["saveMissAborts"].as_bool().unwrap_or(c.settings.save_miss_aborts);
+            c.save_settings();
+            (Effect::Close(w), Value::Null)
+        }
+        // その他の設定の「フォルダを開く」(デスクトップ版だけ)
+        (Win::Settings, "openDir") => {
+            twelljr_core::shell::open(c.store.dir());
+            (Effect::None, Value::Null)
         }
         _ => (Effect::None, Value::Null),
     }
