@@ -5,15 +5,13 @@
 mod menu;
 mod screens;
 
-use serde::Serialize;
 use twelljr_app::menu as menu_def;
-use twelljr_app::state::{Core, Effect, MainView, TrialNow};
+use twelljr_app::state::{Core, Effect, KeyReply, MainView, Press};
 use twelljr_app::views;
 use twelljr_app::win::Win;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use twelljr_core::engine::KeyIn;
 
 /// メイン画面のクライアントの大きさ (twips 9840×5430 / 15)
 const MAIN_W: f64 = 9840.0 / 15.0;
@@ -194,30 +192,19 @@ fn go(app: AppHandle, sh: S) -> MainView {
     })
 }
 
-#[derive(Serialize)]
-struct KeyReply {
-    /// 続いているときは打鍵で変わった分だけ
-    now: Option<TrialNow>,
-    /// 終わったときは画面の全部
-    view: Option<MainView>,
-}
-
 /// 1 打鍵。ch = None は BackSpace。ms は GO からのミリ秒 (KeyboardEvent.timeStamp から測る)
 #[tauri::command]
 fn key(app: AppHandle, sh: S, ch: Option<char>, ms: f64) -> KeyReply {
-    let mut c = sh.core.lock().unwrap();
-    let k = ch.map_or(KeyIn::Backspace, KeyIn::Char);
-    let (ended, missed) = c.key(k, ms);
-    if ended {
-        drop(c);
-        return KeyReply { now: None, view: Some(run(&app, &sh, |_| Effect::None)) };
+    let press = sh.core.lock().unwrap().press(ch, ms);
+    match press {
+        Press::Ended => KeyReply { now: None, view: Some(run(&app, &sh, |_| Effect::None)) },
+        Press::Continue(now) => {
+            if let Some(n) = &now {
+                let _ = app.emit_to(Win::KeyGuide.label(), "trial-now", n);
+            }
+            KeyReply { now, view: None }
+        }
     }
-    let now = c.now_view(missed);
-    drop(c);
-    if let Some(n) = &now {
-        let _ = app.emit_to(Win::KeyGuide.label(), "trial-now", n);
-    }
-    KeyReply { now, view: None }
 }
 
 /// 計測中の時計 (400 秒を超えたら中断)。中断したら画面の全部を返す

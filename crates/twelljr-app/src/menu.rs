@@ -22,6 +22,39 @@ pub enum Item {
     Sub(String, bool, Vec<Item>),
 }
 
+/// Web 版の HTML のメニューへ送る形:
+/// 区切りは { "kind": "sep" }、項目は { kind: "act" | "check", id, text, on, key | checked }、サブメニューは { kind: "sub", text, on, items }
+impl serde::Serialize for Item {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut m = s.serialize_map(None)?;
+        match self {
+            Item::Sep => m.serialize_entry("kind", "sep")?,
+            Item::Act(id, text, on, key) => {
+                m.serialize_entry("kind", "act")?;
+                m.serialize_entry("id", id)?;
+                m.serialize_entry("text", text)?;
+                m.serialize_entry("on", on)?;
+                m.serialize_entry("key", key)?;
+            }
+            Item::Check(id, text, on, checked) => {
+                m.serialize_entry("kind", "check")?;
+                m.serialize_entry("id", id)?;
+                m.serialize_entry("text", text)?;
+                m.serialize_entry("on", on)?;
+                m.serialize_entry("checked", checked)?;
+            }
+            Item::Sub(text, on, items) => {
+                m.serialize_entry("kind", "sub")?;
+                m.serialize_entry("text", text)?;
+                m.serialize_entry("on", on)?;
+                m.serialize_entry("items", items)?;
+            }
+        }
+        m.end()
+    }
+}
+
 fn act(id: impl Into<String>, text: impl Into<String>) -> Item {
     Item::Act(id.into(), text.into(), true, None)
 }
@@ -360,5 +393,21 @@ mod tests {
     #[test]
     fn level_caption_like_original() {
         assert_eq!(level_caption("ZS"), "レベル - ZS\u{3000}(S)");
+    }
+
+    #[test]
+    fn items_to_json_for_web() {
+        let v = serde_json::to_value(vec![
+            sub("ファイル(F)", true, vec![act_on("reset", "やり直し", true, Some("Esc")), Item::Sep, check("beep:1", "音を出す(Y)", false, true)]),
+        ])
+        .unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!([{ "kind": "sub", "text": "ファイル(F)", "on": true, "items": [
+                { "kind": "act", "id": "reset", "text": "やり直し", "on": true, "key": "Esc" },
+                { "kind": "sep" },
+                { "kind": "check", "id": "beep:1", "text": "音を出す(Y)", "on": false, "checked": true },
+            ] }])
+        );
     }
 }

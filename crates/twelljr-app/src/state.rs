@@ -121,6 +121,23 @@ pub struct MainView {
     pub version: &'static str,
 }
 
+/// 打鍵の返事 (デスクトップ版の key コマンドと Web 版の key が返す形)
+#[derive(Clone, Debug, Serialize)]
+pub struct KeyReply {
+    /// 続いているときは打鍵で変わった分だけ
+    pub now: Option<TrialNow>,
+    /// 終わったときは画面の全部
+    pub view: Option<MainView>,
+}
+
+/// 1 打鍵の結果 ([`Core::press`])
+pub enum Press {
+    /// 続いている。打鍵で変わった分 (キーのガイドにも送る)
+    Continue(Option<TrialNow>),
+    /// 終わった。呼んだ側が後始末 (メニュー・別窓) をしてから画面の全部を返す
+    Ended,
+}
+
 /// 状態を変えたあとに画面の外でしてほしいこと
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
@@ -325,6 +342,13 @@ impl Core {
             self.finish_trial(Some(ms));
         }
         (ended, missed)
+    }
+
+    /// 画面から届いた 1 打鍵。ch = None は BackSpace、ms は GO からのミリ秒
+    pub fn press(&mut self, ch: Option<char>, ms: f64) -> Press {
+        let k = ch.map_or(KeyIn::Backspace, KeyIn::Char);
+        let (ended, missed) = self.key(k, ms);
+        if ended { Press::Ended } else { Press::Continue(self.now_view(missed)) }
     }
 
     /// Timer1: 400 秒を超えたら中断
