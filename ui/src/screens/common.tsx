@@ -45,6 +45,22 @@ export function localXY(e: MouseEvent, el: Element): [number, number] {
   return [(e.clientX - r.left) / sx, (e.clientY - r.top) / sy];
 }
 
+/**
+ * 幅の足りない文字を縮める (egui 版と同じく 85% まで。それでも入らない分は親で切る)。
+ * root の中の .fit (中身は <span> 1 つ) を、描くたびに測り直す
+ */
+export function useShrink(root: { current: HTMLElement | null }, min = 0.85) {
+  useLayoutEffect(() => {
+    for (const el of root.current?.querySelectorAll<HTMLElement>(".fit") ?? []) {
+      const span = el.firstElementChild as HTMLElement | null;
+      el.style.fontSize = "";
+      if (!span || !el.clientWidth) continue;
+      const r = el.clientWidth / span.offsetWidth;
+      if (r < 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * Math.max(r, min)}px`;
+    }
+  });
+}
+
 /** Frame: 彫り込みの枠。見出しは上辺の上に重ねる (座標は twips、中身は枠の左上から) */
 export function Frame(props: { l: number; t: number; w: number; h: number; caption?: string; children?: ComponentChildren }) {
   return (

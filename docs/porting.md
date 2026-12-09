@@ -20,7 +20,7 @@
 |---|---|---|---|---|
 | `frmMain` | メイン画面・メニュー・計測制御（コンパクトモード含む） | 完了（全国ランキング関連は省略） | `src/app.rs`, `src/classic.rs`, `src/compact.rs`, `src/popup.rs`, `src/engine.rs`, `src/views.rs` | 移植済み（F-01。残りは F-01 の未チェック項目） |
 | `FormD` | 記録詳細・グラフ・リプレイ | 完了 | `src/detail.rs` | 移植済み（F-02） |
-| `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` | 未（F-03） |
+| `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` | 移植済み（F-03） |
 | `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` | 未（F-04） |
 | `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` | 未（F-05） |
 | `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` | 未（F-06） |
@@ -336,7 +336,9 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - 別窓の共通の仕組みもここで作った: `twelljr-app` の `views.rs` が窓ごとに { look, body } を作り、`sync` のたびに前回と違えば "screen" イベントで送る (`screen_view` は開いたときの 1 回)。拡大率は別窓にも掛ける。ツールチップは `TipLayer`（スキンで見た目を変えられる）
   - [x] 実機で確認: 語句表示・グラフ・F4 安定度・F7 予想線・速度メーター・リプレイ（途中と終了後）・外部リプレイ（タイトル・ミスの赤・ロス/打）・クラシック / モダン・125%
   - [ ] 実機で未確認: クリック・ホバーでの強調（語句・遅いローマ字・20 打・グラフのカーソルとポップアップ・平均のダブルクリック）、ツールチップ、F5（100 位より下の記録が必要）、F6（補足データは F-16 まで仮の画面）
-- [ ] **[F-03] TOP15 (`FormT`)**
+- [x] **[F-03] TOP15 (`FormT`)**: `ui/src/screens/Top15.tsx`。表は core の `ranking::Table` から `views.rs` で文字列まで作って送り、F1 / F2 / F3 の切り替えと Timer1 のアニメーションは画面側。OK・Enter・Space で閉じ、今回の記録から開いたときは記録詳細へ入れ替える。F5 でも閉じる
+  - 別の画面の操作は `screen_act` コマンド 1 つ (`views::act`) にまとめた
+  - [x] Web 版で確認: 3 回完走して赤の行・下線・F1 / F2 / F3・Possible・OK から記録詳細
 - [ ] **[F-04] 総合成績 (`frmSougou`)**
 - [ ] **[F-05] 練習実績 (`frmRireki`)**
 - [ ] **[F-06] 日別練習履歴 (`frmAllRireki`)**

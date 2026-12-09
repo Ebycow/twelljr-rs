@@ -128,3 +128,19 @@
 .sub .center:not(.sunken) {
   justify-content: center;
 }
+
+/* 中身を枠で切る */
+.clip {
+  overflow: hidden;
+}
+
+/* TOP15 */
+.t15-col {
+  inset: 1px;
+  overflow: hidden;
+}
+.t15-cell {
+  height: 15px;
+  font-size: 11.25pt;
+  line-height: 15px;
+}

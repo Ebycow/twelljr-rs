@@ -145,6 +145,8 @@ pub enum Effect {
     Open(Win),
     /// その窓を閉じる (F5 で TOP15 を閉じるなど)
     Close(Win),
+    /// 前の窓を閉じて次の窓を開く (TOP15 の OK で記録詳細へ進むなど)。Web 版は履歴を積まずに切り替える
+    Replace(Win, Win),
     /// 右クリックメニューを F11 で開く
     ContextMenu,
     Quit,
@@ -188,6 +190,8 @@ pub struct Core {
     pub open_windows: BTreeSet<Win>,
     /// 初回起動 (settings.json がない) ならローマ字表示設定を開く
     pub first_run: bool,
+    /// 今回の記録が TOP15 に入った直後に TOP15 を開いた (g_63004A = 0)。今回の行を赤くし、OK で記録詳細へ進む
+    pub top15_from_trial: bool,
     data_dir: PathBuf,
     shut: bool,
 }
@@ -223,6 +227,7 @@ impl Core {
             rank2_keep: false,
             open_windows: BTreeSet::new(),
             first_run,
+            top15_from_trial: false,
             data_dir,
             shut: false,
         }
@@ -460,6 +465,7 @@ impl Core {
             if let Some(r) = &mut self.detail {
                 r.memo = memo;
             }
+            self.top15_from_trial = true;
             Effect::Open(Win::Top15)
         } else if self.settings.show_detail {
             Effect::Open(Win::Detail)
@@ -625,6 +631,9 @@ impl Core {
     /// 別窓が閉じた。コマンドラインの外部リプレイを開いた記録詳細なら終了する
     pub fn window_closed(&mut self, w: Win) -> Effect {
         self.open_windows.remove(&w);
+        if w == Win::Top15 {
+            self.top15_from_trial = false;
+        }
         if w == Win::Detail && std::mem::take(&mut self.external_exit) {
             return Effect::Quit;
         }
@@ -692,6 +701,16 @@ impl Core {
             return None;
         }
         Some(twelljr_core::detail::deep_rank(&self.store, r.mode, r.time?))
+    }
+
+    /// TOP15 の OK (FormT.Command1_Click): 今回の記録から開いたときは記録詳細へ進む
+    pub fn top15_ok(&mut self) -> Effect {
+        if self.top15_from_trial && self.settings.show_detail && self.detail.is_some() {
+            self.detail_kind = Kind::Auto;
+            Effect::Replace(Win::Top15, Win::Detail)
+        } else {
+            Effect::Close(Win::Top15)
+        }
     }
 
     /// 記録詳細の F6: 補足データ (frmHeavy) を開く。日別履歴が 30 日分以上・完走 100 回以上のとき

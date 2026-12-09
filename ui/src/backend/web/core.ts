@@ -111,6 +111,12 @@ function open(l: string) {
   if (label !== l) location.hash = `#/${l}`;
 }
 
+/** 別の画面 from を閉じて to を開く。履歴は積まないので、「戻る」でメイン画面に戻る */
+function replace(from: string, to: string) {
+  if (label === from) location.replace(`#/${to}`);
+  else open(to);
+}
+
 /** 今の画面を閉じて、ひとつ前の画面に戻る */
 export function closeScreen(l?: string) {
   if (label !== MAIN && (l == null || l === label)) history.back();
@@ -124,8 +130,9 @@ let screenTitle = "";
 
 /** デスクトップ版の sync と同じ: 窓を開く・閉じる、メニューバー・別の画面・タイトルを合わせる。書いたファイルを保存する */
 function after() {
-  for (const e of P(w.take_effects()) as Record<string, string | boolean>[]) {
+  for (const e of P(w.take_effects()) as Record<string, string | boolean | string[]>[]) {
     if (typeof e.open === "string") open(e.open);
+    else if (Array.isArray(e.replace)) replace(e.replace[0], e.replace[1]);
     else if (typeof e.close === "string") closeScreen(e.close);
     else if (e.contextMenu) emit("context-menu", { at: null, items: P(w.context_menu()) });
     else if (e.quit) emit("quit", null);

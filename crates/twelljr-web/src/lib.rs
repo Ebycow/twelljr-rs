@@ -28,7 +28,7 @@ extern "C" {
 
 thread_local! {
     static CORE: RefCell<Option<Core>> = const { RefCell::new(None) };
-    /// 画面側にしてほしいこと ({ open: label } / { close: label } / { contextMenu: true } / { quit: true })
+    /// 画面側にしてほしいこと ({ open: label } / { close: label } / { replace: [from, to] } / { contextMenu: true } / { quit: true })
     static EFFECTS: RefCell<Vec<serde_json::Value>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -57,6 +57,12 @@ fn apply(c: &mut Core, eff: Effect) {
             push(serde_json::json!({ "open": w.label() }));
         }
         Effect::Close(w) => push(serde_json::json!({ "close": w.label() })),
+        Effect::Replace(from, to) => {
+            if to.modal() {
+                c.window_opened(to);
+            }
+            push(serde_json::json!({ "replace": [from.label(), to.label()] }));
+        }
         Effect::ContextMenu => push(serde_json::json!({ "contextMenu": true })),
         Effect::Quit => {
             c.shut_down(None);

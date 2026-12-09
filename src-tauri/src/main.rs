@@ -127,6 +127,10 @@ fn apply(app: &AppHandle, sh: &Shared, eff: Effect) {
             screens::open(app, w, *sh.extra.lock().unwrap(), z);
         }
         Effect::Close(w) => screens::close(app, w),
+        Effect::Replace(from, to) => {
+            apply(app, sh, Effect::Open(to));
+            screens::close(app, from);
+        }
         Effect::ContextMenu => {
             // F11 なら流れる文字の枠のあたり (元は通常モードは Label1(0)、コンパクトモードは Picture1 の左上)
             let compact = sh.core.lock().unwrap().settings.compact;
