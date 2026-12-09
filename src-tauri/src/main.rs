@@ -276,25 +276,17 @@ fn screen_view(sh: S, window: tauri::WebviewWindow) -> Option<serde_json::Value>
     Some(v)
 }
 
-/// 記録詳細の F1 / F3 / F4 (what = "view" / "perKey" / "stability")
+/// 別の画面での操作 (twelljr-app views::act)。画面へ返す値を返す
 #[tauri::command]
-fn detail_toggle(app: AppHandle, sh: S, what: String) {
+fn screen_act(app: AppHandle, sh: S, window: tauri::WebviewWindow, what: String, arg: Option<serde_json::Value>) -> serde_json::Value {
+    let Some(w) = Win::from_label(window.label()) else { return serde_json::Value::Null };
+    let mut out = serde_json::Value::Null;
     run_emit(&app, &sh, |c| {
-        c.detail_toggle(&what);
-        Effect::None
+        let (eff, v) = views::act(c, w, &what, &arg.unwrap_or_default());
+        out = v;
+        eff
     });
-}
-
-/// 記録詳細の F5: 100 位より下の順位
-#[tauri::command]
-fn detail_deep_rank(sh: S) -> Option<twelljr_core::detail::DeepRank> {
-    sh.core.lock().unwrap().detail_deep_rank()
-}
-
-/// 記録詳細の F6: 補足データ
-#[tauri::command]
-fn detail_heavy(app: AppHandle, sh: S) {
-    run_emit(&app, &sh, |c| c.detail_heavy());
+    out
 }
 
 /// 確認用 (TWELLJR_AUTOTYPE=ミリ秒): 計測中に正しいキーをその間隔で自動で打つ
@@ -326,9 +318,7 @@ fn main() {
             context_menu,
             fit_window,
             screen_view,
-            detail_toggle,
-            detail_deep_rank,
-            detail_heavy,
+            screen_act,
             autotype_ms,
             exit_app
         ])

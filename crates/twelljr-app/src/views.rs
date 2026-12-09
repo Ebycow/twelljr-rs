@@ -2,9 +2,11 @@
 //!
 //! 送る形は { look, body }。look はどの窓にも共通の見た目 (スキン・フォント・拡大率)、body は画面ごと。
 //! 状態が変わるたびに main.rs の sync が作り直し、前に送ったものと違うときだけ送る。
+//!
+//! 別の画面での操作は [`act`] が受ける (デスクトップ版・Web 版の screen_act コマンド)。
 
 use crate::win::Win;
-use crate::state::{Core, romaji_color};
+use crate::state::{Core, Effect, romaji_color};
 use serde::Serialize;
 use serde_json::{Value, json};
 use twelljr_core::detail::{Data, Kind};
@@ -29,6 +31,24 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
     let s = &c.settings;
     let look = Look { skin: s.skin, font_set: s.font_set, zoom: s.zoom.clamp(0.9, 3.0) };
     Some(json!({ "look": look, "body": body }))
+}
+
+/// 別の画面での操作。what は操作の名前、arg はその引数 (なければ null)。
+/// 状態を変えたあとにしてほしいことと、画面へ返す値 (なければ null) を返す
+pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
+    let _ = arg;
+    match (w, what) {
+        // 記録詳細の F1 / F3 / F4
+        (Win::Detail, "view" | "perKey" | "stability") => {
+            c.detail_toggle(what);
+            (Effect::None, Value::Null)
+        }
+        // 記録詳細の F5: 100 位より下の順位
+        (Win::Detail, "deepRank") => (Effect::None, serde_json::to_value(c.detail_deep_rank()).unwrap_or_default()),
+        // 記録詳細の F6: 補足データ
+        (Win::Detail, "heavy") => (c.detail_heavy(), Value::Null),
+        _ => (Effect::None, Value::Null),
+    }
 }
 
 /// 記録詳細 (FormD)

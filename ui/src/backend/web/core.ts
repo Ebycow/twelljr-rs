@@ -215,12 +215,12 @@ export function invoke(cmd: string, a: Args = {}): unknown {
       if (screenTitle) document.title = screenTitle;
       return v;
     }
-    case "detail_toggle":
-      return emitView(w.detail_toggle(a.what as string));
-    case "detail_deep_rank":
-      return P(w.detail_deep_rank());
-    case "detail_heavy":
-      return emitView(w.detail_heavy());
+    case "screen_act": {
+      const r = P(w.screen_act(label, a.what as string, JSON.stringify(a.arg ?? null)));
+      after();
+      emit("view", r.view);
+      return r.out;
+    }
     case "autotype_ms": {
       // 確認用: ?autotype=60 で、計測中に正しいキーを 60ms ごとに自動で打つ (デスクトップ版の TWELLJR_AUTOTYPE)
       const v = Number(new URLSearchParams(location.search).get("autotype"));

@@ -234,22 +234,16 @@ pub fn window_closed(label: &str) -> String {
     run(|c| c.window_closed(w))
 }
 
+/// 別の画面での操作 (twelljr-app views::act)。arg は JSON。{ view: メイン画面, out: 画面へ返す値 } を返す
 #[wasm_bindgen]
-pub fn detail_toggle(what: &str) -> String {
-    run(|c| {
-        c.detail_toggle(what);
-        Effect::None
+pub fn screen_act(label: &str, what: &str, arg: &str) -> String {
+    let Some(w) = Win::from_label(label) else { return format!("{{\"view\":{},\"out\":null}}", main_view()) };
+    let arg: serde_json::Value = serde_json::from_str(arg).unwrap_or_default();
+    with(|c| {
+        let (eff, out) = views::act(c, w, what, &arg);
+        apply(c, eff);
+        json(&serde_json::json!({ "view": c.view(), "out": out }))
     })
-}
-
-#[wasm_bindgen]
-pub fn detail_deep_rank() -> String {
-    with(|c| json(&c.detail_deep_rank()))
-}
-
-#[wasm_bindgen]
-pub fn detail_heavy() -> String {
-    run(|c| c.detail_heavy())
 }
 
 /// 外部リプレイ (Dtld*.log) のドロップ。複数なら「参照できるファイルはひとつだけです。」。

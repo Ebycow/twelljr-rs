@@ -24,9 +24,7 @@ declare module "twelljr-wasm" {
   export function screen_view(label: string): string;
   export function window_opened(label: string): void;
   export function window_closed(label: string): string;
-  export function detail_toggle(what: string): string;
-  export function detail_deep_rank(): string;
-  export function detail_heavy(): string;
+  export function screen_act(label: string, what: string, arg: string): string;
   export function open_files(files: [string, Uint8Array, number][]): string;
   export function shut_down(): void;
 }

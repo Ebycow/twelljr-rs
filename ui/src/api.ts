@@ -86,6 +86,9 @@ export interface KeyReply {
   view: MainView | null;
 }
 
+/** この画面での操作 (twelljr-app views::act)。what は操作の名前。画面へ返す値を返す */
+const act = <T = null>(what: string, arg?: unknown) => invoke<T>("screen_act", { what, arg: arg ?? null });
+
 export const api = {
   mainView: () => invoke<MainView>("main_view"),
   start: () => invoke<MainView>("start"),
@@ -106,9 +109,10 @@ export const api = {
   // 別窓
   /** この窓の今の中身 (src-tauri/src/views.rs) */
   screenView: <T>() => invoke<Screen<T> | null>("screen_view"),
-  detailToggle: (what: "view" | "perKey" | "stability") => invoke<void>("detail_toggle", { what }),
-  detailDeepRank: () => invoke<DeepRank | null>("detail_deep_rank"),
-  detailHeavy: () => invoke<void>("detail_heavy"),
+  act,
+  detailToggle: (what: "view" | "perKey" | "stability") => act(what),
+  detailDeepRank: () => act<DeepRank | null>("deepRank"),
+  detailHeavy: () => act("heavy"),
 };
 
 /** どの別窓にも共通の見た目 */
