@@ -38,9 +38,11 @@ html.web.skin-classic body {
   position: relative;
   overflow: hidden;
 }
-/* 画面は拡大前の大きさで描き、transform で拡大する。position: fixed の子 (ダイアログの覆いなど) はこの中に収まる */
+/* 画面は拡大前の大きさで描き、transform で拡大する。position: fixed の子 (ダイアログの覆いなど) はこの中に収まる。
+   拡大しないとき (transform なし) も収まるよう、contain: layout で fixed の基準にする */
 .web-zoom {
   position: absolute;
+  contain: layout;
   left: 0;
   top: 0;
   width: max-content;
