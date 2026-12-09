@@ -31,6 +31,14 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, w: Win, extra: (f64, f64), zoom: f64
                 b = b.position(p.x, p.y + 5040.0 / 15.0 * zoom);
             }
         }
+        // frmReference.Form_Load: メイン画面の中央に置く
+        if w == Win::Reference
+            && let Some(main) = app.get_webview_window("main")
+            && let (Ok(p), Ok(sz), Ok(sf)) = (main.inner_position(), main.inner_size(), main.scale_factor())
+        {
+            let (p, sz) = (p.to_logical::<f64>(sf), sz.to_logical::<f64>(sf));
+            b = b.position(p.x + (sz.width - width * zoom) / 2.0, p.y + (sz.height - height * zoom) / 2.0);
+        }
         if let Ok(win) = b.build() {
             let _ = win.set_zoom(zoom);
             // Windows / Linux は窓ごとにメニューバーを持つ。別窓には付けない

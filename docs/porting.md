@@ -37,7 +37,7 @@
 | `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-15） |
 | `frmDialog2` | コンパクトモード完了ダイアログ | 完了 | `src/compact.rs` | 移植済み（メイン画面の中に重ねる） |
 | `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | 完了（キャッシュなし） | `src/heavy.rs` | 未（F-16） |
-| `frmReference` | 参考指標一覧（frmMain `F12`） | 完了 | `src/reference.rs` | 未（F-17） |
+| `frmReference` | 参考指標一覧（frmMain `F12`） | 完了 | `src/reference.rs` | 移植済み（F-17） |
 | `frmWebrkg` | 全国ランキング閲覧（`Ctrl+Z`） | 省略（未実装） | — | 省略 |
 | `frmLoad` | 全国ランキング読込プログレス | 省略（未実装） | — | 省略 |
 | `FormSoufu` | ネットランキング記録送付（`F9`） | 省略（未実装） | — | 省略 |
@@ -364,7 +364,9 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
 - [x] **[F-15] 経過タイム等表示設定 (`frmKeikaTime`)**: `ui/src/screens/settings/Keika.tsx`。配置は原版の forms.txt のまま
   - [x] Web 版で確認: 切り替え・保存・Esc で取り消し
 - [ ] **[F-16] 補足データ (`frmHeavy`)**
-- [ ] **[F-17] 参考指標一覧 (`frmReference`)**
+- [x] **[F-17] 参考指標一覧 (`frmReference`)**: `ui/src/screens/Reference.tsx`。計算は core の `reference::Reference`、タイトルは「Reference 〔 モード 〕」。Label1 のツールチップ、Enter・Space で閉じる。デスクトップ版はメイン画面の中央に開く
+  - [x] Web 版で確認: F12 で開く・下線と灰色・ツールチップ・Space で閉じる
+  - [ ] 実機で未確認: デスクトップ版の窓の位置
 - [x] **[F-18] その他の設定**（移植版だけ。G 節）: `ui/src/screens/other/Settings.tsx`。ミスで中断した記録を専用に残すか (`save_miss_aborts`) とデータの保存先。デスクトップ版は「フォルダを開く」(`views::act` の "openDir")。ほかの移植版だけの設定はメニューにある
   - [x] Web 版で確認: 切り替え・保存・開き直し
   - [ ] 実機で未確認: 「フォルダを開く」

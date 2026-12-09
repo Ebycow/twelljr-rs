@@ -302,3 +302,10 @@
   -webkit-user-select: text;
   cursor: text;
 }
+/* Line (黒の 1px 線) */
+.bline {
+  background: #000;
+}
+.skin-modern .bline {
+  background: var(--line);
+}

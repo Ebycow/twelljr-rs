@@ -16,6 +16,7 @@ import { Miss } from "./screens/settings/Miss";
 import { NigaSettei } from "./screens/settings/NigaSettei";
 import { Romaji } from "./screens/settings/Romaji";
 import { About } from "./screens/other/About";
+import { Reference } from "./screens/Reference";
 import { Settings } from "./screens/other/Settings";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
@@ -78,6 +79,8 @@ function screen(label: string) {
       return <Romaji key="romaji" />;
     case "about":
       return <About key="about" />;
+    case "reference":
+      return <Reference key="reference" />;
     case "settings":
       return <Settings key="settings" />;
     case "sessions":

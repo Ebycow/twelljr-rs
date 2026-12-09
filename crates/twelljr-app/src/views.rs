@@ -54,6 +54,16 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
             "dir": data_place(c),
             "canOpen": !cfg!(target_arch = "wasm32"),
         }),
+        // 参考指標一覧 (frmReference)。開いたあとに開けない状態になったら中身なし
+        Win::Reference => match twelljr_core::reference::Reference::new(&c.store, c.mode) {
+            None => Value::Null,
+            Some(r) => json!({
+                "title": format!("Reference 〔 {} 〕", c.mode.label()),
+                "first10": stats::vb_fixed(r.first10, 3),
+                "rows": r.rows,
+                "place": r.place,
+            }),
+        },
         Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
         _ => Value::Null,
     };
