@@ -1,0 +1,22 @@
+[package]
+name = "twelljr-tauri"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "TypeWell 国語R (ver2.2.3) の Rust クロスプラットフォーム移植 (Tauri 版)"
+
+[[bin]]
+name = "twelljr-tauri"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+twelljr-core.workspace = true
+twelljr-app.workspace = true
+tauri = { version = "2", features = [] }
+serde.workspace = true
+serde_json.workspace = true
+rand.workspace = true
+chrono.workspace = true

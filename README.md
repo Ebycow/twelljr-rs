@@ -1,6 +1,11 @@
 # TWellJR for Rust (Rust 版タイプウェル国語Ｒ)
 
-タイプウェル国語Ｒ ver2.2.3 (TWellJR.exe, VB6 / P-code) を Rust + eframe/egui で作り直したクロスプラットフォーム版です (macOS / Windows / Linux)。
+タイプウェル国語Ｒ ver2.2.3 (TWellJR.exe, VB6 / P-code) を Rust で作り直したクロスプラットフォーム版です (macOS / Windows / Linux)。
+画面は 3 通りあり、判定・記録・集計は共通です。
+
+* **egui 版** (`crates/twelljr-egui`): Rust だけで動くデスクトップ版
+* **Tauri 版** (`src-tauri` + `ui`): 画面を Web の技術 (Preact) で描くデスクトップ版。別の画面は OS の窓で開く
+* **Web 版** (`crates/twelljr-web` + `ui`): ブラウザで動く版。判定は WebAssembly。<https://ebycow.github.io/twelljr-rs/> で公開
 本家の全国ランキング機能は配信終了に伴い省いています。（場合によって作成予定）
 
 > [!IMPORTANT]
@@ -8,6 +13,8 @@
 > 氏の確認や承認を受けたものではありません。このソフトについて原作者へ問い合わせないでください。
 
 ## ビルドと起動
+
+### egui 版
 
 ```sh
 cargo run --release            # そのまま起動
@@ -21,6 +28,30 @@ cargo test -- --ignored        # 全語 × ローマ字設定 288 通りの受�
 
 記録はユーザーのデータフォルダ (macOS: `~/Library/Application Support/TWellJR`) に JSON で保存します。
 実行ファイルの隣に `TWellJR-data` フォルダを作ると、そちらを使います (ポータブル運用)。
+
+### Tauri 版・Web 版
+
+Node.js (LTS) が要ります。Linux の Tauri 版は WebKitGTK (`libwebkit2gtk-4.1-dev` など) も要ります。
+
+```sh
+npm ci                   # 画面の依存 (初回だけ)
+npm run tauri dev        # Tauri 版を開発用に起動 (画面は http://localhost:1420)
+npm run tauri build      # Tauri 版の配布物を作る
+```
+
+Web 版は WebAssembly のターゲットと、Cargo.lock の wasm-bindgen と同じ版の CLI が要ります。
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130
+npm run dev:web          # Web 版を http://localhost:1421 で起動
+npm run build:web        # 静的なページを ui/dist-web に作る (どこに置いても動く)
+```
+
+main に入ると GitHub Actions (`.github/workflows/pages.yml`) が Web 版をビルドして GitHub Pages に置きます。
+
+Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記録はブラウザの中 (IndexedDB) に保存します。
+移植の進み具合は [docs/tauri-roadmap.md](docs/tauri-roadmap.md) にあります。
 
 ## 使うときの注意 (原版の ReadMe より)
 

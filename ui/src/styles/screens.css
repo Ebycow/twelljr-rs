@@ -1,0 +1,337 @@
+/* 別窓に共通の部品 (screens/common.tsx) と、画面ごとの色 */
+
+:root {
+  /* 記録詳細 (FormD) の色。元ソフトの VB の色 (&H00BBGGRR) から */
+  --d-fast: #c7e1fe;
+  --d-slow: #fed7f0;
+  --d-pick: #ffffc0;
+  --d-sep: #e0e0e0;
+  --d-red: #ff0000;
+  --d-blue: #0000ff;
+  --d-navy: #000080;
+  --d-maroon: #800000;
+  --d-front: #8080ff;
+  --d-back: #ff00ff;
+  --frame-cap: #000040;
+}
+
+.s9 {
+  font-size: 9pt;
+}
+.blue {
+  color: var(--d-blue);
+}
+.navy2 {
+  color: var(--d-navy);
+}
+.maroon {
+  color: var(--d-maroon);
+}
+.layer {
+  position: absolute;
+}
+
+/* Frame: 彫り込みの枠。上辺は見出しの高さの中央 (6px 下) */
+.frame-line {
+  left: 0;
+  top: 6px;
+  right: 0;
+  bottom: 0;
+}
+.frame-cap {
+  left: 7px;
+  top: -1px;
+  padding: 0 2px 0 1px;
+  font-size: 9pt;
+  line-height: 14px;
+  color: var(--frame-cap);
+  background: var(--face);
+  white-space: nowrap;
+}
+.wline {
+  height: 1px;
+}
+.skin-classic .frame-line {
+  border: 1px solid #a0a0a0;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    1px 1px 0 #fff;
+}
+.skin-classic .wline {
+  background: #fff;
+}
+.skin-modern .frame-line {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.skin-modern .wline {
+  background: var(--line);
+}
+
+/* 数値の欄 */
+.num {
+  font-size: 9pt;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ツールチップ */
+/* 画面 (.screen) の左上からの位置。Web 版は画面がページの中にあるので fixed にしない */
+.screen .tip {
+  position: absolute;
+  z-index: 100;
+  padding: 2px 5px;
+  font-family: var(--ui-font);
+  font-size: 11px;
+  white-space: pre;
+  pointer-events: none;
+  color: #000;
+  background: #ffffe1;
+  border: 1px solid #000;
+}
+.skin-modern .screen .tip {
+  background: #fff;
+  border-color: var(--line);
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+}
+
+/* 記録詳細 */
+.d-rule {
+  height: 1px;
+  background: #000;
+}
+.graph-in {
+  overflow: hidden;
+}
+.graph-pop {
+  background: #fff;
+  border: 1px solid #000;
+}
+.meter-peak {
+  background: #fff;
+  border: 1px solid #000;
+  line-height: 12px;
+}
+
+/* 別窓の文字は折り返さない。元のフォントより幅の広い書体で入りきらないときは、
+   右寄せは左へ、中央寄せは両側へはみ出させる (元の配置の右端・中心をずらさない) */
+.sub div:not(.pre) {
+  white-space: nowrap;
+}
+.sub .right:not(.sunken),
+.sub .center:not(.sunken) {
+  display: flex;
+}
+.sub .right:not(.sunken) {
+  justify-content: flex-end;
+}
+.sub .center:not(.sunken) {
+  justify-content: center;
+}
+
+/* 中身を枠で切る */
+.clip {
+  overflow: hidden;
+}
+
+/* TOP15 */
+.t15-col {
+  inset: 1px;
+  overflow: hidden;
+}
+.t15-cell {
+  height: 15px;
+  font-size: 11.25pt;
+  line-height: 15px;
+}
+
+/* 総合成績 */
+.so-over {
+  height: 12px;
+  background: var(--face);
+}
+.so-disabled {
+  color: #a0a0a0;
+  text-shadow: 1px 1px 0 #fff;
+}
+.sub div.so-wrap {
+  white-space: normal;
+}
+
+/* 履歴の画面 (screens/history/parts.tsx) */
+.pic-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.pic-btn svg {
+  flex: none;
+}
+.pic-btn:not(:disabled):active svg {
+  transform: translate(1px, 1px);
+}
+.listbox {
+  overflow: hidden;
+}
+.lb-area {
+  left: 1px;
+  top: 1px;
+  overflow: hidden;
+}
+.lb-row {
+  left: 0;
+  right: 0;
+  padding-left: 1px;
+  color: #000;
+}
+.lb-row.sel {
+  background: var(--accent);
+  color: #fff;
+}
+.lb-row.focus {
+  outline: 1px dotted #000;
+  outline-offset: -1px;
+}
+.lb-sb {
+  right: 1px;
+  top: 1px;
+  width: 16px;
+  background: #e0e0e0;
+}
+.lb-track {
+  left: 0;
+  width: 16px;
+}
+.lb-arrow,
+.lb-thumb {
+  width: 16px;
+}
+.lb-arrow {
+  height: 16px;
+}
+.lb-arrow::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+}
+.lb-arrow.up::after {
+  top: 5px;
+  border-bottom: 4px solid #000;
+}
+.lb-arrow.down::after {
+  top: 6px;
+  border-top: 4px solid #000;
+}
+
+/* キーのガイド */
+.kb-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9pt;
+  color: #000;
+  background: #f0f0f0;
+  border: 1px solid #6e6e6e;
+}
+.kb-key.hit {
+  color: #fff;
+  background: #ff0000;
+}
+
+/* 設定ダイアログ (screens/settings/parts.tsx) */
+.screen .tb {
+  font-size: 9pt;
+  padding: 0 3px;
+  margin: 0;
+  color: #000;
+  background: #fff;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.skin-classic .screen .tb {
+  border: 1px solid;
+  border-color: #a0a0a0 #fff #fff #a0a0a0;
+  box-shadow: inset 1px 1px 0 #696969;
+}
+.skin-modern .screen .tb {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.skin-modern .screen .tb:focus {
+  border-color: var(--accent);
+}
+.choice {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9pt;
+  white-space: nowrap;
+}
+.screen .choice input {
+  position: static;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.sub div.wrap {
+  white-space: normal;
+}
+.ind-sample {
+  border: 1px solid #808080;
+}
+/* 使えない OptionButton (Enabled = False): 灰色の文字 */
+.choice.off {
+  color: #a0a0a0;
+}
+.skin-classic .choice.off span {
+  text-shadow: 1px 1px 0 #fff;
+}
+/* Shape1 (BorderWidth 2 の黒枠) */
+.shape-box {
+  border: 2px solid #000;
+}
+/* 選んでコピーできる文字 (データの保存先など) */
+.screen .sel {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+/* Line (黒の 1px 線) */
+.bline {
+  background: #000;
+}
+.skin-modern .bline {
+  background: var(--line);
+}
+/* BorderStyle = 1・Appearance = 0 のラベル (平らな 1px の枠・白地) */
+.flat {
+  background: #fff;
+}
+.flat > span {
+  position: absolute;
+  inset: 0 2px 0 1px;
+  display: flex;
+  align-items: center;
+  font-size: 9pt;
+}
+.skin-classic .flat,
+.skin-classic .heavy-bar {
+  border: 1px solid #000;
+}
+.skin-modern .flat,
+.skin-modern .heavy-bar {
+  border: 1px solid var(--line);
+}
+/* Line (灰色の 1px 線。BorderColor = ボタンの影の色) */
+.gline {
+  background: #808080;
+}
+.skin-modern .gline {
+  background: var(--line);
+}

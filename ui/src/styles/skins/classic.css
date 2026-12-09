@@ -1,0 +1,83 @@
+/* クラシック: 元ソフトどおりの 3D 枠と原色 */
+
+:root.skin-classic {
+  --face: #f0f0f0;
+  --line: #a0a0a0;
+  --btn-line: #696969;
+  --accent: #3399ff;
+  --radius: 0px;
+  --red: #ff0000;
+  --ahead: #0000ff;
+  --behind: #ffff0f;
+  --typed-kana: #c0c0c0;
+  --typed-romaji: #808080;
+  --unreach: #808080;
+  --blue-word: #0000c0;
+  --ink-text: #000;
+  --kana-rule: #e8e8e8;
+  --cur-line: #000;
+}
+
+/* BorderStyle=1 の凹み枠 */
+.skin-classic .sunken {
+  border: 1px solid;
+  border-color: #a0a0a0 #fff #fff #a0a0a0;
+  box-shadow: inset 1px 1px 0 #696969;
+}
+/* 2 本線の彫り込み */
+.skin-classic .etched {
+  border-top: 1px solid #a0a0a0;
+  border-bottom: 1px solid #fff;
+  height: 2px !important;
+}
+/* かな欄は上下の黒線 (Line) */
+.skin-classic .kana-card {
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+}
+.skin-classic .btn {
+  background: var(--face);
+  border: 1px solid;
+  border-color: #fff #696969 #696969 #fff;
+  box-shadow: inset -1px -1px 0 #a0a0a0;
+  border-radius: 0;
+}
+.skin-classic .btn:not(:disabled):active {
+  border-color: #696969 #fff #fff #696969;
+  box-shadow: inset 1px 1px 0 #a0a0a0;
+}
+.skin-classic .btn.default {
+  outline: 1px solid #000;
+  outline-offset: -1px;
+}
+.skin-classic .screen > .ind {
+  background: var(--face);
+  border: 1px solid #6e6e6e;
+}
+.skin-classic .screen > .ind.ahead {
+  background: var(--ahead);
+}
+.skin-classic .screen > .ind.behind {
+  background: var(--behind);
+}
+.skin-classic .screen > .ind.late {
+  background: var(--red);
+}
+.skin-classic .dlg {
+  border: 1px solid;
+  border-color: #fff #404040 #404040 #fff;
+  box-shadow: 1px 1px 0 #000;
+}
+.skin-classic .dlg-title {
+  background: linear-gradient(90deg, #0a246a, #a6caf0);
+  color: #fff;
+  font-weight: 700;
+}
+.skin-classic .group {
+  border: 2px groove #f0f0f0;
+}
+.skin-classic input.memo {
+  border: 1px solid;
+  border-color: #a0a0a0 #fff #fff #a0a0a0;
+  box-shadow: inset 1px 1px 0 #696969;
+}

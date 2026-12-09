@@ -1,0 +1,26 @@
+{
+  "name": "twelljr-tauri",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "TWellJR (タイプウェル国語Ｒ 移植) の Tauri 版・Web 版の画面",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "wasm": "cargo build -p twelljr-web --target wasm32-unknown-unknown --release && wasm-bindgen --target web --out-dir ui/wasm target/wasm32-unknown-unknown/release/twelljr_web.wasm",
+    "dev:web": "npm run wasm && vite --mode web",
+    "build:web": "npm run wasm && tsc --noEmit && vite build --mode web",
+    "preview:web": "vite preview --mode web --port 1421"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@tauri-apps/cli": "^2.13.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
