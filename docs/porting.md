@@ -36,7 +36,7 @@
 | `frmMiss` | ミス制限設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-14） |
 | `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-15） |
 | `frmDialog2` | コンパクトモード完了ダイアログ | 完了 | `src/compact.rs` | 移植済み（メイン画面の中に重ねる） |
-| `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | 完了（キャッシュなし） | `src/heavy.rs` | 未（F-16） |
+| `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | 完了（キャッシュなし） | `src/heavy.rs` | 移植済み（F-16） |
 | `frmReference` | 参考指標一覧（frmMain `F12`） | 完了 | `src/reference.rs` | 移植済み（F-17） |
 | `frmWebrkg` | 全国ランキング閲覧（`Ctrl+Z`） | 省略（未実装） | — | 省略 |
 | `frmLoad` | 全国ランキング読込プログレス | 省略（未実装） | — | 省略 |
@@ -335,7 +335,7 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
 - [x] **[F-02] 記録詳細 (`FormD`)**: `ui/src/screens/detail/`。集計は core の `detail::Data` をそのまま送り、グラフ (Picture2) は canvas、それ以外は twips の絶対配置。キー R / F1 / F3 / F4 / F5 / F6 / F7 / Enter・Space。表示の設定 (F1 / F3 / F4) は設定に残す
   - 別窓の共通の仕組みもここで作った: `twelljr-app` の `views.rs` が窓ごとに { look, body } を作り、`sync` のたびに前回と違えば "screen" イベントで送る (`screen_view` は開いたときの 1 回)。拡大率は別窓にも掛ける。ツールチップは `TipLayer`（スキンで見た目を変えられる）
   - [x] 実機で確認: 語句表示・グラフ・F4 安定度・F7 予想線・速度メーター・リプレイ（途中と終了後）・外部リプレイ（タイトル・ミスの赤・ロス/打）・クラシック / モダン・125%
-  - [ ] 実機で未確認: クリック・ホバーでの強調（語句・遅いローマ字・20 打・グラフのカーソルとポップアップ・平均のダブルクリック）、ツールチップ、F5（100 位より下の記録が必要）、F6（補足データは F-16 まで仮の画面）
+  - [ ] 実機で未確認: クリック・ホバーでの強調（語句・遅いローマ字・20 打・グラフのカーソルとポップアップ・平均のダブルクリック）、ツールチップ、F5（100 位より下の記録が必要）、F6（補足データ）
 - [x] **[F-03] TOP15 (`FormT`)**: `ui/src/screens/Top15.tsx`。表は core の `ranking::Table` から `views.rs` で文字列まで作って送り、F1 / F2 / F3 の切り替えと Timer1 のアニメーションは画面側。OK・Enter・Space で閉じ、今回の記録から開いたときは記録詳細へ入れ替える。F5 でも閉じる
   - 別の画面の操作は `screen_act` コマンド 1 つ (`views::act`) にまとめた
   - [x] Web 版で確認: 3 回完走して赤の行・下線・F1 / F2 / F3・Possible・OK から記録詳細
@@ -363,7 +363,8 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [x] Web 版で確認: 範囲外のエラー・保存・開き直し
 - [x] **[F-15] 経過タイム等表示設定 (`frmKeikaTime`)**: `ui/src/screens/settings/Keika.tsx`。配置は原版の forms.txt のまま
   - [x] Web 版で確認: 切り替え・保存・Esc で取り消し
-- [ ] **[F-16] 補足データ (`frmHeavy`)**
+- [x] **[F-16] 補足データ (`frmHeavy`)**: `ui/src/screens/Heavy.tsx`。開いたときの記録詳細の記録と、データ取得の結果は Core (`heavy`) に持つ (core の `heavy::Left` / `Got`)。画面へは一覧を除いて送る。1〜9・0 キーで右側を切り替え、Enter・Space はデータ取得 (取得後は閉じる)、Esc で閉じる
+  - [x] Web 版で確認: F6 で開く・データ取得・0 キー (☆ ②〜⑦ ●)・2 キー・Esc で記録詳細へ戻る
 - [x] **[F-17] 参考指標一覧 (`frmReference`)**: `ui/src/screens/Reference.tsx`。計算は core の `reference::Reference`、タイトルは「Reference 〔 モード 〕」。Label1 のツールチップ、Enter・Space で閉じる。デスクトップ版はメイン画面の中央に開く
   - [x] Web 版で確認: F12 で開く・下線と灰色・ツールチップ・Space で閉じる
   - [ ] 実機で未確認: デスクトップ版の窓の位置

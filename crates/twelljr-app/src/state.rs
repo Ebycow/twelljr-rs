@@ -199,8 +199,18 @@ pub struct Core {
     pub history_filter: usize,
     /// 月別起動履歴で開いている月 (年, 月)。開くたびに今月から
     pub boot_month: (i32, u32),
+    /// 補足データ: 開いたときの記録詳細の記録から作る。データ取得のあとは got
+    pub heavy: Option<Heavy>,
     data_dir: PathBuf,
     shut: bool,
+}
+
+/// 補足データ (frmHeavy) の中身
+pub struct Heavy {
+    pub title: String,
+    pub mode: twelljr_core::words::Mode,
+    pub left: twelljr_core::heavy::Left,
+    pub got: Option<twelljr_core::heavy::Got>,
 }
 
 impl Core {
@@ -239,6 +249,7 @@ impl Core {
             history: None,
             history_filter: 0,
             boot_month: (2000, 1),
+            heavy: None,
             data_dir,
             shut: false,
         }
@@ -658,6 +669,15 @@ impl Core {
                 }
                 self.boot_month = twelljr_core::history::boot_months(&self.store, today)[0];
             }
+            // frmHeavy.Form_Load: 記録詳細の記録の左側だけ。データ取得は押してから
+            Win::Heavy => {
+                self.heavy = self.detail.as_ref().map(|r| Heavy {
+                    title: format!("{} 補足データ", self.detail_kind.title(r.mode)),
+                    mode: r.mode,
+                    left: twelljr_core::heavy::Left::new(r),
+                    got: None,
+                });
+            }
             _ => {}
         }
     }
@@ -665,6 +685,9 @@ impl Core {
     /// 別窓が閉じた。コマンドラインの外部リプレイを開いた記録詳細なら終了する
     pub fn window_closed(&mut self, w: Win) -> Effect {
         self.open_windows.remove(&w);
+        if w == Win::Heavy {
+            self.heavy = None;
+        }
         if w == Win::Top15 {
             self.top15_from_trial = false;
         }
@@ -751,6 +774,25 @@ impl Core {
             Effect::Replace(Win::Top15, Win::Detail)
         } else {
             Effect::Close(Win::Top15)
+        }
+    }
+
+    /// 補足データの「データ取得」(Command1_Click): 全完走記録を集める
+    pub fn heavy_fetch(&mut self) {
+        use twelljr_core::heavy::{Got, Lists};
+        if let Some(h) = &mut self.heavy
+            && h.got.is_none()
+        {
+            h.got = Some(Got::new(&h.left, Lists::new(&self.store, h.mode)));
+        }
+    }
+
+    /// 補足データの数字キー (Form_KeyDown): 右側を N 位 (0〜8) か上位 99 の平均 (99) にする
+    pub fn heavy_compare(&mut self, n: usize) {
+        if let Some(g) = self.heavy.as_mut().and_then(|h| h.got.as_mut())
+            && (n < 9 || n == 99)
+        {
+            g.compare(n, false);
         }
     }
 

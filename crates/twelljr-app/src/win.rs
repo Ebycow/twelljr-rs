@@ -126,7 +126,7 @@ impl Win {
     pub fn size(self) -> (f64, f64) {
         match self {
             Win::Detail | Win::Top15 | Win::Daily | Win::Romaji => (9840.0 / 15.0, 5715.0 / 15.0),
-            Win::History | Win::Sessions => (9840.0 / 15.0, 5760.0 / 15.0),
+            Win::History | Win::Sessions | Win::Heavy => (9840.0 / 15.0, 5760.0 / 15.0),
             Win::Sougou => (8310.0 / 15.0, 4440.0 / 15.0),
             Win::KeyGuide => (4620.0 / 15.0, 1665.0 / 15.0),
             Win::Miss => (4545.0 / 15.0, 2625.0 / 15.0),

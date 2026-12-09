@@ -64,6 +64,19 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
                 "place": r.place,
             }),
         },
+        Win::Heavy => match &c.heavy {
+            None => Value::Null,
+            // 一覧 (lists。9999 件まで) は送らない
+            Some(h) => json!({
+                "title": h.title,
+                "left": h.left,
+                "got": h.got.as_ref().map(|g| json!({
+                    "pa": g.pa, "ja": g.ja, "pb": g.pb, "jb": g.jb,
+                    "paC": g.pa_c, "jaC": g.ja_c, "pbC": g.pb_c, "jbC": g.jb_c,
+                    "right": g.right, "rekidai": g.rekidai, "caption": g.caption, "total": g.total,
+                })),
+            }),
+        },
         Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
         _ => Value::Null,
     };
@@ -193,6 +206,15 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             c.settings.uppercase = arg["upper"].as_bool().unwrap_or(c.settings.uppercase);
             c.save_settings();
             (Effect::Close(w), Value::Null)
+        }
+        // 補足データの「データ取得」と数字キー (1〜9 = N 位、0 = 上位 99 の平均)
+        (Win::Heavy, "fetch") => {
+            c.heavy_fetch();
+            (Effect::None, Value::Null)
+        }
+        (Win::Heavy, "compare") => {
+            c.heavy_compare(arg.as_u64().unwrap_or(0) as usize);
+            (Effect::None, Value::Null)
         }
         // その他の設定の OK
         (Win::Settings, "ok") => {

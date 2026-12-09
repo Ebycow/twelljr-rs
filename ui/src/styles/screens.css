@@ -309,3 +309,29 @@
 .skin-modern .bline {
   background: var(--line);
 }
+/* BorderStyle = 1・Appearance = 0 のラベル (平らな 1px の枠・白地) */
+.flat {
+  background: #fff;
+}
+.flat > span {
+  position: absolute;
+  inset: 0 2px 0 1px;
+  display: flex;
+  align-items: center;
+  font-size: 9pt;
+}
+.skin-classic .flat,
+.skin-classic .heavy-bar {
+  border: 1px solid #000;
+}
+.skin-modern .flat,
+.skin-modern .heavy-bar {
+  border: 1px solid var(--line);
+}
+/* Line (灰色の 1px 線。BorderColor = ボタンの影の色) */
+.gline {
+  background: #808080;
+}
+.skin-modern .gline {
+  background: var(--line);
+}
