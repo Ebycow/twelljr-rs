@@ -23,7 +23,7 @@ struct Look {
     zoom: f32,
 }
 
-/// 窓の中身。その窓の画面がまだないときは None (仮の画面が窓のタイトルだけを出す)
+/// 窓の中身。作れないときは None (仮の画面が窓のタイトルだけを出す)
 pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
     let body = match w {
         Win::Detail => serde_json::to_value(detail(c)).ok()?,
@@ -78,8 +78,15 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
             }),
         },
         Win::Kana => kana(c),
+        // 漢字は「漢　字」
+        Win::Nigate => match &c.nigate {
+            None => Value::Null,
+            Some(n) => {
+                let name = if n.mode == Mode::Kanji { "漢\u{3000}字" } else { n.mode.name() };
+                n.view(format!("タイプウェル国語Ｒ 〔 {name} 〕 苦手語句練習"), romaji_color(n.mode))
+            }
+        },
         Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
-        _ => Value::Null,
     };
     let s = &c.settings;
     let look = Look { skin: s.skin, font_set: s.font_set, zoom: s.zoom.clamp(0.9, 3.0) };
@@ -248,6 +255,11 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
         }
         (Win::Heavy, "compare") => {
             c.heavy_compare(arg.as_u64().unwrap_or(0) as usize);
+            (Effect::None, Value::Null)
+        }
+        // 苦手語句練習: 行を選ぶ・リトライ・スタート・打鍵・時計
+        (Win::Nigate, _) => {
+            c.nigate_act(what, arg);
             (Effect::None, Value::Null)
         }
         // その他の設定の OK

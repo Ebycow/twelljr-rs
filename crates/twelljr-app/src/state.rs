@@ -201,6 +201,8 @@ pub struct Core {
     pub boot_month: (i32, u32),
     /// 補足データ: 開いたときの記録詳細の記録から作る。データ取得のあとは got
     pub heavy: Option<Heavy>,
+    /// 苦手語句練習 (開いているあいだだけ)
+    pub nigate: Option<crate::nigate::Nigate>,
     /// カナ別成績の集計 (開いているあいだだけ。モードが変われば作り直す)
     pub kana_stats: Option<(twelljr_core::words::Mode, twelljr_core::kana::Stats)>,
     data_dir: PathBuf,
@@ -253,6 +255,7 @@ impl Core {
             boot_month: (2000, 1),
             heavy: None,
             kana_stats: None,
+            nigate: None,
             data_dir,
             shut: false,
         }
@@ -672,6 +675,7 @@ impl Core {
                 }
                 self.boot_month = twelljr_core::history::boot_months(&self.store, today)[0];
             }
+            Win::Nigate => self.nigate = Some(crate::nigate::Nigate::load(self)),
             // frmHeavy.Form_Load: 記録詳細の記録の左側だけ。データ取得は押してから
             Win::Heavy => {
                 self.heavy = self.detail.as_ref().map(|r| Heavy {
@@ -693,6 +697,9 @@ impl Core {
         }
         if w == Win::Kana {
             self.kana_stats = None;
+        }
+        if w == Win::Nigate {
+            self.nigate = None;
         }
         if w == Win::Top15 {
             self.top15_from_trial = false;

@@ -39,6 +39,14 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, w: Win, extra: (f64, f64), zoom: f64
             let (p, sz) = (p.to_logical::<f64>(sf), sz.to_logical::<f64>(sf));
             b = b.position(p.x + (sz.width - width * zoom) / 2.0, p.y + (sz.height - height * zoom) / 2.0);
         }
+        // frmNigate: メイン画面と同じ位置に開く
+        if w == Win::Nigate
+            && let Some(main) = app.get_webview_window("main")
+            && let (Ok(p), Ok(sf)) = (main.outer_position(), main.scale_factor())
+        {
+            let p = p.to_logical::<f64>(sf);
+            b = b.position(p.x, p.y);
+        }
         if let Ok(win) = b.build() {
             let _ = win.set_zoom(zoom);
             // Windows / Linux は窓ごとにメニューバーを持つ。別窓には付けない

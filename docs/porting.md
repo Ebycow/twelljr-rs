@@ -28,7 +28,7 @@
 | `frmDialog` | 完了時順位・メモ入力ダイアログ | 完了（ズームは egui が掛けるので不要） | `src/dialog.rs` | 移植済み（メイン画面の中に重ねる） |
 | `frmKeikoku` | 警告ダイアログ | 完了（枠は egui::Window） | `src/app.rs` | 移植済み（メイン画面の中に重ねる） |
 | `KeyGuid` | キーのガイド | 完了 | `src/views.rs` | 移植済み（F-08） |
-| `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` | 未（F-09） |
+| `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` | 移植済み（F-09） |
 | `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` | 移植済み（F-10） |
 | `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` | 移植済み（F-11） |
 | `frmSetting` | ローマ字表示設定 | 完了 | `src/views.rs` | 移植済み（F-12） |
@@ -350,7 +350,9 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
 - [x] **[F-08] キーのガイド (`KeyGuid`)**: `ui/src/screens/KeyGuide.tsx`。デスクトップ版は練習中も開いたままの窓で、開いたときの中身は `views.rs` (次のキー・BS 待ち)、打鍵ごとは "trial-now" を受けて描く。フォーカスを取らず、メイン画面の y = 5040 twips に最前面で開く。Web 版は同じ `KeyBoard` をメイン画面の下に並べる
   - [x] Web 版で確認: 計測中に次のキーが赤くなる
   - [ ] 実機で未確認: デスクトップ版の窓の位置・フォーカス
-- [ ] **[F-09] 苦手語句練習 (`frmNigate`)**
+- [x] **[F-09] 苦手語句練習 (`frmNigate`)**: `ui/src/screens/Nigate.tsx`。進行は `crates/twelljr-app/src/nigate.rs` (egui 版の Data から egui を除いたもの、Core の `nigate`)。画面は打鍵の時刻 (スタートからの ms、`KeyboardEvent.timeStamp`) を測って `screen_act` の key で送り、かなの枠が落ちる様子を描く。線を越えたら tick を送り、時間切れは Core が決める。Esc / F1 / F2・Space / Enter (フォーカスのあるボタン)。デスクトップ版はメイン画面と同じ位置に開く
+  - [x] Web 版で確認: F1 で選ぶ・時間切れ (「話になりません」とリトライ)・リトライして打ち切ると克服 (リストから消え、総数が減る)
+  - [ ] 実機で未確認: デスクトップ版の窓の位置・ミスの音
 - [x] **[F-10] 苦手語句設定 (`frmNigaSettei`)**: `ui/src/screens/settings/NigaSettei.tsx`。配置は原版の forms.txt のまま。検査は core の `nigate::validate`
   - [x] Web 版で確認: 範囲外のエラー・保存・開き直し
 - [x] **[F-11] カナ別成績 (`frmRomeBetu`)**: `ui/src/screens/Kana.tsx`。集計は core の `kana::Stats` / `Marks` を開いたときだけ (Core の `kana_stats`)。ページと通常 / ミスの切り替えは画面側。カナにサンプル数のツールチップ

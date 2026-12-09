@@ -122,10 +122,10 @@ impl Win {
         self != Win::KeyGuide
     }
 
-    /// クライアントの大きさ (px)。まだ移していない画面は仮の大きさ
+    /// クライアントの大きさ (px)。原版の ClientSize (twips)。移植版だけの画面は作ったときの大きさ
     pub fn size(self) -> (f64, f64) {
         match self {
-            Win::Detail | Win::Top15 | Win::Daily | Win::Romaji | Win::Kana => (9840.0 / 15.0, 5715.0 / 15.0),
+            Win::Detail | Win::Top15 | Win::Daily | Win::Romaji | Win::Kana | Win::Nigate => (9840.0 / 15.0, 5715.0 / 15.0),
             Win::History | Win::Sessions | Win::Heavy => (9840.0 / 15.0, 5760.0 / 15.0),
             Win::Sougou => (8310.0 / 15.0, 4440.0 / 15.0),
             Win::KeyGuide => (4620.0 / 15.0, 1665.0 / 15.0),
@@ -136,7 +136,6 @@ impl Win {
             Win::About => (6600.0 / 15.0, 3000.0 / 15.0),
             Win::Reference => (6225.0 / 15.0, 4125.0 / 15.0),
             Win::Settings => (6600.0 / 15.0, 2835.0 / 15.0),
-            _ => (520.0, 320.0),
         }
     }
 }
