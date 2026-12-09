@@ -33,7 +33,7 @@
 | `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` | 未（F-11） |
 | `frmSetting` | ローマ字表示設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-12。原版どおり個別の窓にする） |
 | `frmIndicator` | 目標インジケーター設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-13） |
-| `frmMiss` | ミス制限設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-14） |
+| `frmMiss` | ミス制限設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-14） |
 | `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-15） |
 | `frmDialog2` | コンパクトモード完了ダイアログ | 完了 | `src/compact.rs` | 移植済み（メイン画面の中に重ねる） |
 | `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | 完了（キャッシュなし） | `src/heavy.rs` | 未（F-16） |
@@ -355,7 +355,9 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
 - [ ] **[F-11] カナ別成績 (`frmRomeBetu`)**
 - [ ] **[F-12] ローマ字表示設定 (`frmSetting`)**（初回起動でも開く）
 - [ ] **[F-13] 目標インジケーター設定 (`frmIndicator`)**
-- [ ] **[F-14] ミス制限設定 (`frmMiss`)**
+- [x] **[F-14] ミス制限設定 (`frmMiss`)**: `ui/src/screens/settings/Miss.tsx`。配置は原版の forms.txt のまま。初期値は `views.rs`、OK の検査 (`check_num`) と保存は `views::act`。エラーは説明の行を赤にして欄を空にする
+  - 設定ダイアログの部品 (TextBox・OptionButton・CheckBox・OK / キャンセル・下書き) は `ui/src/screens/settings/parts.tsx`
+  - [x] Web 版で確認: 範囲外のエラー・保存・開き直し
 - [ ] **[F-15] 経過タイム等表示設定 (`frmKeikaTime`)**
 - [ ] **[F-16] 補足データ (`frmHeavy`)**
 - [ ] **[F-17] 参考指標一覧 (`frmReference`)**

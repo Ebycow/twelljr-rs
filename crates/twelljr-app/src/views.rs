@@ -33,6 +33,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::History => serde_json::to_value(all_rireki(c)).ok()?,
         Win::Sessions => serde_json::to_value(kidou(c)).ok()?,
         Win::KeyGuide => serde_json::to_value(key_guide(c)).ok()?,
+        Win::Miss => json!({ "title": w.title(), "limit": c.settings.miss_limit.to_string(), "backspace": c.settings.backspace_mode }),
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -99,7 +100,48 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             }
             (Effect::None, Value::Null)
         }
+        // ミス制限設定の OK (frmMiss.Command1_Click / proc_513874)
+        (Win::Miss, "ok") => match check_num(arg["limit"].as_str().unwrap_or(""), 2, 0.0, 99.0, MISS_RANGE) {
+            Err(e) => (Effect::None, json!({ "error": e, "field": 0 })),
+            Ok(v) => {
+                c.settings.miss_limit = v as u32;
+                c.settings.backspace_mode = arg["backspace"].as_bool().unwrap_or(false);
+                c.save_settings();
+                (Effect::Close(w), Value::Null)
+            }
+        },
         _ => (Effect::None, Value::Null),
+    }
+}
+
+/// 設定ダイアログの数値欄の検査 (frmMiss.proc_513874 / frmIndicator.proc_51A780):
+/// 文字数が多過ぎる・空・範囲外ならエラー。数値でなければ「数値を入れてください。」
+pub fn check_num(t: &str, max_len: usize, lo: f64, hi: f64, range_msg: &'static str) -> Result<f64, &'static str> {
+    let n = t.chars().count();
+    match t.trim().parse::<f64>().ok().filter(|v| v.is_finite()) {
+        None => Err("数値を入れてください。"),
+        Some(v) if n > max_len || n < 1 || v < lo || v > hi => Err(range_msg),
+        Some(v) => Ok(v),
+    }
+}
+
+pub const INDICATOR_RANGE: &str = "0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。";
+pub const MISS_RANGE: &str = "0回 ～ 99回の間で設定してください。";
+
+#[cfg(test)]
+mod check_num_tests {
+    use super::*;
+
+    #[test]
+    fn check_num_like_original() {
+        assert_eq!(check_num("99", 2, 0.0, 99.0, MISS_RANGE), Ok(99.0));
+        assert_eq!(check_num("100", 2, 0.0, 99.0, MISS_RANGE), Err(MISS_RANGE));
+        assert_eq!(check_num("ab", 2, 0.0, 99.0, MISS_RANGE), Err("数値を入れてください。"));
+        assert_eq!(check_num("", 2, 0.0, 99.0, MISS_RANGE), Err("数値を入れてください。"));
+        assert_eq!(check_num("0.5", 3, 0.1, 2.0, INDICATOR_RANGE), Ok(0.5));
+        // 3 文字を超える (小数第 2 位) は範囲外の扱い
+        assert_eq!(check_num("0.55", 3, 0.1, 2.0, INDICATOR_RANGE), Err(INDICATOR_RANGE));
+        assert_eq!(check_num("2.1", 3, 0.1, 2.0, INDICATOR_RANGE), Err(INDICATOR_RANGE));
     }
 }
 

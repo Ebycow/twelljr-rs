@@ -240,3 +240,41 @@
   color: #fff;
   background: #ff0000;
 }
+
+/* 設定ダイアログ (screens/settings/parts.tsx) */
+.screen .tb {
+  font-size: 9pt;
+  padding: 0 3px;
+  margin: 0;
+  color: #000;
+  background: #fff;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.skin-classic .screen .tb {
+  border: 1px solid;
+  border-color: #a0a0a0 #fff #fff #a0a0a0;
+  box-shadow: inset 1px 1px 0 #696969;
+}
+.skin-modern .screen .tb {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.skin-modern .screen .tb:focus {
+  border-color: var(--accent);
+}
+.choice {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9pt;
+  white-space: nowrap;
+}
+.screen .choice input {
+  position: static;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}

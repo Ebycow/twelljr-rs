@@ -10,6 +10,7 @@ import { Already } from "./screens/Already";
 import { Detail } from "./screens/detail/Detail";
 import { KeyGuide } from "./screens/KeyGuide";
 import { Placeholder } from "./screens/Placeholder";
+import { Miss } from "./screens/settings/Miss";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
 import { Rireki } from "./screens/history/Rireki";
@@ -59,6 +60,8 @@ function screen(label: string) {
       return <AllRireki key="history" />;
     case "key_guide":
       return <KeyGuide key="key_guide" />;
+    case "miss":
+      return <Miss key="miss" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:
