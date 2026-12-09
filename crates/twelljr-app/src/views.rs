@@ -39,6 +39,10 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
             "ahead": format!("{:.1}", c.settings.indicator_ahead_step),
             "behind": format!("{:.1}", c.settings.indicator_behind_step),
         }),
+        Win::Keika => json!({
+            "title": w.title(),
+            "show": [!c.settings.hide_elapsed, !c.settings.hide_laps, !c.settings.hide_misses],
+        }),
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -131,6 +135,15 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             };
             c.save_settings();
             r
+        }
+        // 経過タイム等表示設定の OK: 経過タイム・経過ラップタイム・経過ミス回数を「表示する / 表示しない」
+        (Win::Keika, "ok") => {
+            let show = |k: usize| arg["show"][k].as_bool().unwrap_or(true);
+            c.settings.hide_elapsed = !show(0);
+            c.settings.hide_laps = !show(1);
+            c.settings.hide_misses = !show(2);
+            c.save_settings();
+            (Effect::Close(w), Value::Null)
         }
         _ => (Effect::None, Value::Null),
     }

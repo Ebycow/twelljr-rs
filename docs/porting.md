@@ -34,7 +34,7 @@
 | `frmSetting` | ローマ字表示設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-12。原版どおり個別の窓にする） |
 | `frmIndicator` | 目標インジケーター設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-13） |
 | `frmMiss` | ミス制限設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-14） |
-| `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-15） |
+| `frmKeikaTime` | 経過タイム等表示設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-15） |
 | `frmDialog2` | コンパクトモード完了ダイアログ | 完了 | `src/compact.rs` | 移植済み（メイン画面の中に重ねる） |
 | `frmHeavy` | 補足データ（For Heavy User / FormD `F6`） | 完了（キャッシュなし） | `src/heavy.rs` | 未（F-16） |
 | `frmReference` | 参考指標一覧（frmMain `F12`） | 完了 | `src/reference.rs` | 未（F-17） |
@@ -359,7 +359,8 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
 - [x] **[F-14] ミス制限設定 (`frmMiss`)**: `ui/src/screens/settings/Miss.tsx`。配置は原版の forms.txt のまま。初期値は `views.rs`、OK の検査 (`check_num`) と保存は `views::act`。エラーは説明の行を赤にして欄を空にする
   - 設定ダイアログの部品 (TextBox・OptionButton・CheckBox・OK / キャンセル・下書き) は `ui/src/screens/settings/parts.tsx`
   - [x] Web 版で確認: 範囲外のエラー・保存・開き直し
-- [ ] **[F-15] 経過タイム等表示設定 (`frmKeikaTime`)**
+- [x] **[F-15] 経過タイム等表示設定 (`frmKeikaTime`)**: `ui/src/screens/settings/Keika.tsx`。配置は原版の forms.txt のまま
+  - [x] Web 版で確認: 切り替え・保存・Esc で取り消し
 - [ ] **[F-16] 補足データ (`frmHeavy`)**
 - [ ] **[F-17] 参考指標一覧 (`frmReference`)**
 - [ ] **[F-18] その他の設定**（移植版だけ: データの保存先など。G 節）
