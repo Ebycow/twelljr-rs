@@ -99,12 +99,14 @@ pub fn take_dirty() -> js_sys::Array {
     out
 }
 
-/// 起動 (Tauri 版の setup)。初回起動ならローマ字表示設定を開く
+/// 起動 (Tauri 版の setup)。初回起動ならローマ字表示設定を開く。
+/// デスクトップ版は終了するときに設定を書くが、ブラウザはページを閉じるときの書き込みが残らないことがあるので、ここで書いておく
 #[wasm_bindgen]
 pub fn boot() {
     twelljr_core::shell::set_web_hooks(twelljr_core::shell::WebHooks { beep, open });
     let mut core = Core::new(twelljr_core::paths::data_dir());
     if core.first_run {
+        core.save_settings();
         apply(&mut core, Effect::Open(Win::Romaji));
     }
     CORE.with_borrow_mut(|c| *c = Some(core));

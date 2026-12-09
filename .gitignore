@@ -15,3 +15,7 @@ Thumbs.db
 /node_modules/
 /ui/dist/
 /src-tauri/gen/
+
+# Web 版 (npm run build:web): wasm-bindgen の出力と、静的なページ
+/ui/wasm/
+/ui/dist-web/

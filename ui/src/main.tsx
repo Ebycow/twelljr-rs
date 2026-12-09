@@ -23,7 +23,12 @@ await backend.init();
 
 function useLabel(): string {
   const [label, set] = useState(backend.label());
-  useEffect(() => backend.onLabel(set), []);
+  useEffect(() => {
+    const un = backend.onLabel(set);
+    // 描いてから購読するまでに切り替わっていることがある
+    set(backend.label());
+    return un;
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.window = label;
   }, [label]);

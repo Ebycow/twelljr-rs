@@ -1,0 +1,168 @@
+/* Web 版だけ: ページの中に窓のような枠を置き、メニューバーと右クリックメニューを HTML で描く */
+
+html.web,
+html.web body {
+  overflow: auto;
+  height: auto;
+  min-height: 100%;
+  background: #d9dce1;
+}
+html.web.skin-classic,
+html.web.skin-classic body {
+  background: #8f8f8f;
+}
+
+.web-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 12px 12px;
+  gap: 16px;
+}
+
+.web-window {
+  background: var(--face);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+.skin-classic .web-window {
+  border: 2px outset #d4d0c8;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.web-stage {
+  position: relative;
+  overflow: hidden;
+}
+/* 画面は拡大前の大きさで描き、transform で拡大する。position: fixed の子 (ダイアログの覆いなど) はこの中に収まる */
+.web-zoom {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  transform-origin: 0 0;
+}
+.web-zoom > [hidden] {
+  display: none;
+}
+
+.web-note {
+  max-width: 656px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #444;
+}
+.skin-classic .web-note {
+  color: #fff;
+}
+
+/* 終了したあと */
+.web-quit {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+.web-quit .dlg-box {
+  padding: 16px 20px;
+  background: var(--face);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+/* メニューバー */
+.wm-bar {
+  display: flex;
+  height: 22px;
+  padding: 0 2px;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--ui-font);
+  font-size: 12px;
+}
+.wm-top {
+  position: relative;
+  padding: 0 8px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.wm-top:not(.off):hover,
+.wm-top.open {
+  background: var(--accent);
+  color: #fff;
+}
+.wm-top.off,
+.wm-bar.off .wm-top {
+  color: #9a9a9a;
+}
+.wm-top > .wm-list {
+  left: 0;
+  top: 100%;
+  color: #000;
+}
+
+/* 項目の並び */
+.wm-list {
+  position: absolute;
+  z-index: 50;
+  min-width: 160px;
+  padding: 3px 0;
+  background: #fff;
+  border: 1px solid #b8bcc4;
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.18);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  line-height: 20px;
+}
+.skin-classic .wm-list {
+  background: #d4d0c8;
+  border: 2px outset #d4d0c8;
+  box-shadow: none;
+}
+.wm-list.nested {
+  left: 100%;
+  top: -4px;
+}
+.wm-item {
+  position: relative;
+  display: flex;
+  padding: 0 10px 0 0;
+  white-space: pre;
+  color: #000;
+}
+.wm-item:not(.off):hover,
+.wm-item.hot:not(.off) {
+  background: var(--accent);
+  color: #fff;
+}
+.skin-classic .wm-item:not(.off):hover,
+.skin-classic .wm-item.hot:not(.off) {
+  background: #0a246a;
+}
+.wm-item.off {
+  color: #9a9a9a;
+}
+.wm-mark {
+  width: 20px;
+  text-align: center;
+  flex: none;
+}
+.wm-text {
+  flex: 1;
+}
+.wm-key {
+  padding-left: 24px;
+  flex: none;
+}
+.wm-sep {
+  height: 1px;
+  margin: 3px 0;
+  background: #d8dbe0;
+}
+.wm-popup > .wm-list {
+  position: fixed;
+}

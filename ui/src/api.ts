@@ -4,8 +4,9 @@
 import { backend } from "@backend";
 
 type UnlistenFn = () => void;
-const invoke = backend.invoke;
-const listen = backend.listen;
+// backend は呼ぶときに読む (Web 版の backend は画面の部品を読み込むので、読み込みが循環する)
+const invoke = <T>(cmd: string, args?: Record<string, unknown>) => backend.invoke<T>(cmd, args);
+const listen = <T>(event: string, f: (payload: T) => void) => backend.listen<T>(event, f);
 
 export type Mode = "Kihon" | "Katakana" | "Kanji" | "Kotowaza";
 export type Phase = "idle" | "countdown" | "running" | "done";
