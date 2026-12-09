@@ -1,7 +1,7 @@
 // 設定ダイアログ (ミス制限・目標インジケーター・経過タイム等・苦手語句・ローマ字表示) で共有する部品:
 // TextBox・OptionButton・CheckBox、OK / キャンセルのキー、OK の結果 (エラーなら説明の行を赤にして入力欄を空にする)
 
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, CSSProperties } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api";
 import { box } from "../../main/logic";
@@ -30,10 +30,10 @@ export function TextBox(props: { l: number; t: number; w: number; h: number; val
 }
 
 /** OptionButton / CheckBox。文字は ＭＳ Ｐゴシック 9pt (cls で変える) */
-export function Choice(props: { l: number; t: number; w: number; h: number; type: "radio" | "checkbox"; checked: boolean; onChange: (v: boolean) => void; cls?: string; children: ComponentChildren }) {
+export function Choice(props: { l: number; t: number; w: number; h: number; type: "radio" | "checkbox"; checked: boolean; onChange: (v: boolean) => void; cls?: string; style?: CSSProperties; disabled?: boolean; children: ComponentChildren }) {
   return (
-    <label class={`choice ${props.cls ?? "pg"}`} style={box(props.l, props.t, props.w, props.h)}>
-      <input type={props.type} checked={props.checked} tabIndex={-1} onChange={(e) => props.onChange((e.currentTarget as HTMLInputElement).checked)} />
+    <label class={`choice ${props.cls ?? "pg"} ${props.disabled ? "off" : ""}`} style={{ ...box(props.l, props.t, props.w, props.h), ...props.style }}>
+      <input type={props.type} checked={props.checked} disabled={props.disabled} tabIndex={-1} onChange={(e) => props.onChange((e.currentTarget as HTMLInputElement).checked)} />
       <span>{props.children}</span>
     </label>
   );

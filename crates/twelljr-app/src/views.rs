@@ -45,6 +45,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         }),
         // Form_Load: Text1 = CStr(g_6300A0)
         Win::NigateSettei => json!({ "title": w.title(), "text": format!("{}", c.settings.weak_threshold) }),
+        Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -156,6 +157,15 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
                 (Effect::Close(w), Value::Null)
             }
         },
+        // ローマ字表示設定の OK: 選べるカナの表記と大文字 / 小文字
+        (Win::Romaji, "ok") => {
+            if let Ok(r) = serde_json::from_value(arg["romaji"].clone()) {
+                c.settings.romaji = r;
+            }
+            c.settings.uppercase = arg["upper"].as_bool().unwrap_or(c.settings.uppercase);
+            c.save_settings();
+            (Effect::Close(w), Value::Null)
+        }
         _ => (Effect::None, Value::Null),
     }
 }

@@ -63,12 +63,17 @@ export function useShrink(root: { current: HTMLElement | null }, min = 0.85) {
 }
 
 /** Frame: 彫り込みの枠。見出しは上辺の上に重ねる (座標は twips、中身は枠の左上から) */
-export function Frame(props: { l: number; t: number; w: number; h: number; caption?: string; capColor?: string; children?: ComponentChildren }) {
+export function Frame(props: { l: number; t: number; w: number; h: number; caption?: string; capColor?: string; capCls?: string; capPt?: number; children?: ComponentChildren }) {
+  // capPt: 見出しの大きさ (既定 9pt)。枠の上辺は見出しの高さの中央
+  const capPx = props.capPt ? Math.round((props.capPt * 4) / 3) + 2 : 0;
+  const cap: CSSProperties = {};
+  if (props.capColor) cap.color = props.capColor;
+  if (capPx) Object.assign(cap, { fontSize: `${props.capPt}pt`, lineHeight: `${capPx}px` });
   return (
     <div style={box(props.l, props.t, props.w, props.h)}>
-      <div class="frame-line" />
+      <div class="frame-line" style={capPx ? { top: `${Math.round(capPx / 2) - 1}px` } : undefined} />
       {props.caption && (
-        <div class="pg frame-cap" style={props.capColor ? { color: props.capColor } : undefined}>
+        <div class={`${props.capCls ?? "pg"} frame-cap`} style={cap}>
           {props.caption}
         </div>
       )}
