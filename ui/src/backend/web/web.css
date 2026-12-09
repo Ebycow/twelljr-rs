@@ -21,7 +21,9 @@ html.web.skin-classic body {
   gap: 16px;
 }
 
+/* 上下の余白を自動にして、画面をページの上下中央に置く (注意書きはその下の端)。ページより大きいときは上から並ぶ */
 .web-window {
+  margin-block: auto;
   background: var(--face);
   border: 1px solid var(--line);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
