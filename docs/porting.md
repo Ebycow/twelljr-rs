@@ -29,7 +29,7 @@
 | `frmKeikoku` | 警告ダイアログ | 完了（枠は egui::Window） | `src/app.rs` | 移植済み（メイン画面の中に重ねる） |
 | `KeyGuid` | キーのガイド | 完了 | `src/views.rs` | 移植済み（F-08） |
 | `frmNigate` | 苦手語句練習（10回連続・制限時間落下） | 完了 | `src/nigate.rs` | 未（F-09） |
-| `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` | 未（F-10） |
+| `frmNigaSettei` | 苦手語句設定 | 完了 | `src/nigate.rs`, `src/settings.rs` | 移植済み（F-10） |
 | `frmRomeBetu` | カナ別成績（通常／ミスロス・80カナ2頁） | 完了 | `src/kana.rs` | 未（F-11） |
 | `frmSetting` | ローマ字表示設定 | 統合設定窓で代替 | `src/views.rs` | 未（F-12。原版どおり個別の窓にする） |
 | `frmIndicator` | 目標インジケーター設定 | 統合設定窓で代替 | `src/views.rs` | 移植済み（F-13） |
@@ -351,7 +351,8 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [x] Web 版で確認: 計測中に次のキーが赤くなる
   - [ ] 実機で未確認: デスクトップ版の窓の位置・フォーカス
 - [ ] **[F-09] 苦手語句練習 (`frmNigate`)**
-- [ ] **[F-10] 苦手語句設定 (`frmNigaSettei`)**
+- [x] **[F-10] 苦手語句設定 (`frmNigaSettei`)**: `ui/src/screens/settings/NigaSettei.tsx`。配置は原版の forms.txt のまま。検査は core の `nigate::validate`
+  - [x] Web 版で確認: 範囲外のエラー・保存・開き直し
 - [ ] **[F-11] カナ別成績 (`frmRomeBetu`)**
 - [ ] **[F-12] ローマ字表示設定 (`frmSetting`)**（初回起動でも開く）
 - [x] **[F-13] 目標インジケーター設定 (`frmIndicator`)**: `ui/src/screens/settings/Indicator.tsx`。配置は原版の forms.txt のまま。OK は Text1 を確かめて保存してから Text2 (原版どおり)

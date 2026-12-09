@@ -13,6 +13,7 @@ import { Placeholder } from "./screens/Placeholder";
 import { Indicator } from "./screens/settings/Indicator";
 import { Keika } from "./screens/settings/Keika";
 import { Miss } from "./screens/settings/Miss";
+import { NigaSettei } from "./screens/settings/NigaSettei";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
 import { Rireki } from "./screens/history/Rireki";
@@ -68,6 +69,8 @@ function screen(label: string) {
       return <Indicator key="indicator" />;
     case "keika":
       return <Keika key="keika" />;
+    case "nigate_settei":
+      return <NigaSettei key="nigate_settei" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:

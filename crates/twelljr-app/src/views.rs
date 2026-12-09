@@ -43,6 +43,8 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
             "title": w.title(),
             "show": [!c.settings.hide_elapsed, !c.settings.hide_laps, !c.settings.hide_misses],
         }),
+        // Form_Load: Text1 = CStr(g_6300A0)
+        Win::NigateSettei => json!({ "title": w.title(), "text": format!("{}", c.settings.weak_threshold) }),
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -145,6 +147,15 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             c.save_settings();
             (Effect::Close(w), Value::Null)
         }
+        // 苦手語句設定の OK: 0.01〜0.50 秒 (小数第 2 位まで)
+        (Win::NigateSettei, "ok") => match twelljr_core::nigate::validate(arg["text"].as_str().unwrap_or("")) {
+            Err(e) => (Effect::None, json!({ "error": e, "field": 0 })),
+            Ok(v) => {
+                c.settings.weak_threshold = v;
+                c.save_settings();
+                (Effect::Close(w), Value::Null)
+            }
+        },
         _ => (Effect::None, Value::Null),
     }
 }
