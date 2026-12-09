@@ -295,3 +295,9 @@
 .shape-box {
   border: 2px solid #000;
 }
+/* 選んでコピーできる文字 (データの保存先など) */
+.screen .sel {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}

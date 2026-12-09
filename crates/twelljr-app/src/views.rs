@@ -45,12 +45,23 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         }),
         // Form_Load: Text1 = CStr(g_6300A0)
         Win::NigateSettei => json!({ "title": w.title(), "text": format!("{}", c.settings.weak_threshold) }),
+        // 移植版だけの画面: 版と、非公式の移植であること、データの保存先
+        Win::About => json!({ "title": w.title(), "version": env!("CARGO_PKG_VERSION"), "dir": data_place(c) }),
         Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
         _ => Value::Null,
     };
     let s = &c.settings;
     let look = Look { skin: s.skin, font_set: s.font_set, zoom: s.zoom.clamp(0.9, 3.0) };
     Some(json!({ "look": look, "body": body }))
+}
+
+/// データの保存先。Web 版はブラウザの IndexedDB
+fn data_place(c: &Core) -> String {
+    if cfg!(target_arch = "wasm32") {
+        "このブラウザの中 (IndexedDB)".to_string()
+    } else {
+        c.store.dir().display().to_string()
+    }
 }
 
 /// 別の画面での操作。what は操作の名前、arg はその引数 (なければ null)。

@@ -15,6 +15,7 @@ import { Keika } from "./screens/settings/Keika";
 import { Miss } from "./screens/settings/Miss";
 import { NigaSettei } from "./screens/settings/NigaSettei";
 import { Romaji } from "./screens/settings/Romaji";
+import { About } from "./screens/other/About";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
 import { Rireki } from "./screens/history/Rireki";
@@ -74,6 +75,8 @@ function screen(label: string) {
       return <NigaSettei key="nigate_settei" />;
     case "romaji":
       return <Romaji key="romaji" />;
+    case "about":
+      return <About key="about" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:
