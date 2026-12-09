@@ -5701,6 +5701,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "twelljr-web"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "serde",
+ "serde_json",
+ "twelljr-app",
+ "twelljr-core",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "type-map"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

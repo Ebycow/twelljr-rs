@@ -8,7 +8,7 @@
 - [x] W-2 記録・設定の保存、時刻、乱数をデスクトップとブラウザで切り替えられるようにする
   - 記録・設定の読み書きを、デスクトップはファイル、Web は IndexedDB などにする。
   - 時刻は `web-time`、乱数は getrandom の `wasm_js`、日時は chrono の `wasmbind`。`directories` はデスクトップだけで使う。
-- [ ] W-3 コアを WebAssembly にして、Tauri のコマンドと同じ呼び出しを出す
+- [x] W-3 コアを WebAssembly にして、Tauri のコマンドと同じ呼び出しを出す
   - `main_view` `start` `key` … `screen_view` を wasm-bindgen で出し、返す JSON は Tauri 版と同じ形にする。
   - 打鍵の返事の作り方など、両方で同じ処理は `twelljr-app` へ移す。
 - [ ] W-4 `ui/src/api.ts` の裏を Tauri と WebAssembly で差し替えられるようにする

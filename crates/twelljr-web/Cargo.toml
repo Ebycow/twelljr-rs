@@ -1,0 +1,17 @@
+[package]
+name = "twelljr-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "TWellJR の Web 版: twelljr-app を WebAssembly にして、Tauri 版のコマンドと同じ呼び出しを出す"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+twelljr-core.workspace = true
+twelljr-app.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen = "0.2"
+js-sys = "0.3"
