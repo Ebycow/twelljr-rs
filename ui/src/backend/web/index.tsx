@@ -132,9 +132,9 @@ export function Shell(props: { children: ComponentChildren }) {
         </div>
       ) : null}
       <footer class="web-note">
-        非公式の移植です。原版「タイプウェル国語Ｒ」の作者 坂口 友樹 (GANGAS) 氏とは関係がなく、原作者へは問い合わせないでください。
+        非公式の移植であるため、原作のタイプウェル国語Ｒとは関係はありません。原作者へ絶対に問い合わせないでください。
         <br />
-        入力は IME オフ (直接入力)・Caps Lock オフで。記録はこのブラウザの中 (IndexedDB) にだけ保存されます。
+        タイピングの時はIMEとCaps Lockをオフにしてください。記録はブラウザの中にだけ保存され、外部には送信されません。
       </footer>
     </div>
   );
