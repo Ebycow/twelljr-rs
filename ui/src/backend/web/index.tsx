@@ -107,6 +107,10 @@ export function Shell(props: { children: ComponentChildren }) {
             {props.children}
           </div>
         </div>
+        {v?.keyGuide && !compact && label === "main" && (
+          // キーのガイド: デスクトップ版はメイン画面の下に付ける窓、Web 版はメイン画面の中に並べる (F-08 で中身を作る)
+          <div class="web-keyguide pg dim">キーのガイドは、まだ移していません。</div>
+        )}
       </div>
       {popup}
       {quit ? (

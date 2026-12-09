@@ -48,6 +48,13 @@ html.web.skin-classic body {
   display: none;
 }
 
+.web-keyguide {
+  height: 111px;
+  display: grid;
+  place-items: center;
+  border-top: 1px solid var(--line);
+}
+
 .web-note {
   max-width: 656px;
   font-size: 11px;

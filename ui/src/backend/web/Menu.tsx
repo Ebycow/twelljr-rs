@@ -107,6 +107,8 @@ export function MenuBar(props: { items: Item[]; disabled: boolean; onPick: (id: 
             class={`wm-top${open === i ? " open" : ""}${it.on && !props.disabled ? "" : " off"}`}
             onMouseDown={(e) => {
               e.preventDefault();
+              // 開いたメニューの中の項目を押したときは閉じない (項目は click で選ぶ)
+              if ((e.target as Element).closest(".wm-list")) return;
               if (it.on && !props.disabled) setOpen(open === i ? null : i);
             }}
             onMouseEnter={() => open != null && it.on && setOpen(i)}
