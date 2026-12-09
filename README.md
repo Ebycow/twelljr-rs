@@ -5,7 +5,7 @@
 
 * **egui 版** (`crates/twelljr-egui`): Rust だけで動くデスクトップ版
 * **Tauri 版** (`src-tauri` + `ui`): 画面を Web の技術 (Preact) で描くデスクトップ版。別の画面は OS の窓で開く
-* **Web 版** (`crates/twelljr-web` + `ui`): ブラウザで動く版。判定は WebAssembly
+* **Web 版** (`crates/twelljr-web` + `ui`): ブラウザで動く版。判定は WebAssembly。<https://ebycow.github.io/twelljr-rs/> で公開
 本家の全国ランキング機能は配信終了に伴い省いています。（場合によって作成予定）
 
 > [!IMPORTANT]
@@ -47,6 +47,8 @@ cargo install wasm-bindgen-cli --version 0.2.130
 npm run dev:web          # Web 版を http://localhost:1421 で起動
 npm run build:web        # 静的なページを ui/dist-web に作る (どこに置いても動く)
 ```
+
+main に入ると GitHub Actions (`.github/workflows/pages.yml`) が Web 版をビルドして GitHub Pages に置きます。
 
 Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記録はブラウザの中 (IndexedDB) に保存します。
 移植の進み具合は [docs/tauri-roadmap.md](docs/tauri-roadmap.md) にあります。

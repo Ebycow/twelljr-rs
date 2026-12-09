@@ -111,9 +111,9 @@
 - [x] CI に Tauri のジョブを足す (Linux は WebKitGTK)
   - `npm ci` → `npx tsc --noEmit` → `vite build` → `cargo build -p twelljr-tauri`。
   - `.github/workflows/ci.yml` の `tauri` (3 OS)。まだ GitHub で回していない。
-- [ ] CI で Web 版をビルドして置く
+- [x] CI で Web 版をビルドして置く
   - `vite build` と WebAssembly のビルドをして、静的なページとして置く。
-  - ビルドして成果物 (`twelljr-web`) に残すところまでは `web` ジョブで済み。置き場所は「決めること」。
+  - `.github/workflows/pages.yml`: main に入ったとき (と手動) に GitHub Pages へ置く。
 - [x] README
   - Tauri 版・Web 版の起動とビルドの方法。
 - [ ] `scripts/bundle-macos.sh` を置き換える
@@ -138,8 +138,8 @@
 - [x] 別の画面の出し方: デスクトップは OS の窓、Web は画面の切り替え (仮想ウインドウにしない)
 - [ ] egui 版を残すか
   - 残すなら、コアを変えるたびに両方でテストする。
-- [ ] Web 版を置く場所
-  - GitHub Pages など。非公式の移植である旨の表示も合わせて。
+- [x] Web 版を置く場所
+  - GitHub Pages (https://ebycow.github.io/twelljr-rs/)。非公式の移植である旨は起動時の注意書きに出す。
 - [ ] Web 版のコンパクトモード
   - 小さい窓で使うための表示なので、Web 版で出すか、出すならどう見せるか。
 - [ ] 配布の署名

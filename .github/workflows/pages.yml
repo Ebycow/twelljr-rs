@@ -1,0 +1,50 @@
+name: Pages
+
+# Web 版を GitHub Pages (https://ebycow.github.io/twelljr-rs/) に置く。
+# main に入ったときと、Actions の画面から手動で回したときに作り直す。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 置き換えは 1 本ずつ。途中の公開は止めない
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      # wasm-bindgen の CLI は Cargo.lock の wasm-bindgen と同じ版でないと動かない
+      - name: wasm-bindgen
+        run: cargo install wasm-bindgen-cli --locked --version "$(cargo metadata --format-version 1 --locked | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version')"
+      - run: npm ci
+      - run: npm run build:web
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ui/dist-web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

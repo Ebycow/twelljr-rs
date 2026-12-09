@@ -62,7 +62,7 @@ jobs:
       - run: npm run build
       - run: cargo build -p twelljr-tauri
 
-  # Web 版: WebAssembly と画面をビルドして、静的なページ (ui/dist-web) を成果物に残す。置き場所は未定
+  # Web 版: WebAssembly と画面をビルドして、静的なページ (ui/dist-web) を成果物に残す。公開は pages.yml
   web:
     runs-on: ubuntu-latest
     steps:
