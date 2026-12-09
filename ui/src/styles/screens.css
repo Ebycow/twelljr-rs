@@ -76,8 +76,9 @@
 }
 
 /* ツールチップ */
+/* 画面 (.screen) の左上からの位置。Web 版は画面がページの中にあるので fixed にしない */
 .screen .tip {
-  position: fixed;
+  position: absolute;
   z-index: 100;
   padding: 2px 5px;
   font-family: var(--ui-font);
