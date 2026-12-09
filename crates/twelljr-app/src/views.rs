@@ -30,6 +30,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::Top15 => serde_json::to_value(top15(c)).ok()?,
         Win::Sougou => serde_json::to_value(sougou(c)).ok()?,
         Win::Daily => serde_json::to_value(rireki(c)).ok()?,
+        Win::History => serde_json::to_value(all_rireki(c)).ok()?,
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -40,7 +41,6 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
 /// 別の画面での操作。what は操作の名前、arg はその引数 (なければ null)。
 /// 状態を変えたあとにしてほしいことと、画面へ返す値 (なければ null) を返す
 pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
-    let _ = arg;
     match (w, what) {
         // 記録詳細の F1 / F3 / F4
         (Win::Detail, "view" | "perKey" | "stability") => {
@@ -56,6 +56,30 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
         // 総合成績の F2: 通常 → ミス１％以内 → ノーミス
         (Win::Sougou, "f2") => {
             c.sougou_view = (c.sougou_view + 1) % 3;
+            (Effect::None, Value::Null)
+        }
+        // 日別練習履歴: List5 (ファイル)・List2 (種目)・List4 (並び順) を選んだ
+        (Win::History, "file") => {
+            let today = chrono::Local::now().date_naive();
+            let files = twelljr_core::history::day_files(&c.store, today);
+            if let Some(&f) = arg.as_u64().and_then(|i| files.get(i as usize)) {
+                c.load_day_file(f);
+            }
+            (Effect::None, Value::Null)
+        }
+        (Win::History, "filter") => {
+            if let Some(i) = arg.as_u64().filter(|&i| i < 5) {
+                c.history_filter = i as usize;
+                c.settings.history_all = i == 0;
+                c.save_settings();
+            }
+            (Effect::None, Value::Null)
+        }
+        (Win::History, "sort") => {
+            if let Some(i) = arg.as_u64().filter(|&i| i < 3) {
+                c.settings.history_sort = i as u8;
+                c.save_settings();
+            }
             (Effect::None, Value::Null)
         }
         _ => (Effect::None, Value::Null),
@@ -411,4 +435,50 @@ fn rireki(c: &Core) -> RirekiView {
         total: log.counts.iter().sum(),
         pages: log.pages(),
     }
+}
+
+/// 日別練習履歴 (frmAllRireki)。一覧は core の history::listing。選んでいる行・「?」の説明は画面側
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllRirekiView {
+    title: String,
+    /// 種目の色 (全種目は黒)
+    mode_color: String,
+    /// List5: 日別履歴ファイル (新しい順)
+    files: Vec<String>,
+    /// 開いているファイルの List5 での位置
+    file: Option<usize>,
+    filter: usize,
+    sort: usize,
+    /// List1 の行
+    list: Vec<String>,
+    /// List1 の行ごとの記録 (Record No. と、ファイルの 1 行を切り出したもの)
+    rows: Vec<(usize, twelljr_core::history::Line)>,
+    total: usize,
+    /// Average の欄。None なら全部「   -  」
+    avg: Option<[String; 11]>,
+}
+
+fn all_rireki(c: &Core) -> Option<AllRirekiView> {
+    use twelljr_core::history::{day_files, listing};
+    const FILTER_TITLE: [&str; 5] = ["全種目", "基本常用語", "カタカナ語", "漢字", "慣用句・ことわざ"];
+    const SORTS: [&str; 3] = ["時刻昇順", "時刻降順", "タイム順"];
+    let (f, lines) = c.history.as_ref()?;
+    let today = chrono::Local::now().date_naive();
+    let files = day_files(&c.store, today);
+    let filter = c.history_filter.min(4);
+    let sort = (c.settings.history_sort as usize).min(2);
+    let lst = listing(lines, filter, sort, f.escape);
+    Some(AllRirekiView {
+        title: format!("日別練習履歴 - {}{}{}リスト", f.title(), FILTER_TITLE[filter], SORTS[sort]),
+        mode_color: if filter == 0 { "#000000".into() } else { romaji_color(Mode::ALL[filter - 1]) },
+        file: files.iter().position(|x| x == f),
+        files: files.iter().map(|f| f.label()).collect(),
+        filter,
+        sort,
+        list: lst.text,
+        rows: lst.order.iter().map(|&i| (i + 1, lines[i].clone())).collect(),
+        total: lines.len(),
+        avg: lst.avg,
+    })
 }

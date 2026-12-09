@@ -194,6 +194,9 @@ pub struct Core {
     pub top15_from_trial: bool,
     /// 総合成績の F2 (m52): 0 = 通常, 1 = ミス１％以内, 2 = ノーミス。開くたびに通常から
     pub sougou_view: u8,
+    /// 日別練習履歴: 開いている日のファイルとその行、種目 (0 = 全種目)。開くたびに今日の完走のファイルから
+    pub history: Option<(twelljr_core::history::DayFile, Vec<twelljr_core::history::Line>)>,
+    pub history_filter: usize,
     data_dir: PathBuf,
     shut: bool,
 }
@@ -231,6 +234,8 @@ impl Core {
             first_run,
             top15_from_trial: false,
             sougou_view: 0,
+            history: None,
+            history_filter: 0,
             data_dir,
             shut: false,
         }
@@ -628,8 +633,18 @@ impl Core {
 
     /// 別窓を開いた・閉じた
     pub fn window_opened(&mut self, w: Win) {
-        if self.open_windows.insert(w) && w == Win::Sougou {
-            self.sougou_view = 0;
+        if !self.open_windows.insert(w) {
+            return;
+        }
+        match w {
+            Win::Sougou => self.sougou_view = 0,
+            // Form_Load: 今日のファイルを読み、種目と並び順を前回の設定にする
+            Win::History => {
+                let today = chrono::Local::now().date_naive();
+                self.load_day_file(twelljr_core::history::DayFile { date: today, escape: false });
+                self.history_filter = if self.settings.history_all { 0 } else { self.mode.index() + 1 };
+            }
+            _ => {}
         }
     }
 
@@ -706,6 +721,13 @@ impl Core {
             return None;
         }
         Some(twelljr_core::detail::deep_rank(&self.store, r.mode, r.time?))
+    }
+
+    /// 日別練習履歴でファイルを開く。元と同じ形式で JR全履歴 にも書き出す
+    pub fn load_day_file(&mut self, f: twelljr_core::history::DayFile) {
+        use twelljr_core::history::{Line, write_day_file};
+        let lines = write_day_file(&self.store, f).iter().map(|s| Line::parse(s)).collect();
+        self.history = Some((f, lines));
     }
 
     /// TOP15 の OK (FormT.Command1_Click): 今回の記録から開いたときは記録詳細へ進む

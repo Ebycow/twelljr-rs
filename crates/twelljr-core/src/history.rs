@@ -111,7 +111,7 @@ impl DayFile {
 }
 
 /// 一覧の 1 行 (ファイルの 1 行を Mid で切り出したもの)
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct Line {
     pub date: String,   // m116 (1, 9)
     pub tod: String,    // m56 (12, 8)

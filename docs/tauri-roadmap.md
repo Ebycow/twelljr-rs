@@ -41,7 +41,7 @@
 - [x] F-05 練習実績 (`frmRireki`)
   - 360 日のページ送り、赤 / 青 / 黒の色分け、F1〜F4 のアイコンと操作。
   - 表・ページ送り・VB の ListBox の部品 (`screens/history/parts.tsx`) を作り、F-06・F-07 でも使う。
-- [ ] F-06 日別練習履歴 (`frmAllRireki`)
+- [x] F-06 日別練習履歴 (`frmAllRireki`)
   - 並び替え・Average・種目フィルタ、ファイルの選択。
   - 固定幅の CSV 整形。
 - [ ] F-07 月別起動履歴 (`frmKidou`)

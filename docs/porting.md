@@ -23,7 +23,7 @@
 | `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` | 移植済み（F-03） |
 | `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` | 移植済み（F-04） |
 | `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` | 移植済み（F-05） |
-| `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` | 未（F-06） |
+| `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` | 移植済み（F-06） |
 | `frmKidou` | 月別起動履歴 | 完了 | `src/history.rs` | 未（F-07） |
 | `frmDialog` | 完了時順位・メモ入力ダイアログ | 完了（ズームは egui が掛けるので不要） | `src/dialog.rs` | 移植済み（メイン画面の中に重ねる） |
 | `frmKeikoku` | 警告ダイアログ | 完了（枠は egui::Window） | `src/app.rs` | 移植済み（メイン画面の中に重ねる） |
@@ -343,7 +343,8 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [x] Web 版で確認: 1 モードだけ・4 モード (ZS と ZB の帯・▼・Machine)・F2 のタイトル
 - [x] **[F-05] 練習実績 (`frmRireki`)**: `ui/src/screens/history/Rireki.tsx`。表は core の `history::PastLog` から 360 日分を送り、ページ送り (F1〜F4・cmdKuri の絵のボタン) は画面側
   - [x] Web 版で確認: 90 日ぶんの記録で 6 ページ・赤 / 青 / 黒・ボタンの有効 / 無効
-- [ ] **[F-06] 日別練習履歴 (`frmAllRireki`)**
+- [x] **[F-06] 日別練習履歴 (`frmAllRireki`)**: `ui/src/screens/history/AllRireki.tsx`。開いた日のファイルと種目は Core (`history` / `history_filter`) に持ち、開くたびに今日の完走のファイルから。種目・並び順は設定に残す。選んでいる行・「?」の説明は画面側
+  - [x] Web 版で確認: ファイルの切り替え・↓ キーで選ぶ・種目と並び順・「?」・閉じて開き直したときの種目
 - [ ] **[F-07] 月別起動履歴 (`frmKidou`)**
 - [ ] **[F-08] キーのガイド (`KeyGuid`)**: 練習中も開いたままにする窓。メイン画面の "trial-now" を受けて描く。フォーカスを取らず、メイン画面の下に付けて置く
 - [ ] **[F-09] 苦手語句練習 (`frmNigate`)**
