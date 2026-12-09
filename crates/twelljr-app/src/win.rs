@@ -126,6 +126,7 @@ impl Win {
     pub fn size(self) -> (f64, f64) {
         match self {
             Win::Detail | Win::Top15 => (9840.0 / 15.0, 5715.0 / 15.0),
+            Win::Sougou => (8310.0 / 15.0, 4440.0 / 15.0),
             Win::KeyGuide => (4620.0 / 15.0, 1665.0 / 15.0),
             Win::About => (480.0, 220.0),
             _ => (520.0, 320.0),

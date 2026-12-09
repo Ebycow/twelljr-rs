@@ -8,11 +8,10 @@
 // F5 はメイン画面の「TOP15」の切り替えなので、ここでも閉じる (記録詳細へは進まない)。
 // 今回の記録の行は Timer1 (100ms) で列ごとに白 → 赤と塗り直す。
 
-import type { ComponentChildren, CSSProperties } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, type Font } from "../api";
 import { box, tw } from "../main/logic";
-import { closeWindow, Frame, TipLayer, useFit, useScreen, useShrink } from "./common";
+import { closeWindow, fontClass, Frame, Text, TipLayer, useFit, useScreen, useShrink } from "./common";
 
 interface Lap {
   text: string;
@@ -61,8 +60,6 @@ const MAROON = "#800000";
 const POSSIBLE = "#400040";
 /** Label12 */
 const SCORE = "#000040";
-
-const fontClass = (f: Font) => (f === "gothic" ? "g" : "pg");
 
 /** 上段の列: (枠の Left, 枠の幅, ラベルの Left, ラベルの幅) */
 const COLS: [number, number, number, number][] = [
@@ -278,17 +275,6 @@ function Body({ v }: { v: Top15View }) {
       <button class="btn default" style={box(8700, 5040, 825, 405)} tabIndex={-1} onClick={ok}>
         OK
       </button>
-    </div>
-  );
-}
-
-/** AutoSize のラベル */
-function Text(props: { l: number; t: number; w?: number; cls: string; pt: number; c: string; children: ComponentChildren }) {
-  const style: CSSProperties = { left: tw(props.l), top: tw(props.t), fontSize: `${props.pt}pt`, color: props.c, lineHeight: 1 };
-  if (props.w != null) style.width = tw(props.w);
-  return (
-    <div class={props.cls} style={style}>
-      {props.children}
     </div>
   );
 }

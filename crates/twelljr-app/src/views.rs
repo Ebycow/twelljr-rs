@@ -28,6 +28,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
     let body = match w {
         Win::Detail => serde_json::to_value(detail(c)).ok()?,
         Win::Top15 => serde_json::to_value(top15(c)).ok()?,
+        Win::Sougou => serde_json::to_value(sougou(c)).ok()?,
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -51,6 +52,11 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
         (Win::Detail, "heavy") => (c.detail_heavy(), Value::Null),
         // TOP15 の OK・Enter・Space
         (Win::Top15, "ok") => (c.top15_ok(), Value::Null),
+        // 総合成績の F2: 通常 → ミス１％以内 → ノーミス
+        (Win::Sougou, "f2") => {
+            c.sougou_view = (c.sougou_view + 1) % 3;
+            (Effect::None, Value::Null)
+        }
         _ => (Effect::None, Value::Null),
     }
 }
@@ -246,4 +252,98 @@ fn top15(c: &Core) -> Top15View {
         possible: tb.possible().map(|p| (format!("{p:.3}"), stats::level(p).to_string(), stats::level_font(p))),
         score: tb.score(mode),
     }
+}
+
+/// 総合成績 (frmSougou)。計算は core の sougou::Summary
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SougouView {
+    title: &'static str,
+    /// Frame2 / Frame1 の見出し
+    modes_caption: &'static str,
+    total_caption: &'static str,
+    cells: Vec<SougouCell>,
+    total: i64,
+    /// Label13: いちばん新しい日付
+    latest: String,
+    band: SougouBand,
+    /// Label11: 0 = Machine … 3 = Amateur
+    class: Option<usize>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SougouCell {
+    name: &'static str,
+    color: String,
+    time: String,
+    level: &'static str,
+    level_font: Font,
+    point: String,
+    date: String,
+}
+
+/// 総合レベルの欄
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+enum SougouBand {
+    /// Label10 の文 (ZS に届いた・まだ全モードの記録がない)
+    Text { text: &'static str },
+    /// 帯: 一つ上・一つ下のレベル、今のレベル、▼ の位置 (0〜1)、上のレベルまであと
+    Band { upper: (&'static str, Font), lower: (&'static str, Font), level: (&'static str, Font), left_box: bool, marker: Option<f64>, rest: i64 },
+}
+
+/// 2 文字のレベルは ＭＳ ゴシック、1 文字と「-」は ＭＳ Ｐゴシック
+fn band_font(s: &str) -> Font {
+    if s.len() >= 2 { Font::Gothic } else { Font::PGothic }
+}
+
+fn sougou(c: &Core) -> SougouView {
+    use twelljr_core::sougou::Summary;
+    let view = c.sougou_view;
+    let sum = Summary::new(&c.store, view);
+    let names = ["基本常用語", "カタカナ語", "漢　字", "慣用句・ことわざ"];
+    let cells = Mode::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, &m)| {
+            let cell = &sum.cells[i];
+            let ok = cell.time.is_some_and(|t| t > 0.0 && t < 999.0);
+            let (time, level, level_font) = match cell.time {
+                Some(t) if ok => {
+                    let (lv, f) = if cell.point.is_some_and(|p| p > 0) { (stats::level(t), stats::level_font(t)) } else { ("-", Font::PGothic) };
+                    (format!("{t:.3}"), lv, f)
+                }
+                _ => ("- ".to_string(), "-", Font::PGothic),
+            };
+            SougouCell {
+                name: names[i],
+                color: romaji_color(m),
+                time,
+                level,
+                level_font,
+                point: cell.point.map_or_else(|| "- ".into(), |p| p.to_string()),
+                date: if ok { cell.date.clone() } else { "-".into() },
+            }
+        })
+        .collect();
+    let band = match (sum.level, sum.remaining()) {
+        (Some("ZS"), _) => SougouBand::Text { text: "レベルＺＳに到達しました！あなたは人間ではありません。" },
+        (Some(lv), Some((b, rest, pos))) => SougouBand::Band {
+            upper: (b.1, band_font(b.1)),
+            lower: (b.2, band_font(b.2)),
+            level: (lv, band_font(lv)),
+            // ▼ が右寄り (あと半分以上) なら左の枠、そうでなければ右の枠
+            left_box: pos.is_some_and(|p| p > 0.5),
+            marker: pos,
+            rest,
+        },
+        _ => SougouBand::Text { text: "総合レベルを表示するには、すべてのモードで記録を出す必要があります。" },
+    };
+    let (title, modes_caption, total_caption) = match view {
+        0 => ("タイプウェル国語Ｒ　　総合成績", "各モードの成績", "総合成績"),
+        1 => ("タイプウェル国語Ｒ　　ミス１％以内総合成績", "各モードのミス１％以内成績", "ミス１％以内総合成績"),
+        _ => ("タイプウェル国語Ｒ　　ノーミス総合成績", "各モードのノーミス成績", "ノーミス総合成績"),
+    };
+    SougouView { title, modes_caption, total_caption, cells, total: sum.total, latest: sum.latest.clone(), class: sum.class(), band }
 }

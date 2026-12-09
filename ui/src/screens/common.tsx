@@ -34,7 +34,8 @@ export function useFit(zoom: number | undefined) {
   return ref;
 }
 
-export { closeWindow } from "../api";
+import { closeWindow } from "../api";
+export { closeWindow };
 
 /** マウスの位置を el の左上からの CSS px (拡大前) にする。Web 版は画面を transform で拡大しているので割り戻す */
 export function localXY(e: MouseEvent, el: Element): [number, number] {
@@ -62,14 +63,48 @@ export function useShrink(root: { current: HTMLElement | null }, min = 0.85) {
 }
 
 /** Frame: 彫り込みの枠。見出しは上辺の上に重ねる (座標は twips、中身は枠の左上から) */
-export function Frame(props: { l: number; t: number; w: number; h: number; caption?: string; children?: ComponentChildren }) {
+export function Frame(props: { l: number; t: number; w: number; h: number; caption?: string; capColor?: string; children?: ComponentChildren }) {
   return (
     <div style={box(props.l, props.t, props.w, props.h)}>
       <div class="frame-line" />
-      {props.caption && <div class="pg frame-cap">{props.caption}</div>}
+      {props.caption && (
+        <div class="pg frame-cap" style={props.capColor ? { color: props.capColor } : undefined}>
+          {props.caption}
+        </div>
+      )}
       {props.children}
     </div>
   );
+}
+
+/** AutoSize のラベル (座標は twips)。w があれば幅を決める (右寄せ・中央寄せに使う) */
+export function Text(props: { l: number; t: number; w?: number; h?: number; cls?: string; pt: number; c?: string; style?: CSSProperties; children: ComponentChildren }) {
+  const style: CSSProperties = { left: tw(props.l), top: tw(props.t), fontSize: `${props.pt}pt`, color: props.c, lineHeight: 1, ...props.style };
+  if (props.w != null) style.width = tw(props.w);
+  if (props.h != null) style.height = tw(props.h);
+  return (
+    <div class={props.cls ?? "pg"} style={style}>
+      {props.children}
+    </div>
+  );
+}
+
+/** レベルなどの書体 */
+export const fontClass = (f: "gothic" | "pgothic") => (f === "gothic" ? "g" : "pg");
+
+/** Enter・Space (と extra のキー) で閉じる。OK ボタンだけの画面に */
+export function useCloseKeys(onClose: () => void = closeWindow, extra: string[] = []) {
+  const ref = useRef(onClose);
+  ref.current = onClose;
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key === " ") e.preventDefault();
+      if (e.repeat) return;
+      if (e.key === "Enter" || e.key === " " || extra.includes(e.key)) ref.current();
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
 }
 
 /** 白い区切り線 (Line) */

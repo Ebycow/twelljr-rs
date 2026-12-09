@@ -192,6 +192,8 @@ pub struct Core {
     pub first_run: bool,
     /// 今回の記録が TOP15 に入った直後に TOP15 を開いた (g_63004A = 0)。今回の行を赤くし、OK で記録詳細へ進む
     pub top15_from_trial: bool,
+    /// 総合成績の F2 (m52): 0 = 通常, 1 = ミス１％以内, 2 = ノーミス。開くたびに通常から
+    pub sougou_view: u8,
     data_dir: PathBuf,
     shut: bool,
 }
@@ -228,6 +230,7 @@ impl Core {
             open_windows: BTreeSet::new(),
             first_run,
             top15_from_trial: false,
+            sougou_view: 0,
             data_dir,
             shut: false,
         }
@@ -625,7 +628,9 @@ impl Core {
 
     /// 別窓を開いた・閉じた
     pub fn window_opened(&mut self, w: Win) {
-        self.open_windows.insert(w);
+        if self.open_windows.insert(w) && w == Win::Sougou {
+            self.sougou_view = 0;
+        }
     }
 
     /// 別窓が閉じた。コマンドラインの外部リプレイを開いた記録詳細なら終了する

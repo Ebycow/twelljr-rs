@@ -144,3 +144,16 @@
   font-size: 11.25pt;
   line-height: 15px;
 }
+
+/* 総合成績 */
+.so-over {
+  height: 12px;
+  background: var(--face);
+}
+.so-disabled {
+  color: #a0a0a0;
+  text-shadow: 1px 1px 0 #fff;
+}
+.sub div.so-wrap {
+  white-space: normal;
+}

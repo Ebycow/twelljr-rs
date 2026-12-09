@@ -9,6 +9,7 @@ import { Main } from "./main/Main";
 import { Already } from "./screens/Already";
 import { Detail } from "./screens/detail/Detail";
 import { Placeholder } from "./screens/Placeholder";
+import { Sougou } from "./screens/Sougou";
 import { Top15 } from "./screens/Top15";
 import "./styles/base.css";
 import "./styles/skins/modern.css";
@@ -46,6 +47,8 @@ function screen(label: string) {
       return <Detail key="detail" />;
     case "top15":
       return <Top15 key="top15" />;
+    case "sougou":
+      return <Sougou key="sougou" />;
     default:
       return <Placeholder key={label} />;
   }

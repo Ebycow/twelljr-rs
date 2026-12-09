@@ -21,7 +21,7 @@
 | `frmMain` | メイン画面・メニュー・計測制御（コンパクトモード含む） | 完了（全国ランキング関連は省略） | `src/app.rs`, `src/classic.rs`, `src/compact.rs`, `src/popup.rs`, `src/engine.rs`, `src/views.rs` | 移植済み（F-01。残りは F-01 の未チェック項目） |
 | `FormD` | 記録詳細・グラフ・リプレイ | 完了 | `src/detail.rs` | 移植済み（F-02） |
 | `FormT` | TOP 15・TOP Lap/Speed 10 | 完了 | `src/ranking.rs` | 移植済み（F-03） |
-| `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` | 未（F-04） |
+| `frmSougou` | 総合成績 | 完了 | `src/sougou.rs` | 移植済み（F-04） |
 | `frmRireki` | 練習実績（360日） | 完了 | `src/history.rs` | 未（F-05） |
 | `frmAllRireki` | 日別練習履歴 | 完了 | `src/history.rs` | 未（F-06） |
 | `frmKidou` | 月別起動履歴 | 完了 | `src/history.rs` | 未（F-07） |
@@ -339,7 +339,8 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
 - [x] **[F-03] TOP15 (`FormT`)**: `ui/src/screens/Top15.tsx`。表は core の `ranking::Table` から `views.rs` で文字列まで作って送り、F1 / F2 / F3 の切り替えと Timer1 のアニメーションは画面側。OK・Enter・Space で閉じ、今回の記録から開いたときは記録詳細へ入れ替える。F5 でも閉じる
   - 別の画面の操作は `screen_act` コマンド 1 つ (`views::act`) にまとめた
   - [x] Web 版で確認: 3 回完走して赤の行・下線・F1 / F2 / F3・Possible・OK から記録詳細
-- [ ] **[F-04] 総合成績 (`frmSougou`)**
+- [x] **[F-04] 総合成績 (`frmSougou`)**: `ui/src/screens/Sougou.tsx`。計算は core の `sougou::Summary`。F2 の切り替えはタイトルも変わるので Core (`sougou_view`) に持ち、開くたびに通常に戻す
+  - [x] Web 版で確認: 1 モードだけ・4 モード (ZS と ZB の帯・▼・Machine)・F2 のタイトル
 - [ ] **[F-05] 練習実績 (`frmRireki`)**
 - [ ] **[F-06] 日別練習履歴 (`frmAllRireki`)**
 - [ ] **[F-07] 月別起動履歴 (`frmKidou`)**
