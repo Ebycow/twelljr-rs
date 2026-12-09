@@ -278,3 +278,9 @@
   flex: none;
   accent-color: var(--accent);
 }
+.sub div.wrap {
+  white-space: normal;
+}
+.ind-sample {
+  border: 1px solid #808080;
+}

@@ -10,6 +10,7 @@ import { Already } from "./screens/Already";
 import { Detail } from "./screens/detail/Detail";
 import { KeyGuide } from "./screens/KeyGuide";
 import { Placeholder } from "./screens/Placeholder";
+import { Indicator } from "./screens/settings/Indicator";
 import { Miss } from "./screens/settings/Miss";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
@@ -62,6 +63,8 @@ function screen(label: string) {
       return <KeyGuide key="key_guide" />;
     case "miss":
       return <Miss key="miss" />;
+    case "indicator":
+      return <Indicator key="indicator" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:

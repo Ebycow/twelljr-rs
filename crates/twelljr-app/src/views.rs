@@ -34,6 +34,11 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::Sessions => serde_json::to_value(kidou(c)).ok()?,
         Win::KeyGuide => serde_json::to_value(key_guide(c)).ok()?,
         Win::Miss => json!({ "title": w.title(), "limit": c.settings.miss_limit.to_string(), "backspace": c.settings.backspace_mode }),
+        Win::Indicator => json!({
+            "title": w.title(),
+            "ahead": format!("{:.1}", c.settings.indicator_ahead_step),
+            "behind": format!("{:.1}", c.settings.indicator_behind_step),
+        }),
         _ => Value::Null,
     };
     let s = &c.settings;
@@ -110,6 +115,23 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
                 (Effect::Close(w), Value::Null)
             }
         },
+        // 目標インジケーター設定の OK (frmIndicator.proc_51A780)。
+        // Text1 を確かめて保存してから Text2 (原版も Text1 だけ先に g_6300A4 へ入る)
+        (Win::Indicator, "ok") => {
+            match check_num(arg["ahead"].as_str().unwrap_or(""), 3, 0.1, 2.0, INDICATOR_RANGE) {
+                Err(e) => return (Effect::None, json!({ "error": e, "field": 0 })),
+                Ok(a) => c.settings.indicator_ahead_step = (a * 10.0).round() / 10.0,
+            }
+            let r = match check_num(arg["behind"].as_str().unwrap_or(""), 3, 0.1, 2.0, INDICATOR_RANGE) {
+                Err(e) => (Effect::None, json!({ "error": e, "field": 1 })),
+                Ok(b) => {
+                    c.settings.indicator_behind_step = (b * 10.0).round() / 10.0;
+                    (Effect::Close(w), Value::Null)
+                }
+            };
+            c.save_settings();
+            r
+        }
         _ => (Effect::None, Value::Null),
     }
 }
