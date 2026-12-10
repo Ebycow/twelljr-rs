@@ -1,9 +1,38 @@
 /* 全スキン共通: 配置・書体・部品の形。色と枠の描き方は skins/ の変数とクラスで変える */
 
+/* 同梱の書体 (BIZ UDゴシック / BIZ UDPゴシック を使う字だけに絞ったもの: scripts/subset-fonts.py、SIL OFL 1.1: fonts/OFL.txt)。
+   画面は twips の座標で字を置くので、ブラウザや OS で書体が変わるとずれる (Safari はダウンロードした書体を使わず、
+   ＭＳ ゴシックの代わりがヒラギノになる)。どこでも同じ字幅になるよう、同梱の書体を先に使う */
+@font-face {
+  font-family: "TWJR Gothic";
+  src: url("../fonts/BIZUDGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR Gothic";
+  src: url("../fonts/BIZUDGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PGothic";
+  src: url("../fonts/BIZUDPGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PGothic";
+  src: url("../fonts/BIZUDPGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+
 :root {
-  /* 書体 (フォント設定 0: ゴシック)。元ソフトは「ＭＳ ゴシック」(ローマ字・流れる文字) と「ＭＳ Ｐゴシック」(かな・数値) */
-  --gothic: "ＭＳ ゴシック", "MS Gothic", "BIZ UDGothic", "Osaka-Mono", "IPAGothic", "Noto Sans Mono CJK JP", "Hiragino Kaku Gothic ProN", monospace;
-  --pgothic: "ＭＳ Ｐゴシック", "MS PGothic", "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "IPAPGothic", "Noto Sans CJK JP", "Osaka", "Meiryo", sans-serif;
+  /* 書体 (フォント設定 0: ゴシック)。元ソフトは「ＭＳ ゴシック」(ローマ字・流れる文字) と「ＭＳ Ｐゴシック」(かな・数値)。
+     同梱の書体にない字 (メモ欄に打った字など) は後ろの書体で描く */
+  --gothic: "TWJR Gothic", "ＭＳ ゴシック", "MS Gothic", "BIZ UDGothic", "Osaka-Mono", "IPAGothic", "Noto Sans Mono CJK JP", "Hiragino Kaku Gothic ProN", monospace;
+  --pgothic: "TWJR PGothic", "ＭＳ Ｐゴシック", "MS PGothic", "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "IPAPGothic", "Noto Sans CJK JP", "Osaka", "Meiryo", sans-serif;
   /* メニュー・ダイアログの枠などはフォント設定に関係なく OS の書体 */
   --ui-font: "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "MS UI Gothic", "Noto Sans CJK JP", system-ui, sans-serif;
 }
@@ -133,8 +162,7 @@ body {
 }
 .romaji {
   font-size: 12pt;
-  /* 英字を半角幅に揃える。Safari はダウンロードした書体 (BIZ UDゴシック・Osaka-Mono) を使わず、
-     英字が幅の広いプロポーショナルなヒラギノになって升目からはみ出すため */
+  /* 英字を半角幅に揃える。同梱の書体が読めずヒラギノなど英字がプロポーショナルな書体になっても、升目からはみ出さないように */
   font-feature-settings: "hwid";
 }
 .big {

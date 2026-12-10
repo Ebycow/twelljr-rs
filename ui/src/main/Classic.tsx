@@ -94,17 +94,16 @@ function CountdownBox({ v }: { v: MainView }) {
     text = " GO!";
     red = true;
   }
-  // 先頭の空白で字を右へずらす。空白の幅は書体で違う (Safari が使うヒラギノは広い) ので、
-  // ＭＳ Ｐゴシック・BIZ UDPゴシックと同じ 1 つ 0.25em の余白にする
+  // 元ソフトは先頭の空白で字を右へずらす。同梱の BIZ UDPゴシックは空白が広く (1/3 em)「     1」が欄からはみ出すので、
+  // 空白 1 つを 0.25em の余白にする
   const body = text.trimStart();
   const indent = text.length - body.length;
-  // GO! は欄いっぱいの幅なので、字の幅が広い書体 (ヒラギノ) だと右の枠に付く。
-  // BIZ UDPゴシックで左から並べたときと同じ右の余白 (枠の内側から 2.4px) で右に揃える
+  // GO! は欄の幅をほぼ埋める (BIZ UDPゴシックで 42.6px / 内側 47px) ので、空白でずらさず欄の真ん中に置く
   const go = body === "GO!";
-  const place = go ? { right: "2.4px" } : { paddingLeft: `${indent * 0.25}em` };
+  const place = go ? { left: 0, right: 0, justifyContent: "center" } : { paddingLeft: `${indent * 0.25}em` };
   return (
     <div class="sunken white" style={box(420, 315, 735, 360)}>
-      <span class={`pg pre cd ${red ? "red" : ""} ${go ? "right" : ""}`} style={{ fontSize: "15.75pt", ...place }}>
+      <span class={`pg pre cd ${red ? "red" : ""}`} style={{ fontSize: "15.75pt", ...place }}>
         {body}
       </span>
     </div>
