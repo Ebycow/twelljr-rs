@@ -94,10 +94,17 @@ function CountdownBox({ v }: { v: MainView }) {
     text = " GO!";
     red = true;
   }
+  // 元ソフトは先頭の空白で字を右へずらす。同梱の BIZ UDPゴシックは空白が広く (1/3 em)「     1」が欄からはみ出すので、
+  // 空白 1 つを 0.25em の余白にする
+  const body = text.trimStart();
+  const indent = text.length - body.length;
+  // GO! は欄の幅をほぼ埋める (BIZ UDPゴシックで 42.6px / 内側 47px) ので、空白でずらさず欄の真ん中に置く
+  const go = body === "GO!";
+  const place = go ? { left: 0, right: 0, justifyContent: "center" } : { paddingLeft: `${indent * 0.25}em` };
   return (
     <div class="sunken white" style={box(420, 315, 735, 360)}>
-      <span class={`pg pre cd ${red ? "red" : ""}`} style={{ fontSize: "15.75pt" }}>
-        {text}
+      <span class={`pg pre cd ${red ? "red" : ""}`} style={{ fontSize: "15.75pt", ...place }}>
+        {body}
       </span>
     </div>
   );
@@ -238,7 +245,7 @@ function FlowBox({ text, now }: { text: TrialText; now: TrialNow }) {
   for (let j = 0; j < 15; j++) {
     const k = now.kpos - 3 + j;
     const cur = j === 3;
-    const style = { left: tw(120 + 330 * j), top: tw(cur ? 30 : 45), width: tw(330), height: tw(345) };
+    const style = { left: tw(120 + 330 * j), top: tw(30), width: tw(330), height: tw(345) };
     const col = k >= 0 && k < Math.min(text.kana.length, MAX_KANA) ? kanaColor(text, now, k, false) : null;
     cells.push(
       <div class={`g center big k-${col ?? "none"} ${cur ? "bold cur" : ""}`} style={style}>

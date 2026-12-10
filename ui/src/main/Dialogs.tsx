@@ -148,18 +148,19 @@ function Rank({ d }: { d: Extract<Dialog, { kind: "rank" }> }) {
       <div class="dlg" style={{ width: tw(6000), left: `calc(50% - ${tw(3000)})`, top: "168px" }}>
         <div class="dlg-title">タイプウェル国語Ｒ</div>
         <div class="dlg-body" style={{ height: tw(1845) }}>
-          <div class="pg" style={{ ...box(l3x, 300, 3000, 300), fontSize: "11.25pt", color: "#0a3761" }}>
-            {l3}
-          </div>
-          {starDx != null && (
-            <>
-              <div class="pg" style={{ ...box(300 + starDx, 300, 300, 300), fontSize: "11.25pt", color: star }}>
-                ☆
-              </div>
-              <div class="pg" style={{ ...box(2655 - starDx, 300, 300, 300), fontSize: "11.25pt", color: star }}>
-                ☆
-              </div>
-            </>
+          {starDx != null ? (
+            // 元は ☆ (Left 300 + starDx と 2655 - starDx) と文 (Left l3x) を別々に置くが、文の幅は書体で変わり
+            // (同梱の BIZ UDPゴシックは ＭＳ Ｐゴシックより広い) 右の ☆ に重なるので、☆・文・☆ を 2 つの ☆ の真ん中
+            // (1627.5) を中心に並べる。starDx は元の ☆ の位置の違いで、真ん中は変わらない
+            <div class="pg star-line" style={{ ...box(0, 300, 3255, 300), fontSize: "11.25pt" }}>
+              <span style={{ color: star }}>☆</span>
+              <span style={{ color: "#0a3761" }}>{l3}</span>
+              <span style={{ color: star }}>☆</span>
+            </div>
+          ) : (
+            <div class="pg" style={{ ...box(l3x, 300, 3000, 300), fontSize: "11.25pt", color: "#0a3761" }}>
+              {l3}
+            </div>
           )}
           {/* Label1 は右寄せ: 数字の右端が Label2 の手前にそろう */}
           {l1 && (

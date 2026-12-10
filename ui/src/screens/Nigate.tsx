@@ -210,7 +210,7 @@ export function Nigate() {
         {/* Picture2 (ローマ字 16 字) */}
         <div style={{ ...box(240, 3480, 2895, 375), background: v.selected ? "var(--face)" : v.modeColor, border: "1px solid #000" }}>
           {[...v.romaji].map((ch, i) => (
-            <div class="g" style={{ left: tw(120 + 165 * i), top: "3px", fontSize: "12pt", lineHeight: 1, color: i === 0 && v.curMissed ? RED : ch === "_" ? SEP_GRAY : v.modeColor }}>
+            <div class="g romaji" style={{ left: tw(120 + 165 * i), top: "3px", lineHeight: 1, color: i === 0 && v.curMissed ? RED : ch === "_" ? SEP_GRAY : v.modeColor }}>
               {ch}
             </div>
           ))}

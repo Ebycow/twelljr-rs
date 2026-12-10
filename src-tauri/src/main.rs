@@ -10,7 +10,9 @@ use twelljr_app::state::{Core, Effect, KeyReply, MainView, Press};
 use twelljr_app::views;
 use twelljr_app::win::Win;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 /// メイン画面のクライアントの大きさ (twips 9840×5430 / 15)
@@ -36,6 +38,17 @@ pub struct Shared {
     extra: Mutex<(f64, f64)>,
     /// 別窓へ最後に送った中身 (窓のラベル → JSON)。変わったときだけ送る
     sent: Mutex<HashMap<String, String>>,
+    /// メインの窓の大きさを変えた回数。変え終わったか (止まってから次の変更がないか) を見る
+    resize_gen: AtomicU64,
+}
+
+/// 拡大率の範囲 (メニューの「最小」93% より少し下まで)
+const MIN_ZOOM: f64 = 0.9;
+const MAX_ZOOM: f64 = 3.0;
+
+/// メイン画面の拡大前の大きさ (メニューバーを除く)
+fn base_size(compact: bool) -> (f64, f64) {
+    if compact { (COMPACT_W, COMPACT_H) } else { (MAIN_W, MAIN_H) }
 }
 
 /// 状態を変えたあと: メニューバー・タイトル・窓の大きさ・別窓を合わせる
@@ -43,16 +56,17 @@ fn sync(app: &AppHandle, sh: &Shared, c: &mut Core) {
     menu::install(app, c, &mut sh.menu.lock().unwrap());
     let Some(w) = app.get_webview_window("main") else { return };
     let _ = w.set_title(&c.title());
-    let z = c.settings.zoom.clamp(0.9, 3.0);
+    let z = c.settings.zoom.clamp(MIN_ZOOM as f32, MAX_ZOOM as f32);
     let key = (z, c.settings.compact);
     let mut applied = sh.applied.lock().unwrap();
     if *applied != Some(key) {
         let zoom_changed = applied.is_none_or(|(old, _)| old != z);
         *applied = Some(key);
-        let (bw, bh) = if c.settings.compact { (COMPACT_W, COMPACT_H) } else { (MAIN_W, MAIN_H) };
+        let (bw, bh) = base_size(c.settings.compact);
         let menu_h = if c.settings.compact { 0.0 } else { MENU_H };
         let _ = w.set_zoom(z as f64);
         let (ew, eh) = *sh.extra.lock().unwrap();
+        let _ = w.set_min_size(Some(LogicalSize::new(bw * MIN_ZOOM + ew, bh * MIN_ZOOM + menu_h + eh)));
         let _ = w.set_size(LogicalSize::new(bw * z as f64 + ew, bh * z as f64 + menu_h + eh));
         // 開いている別窓も同じ拡大率にする
         if zoom_changed {
@@ -123,7 +137,7 @@ fn apply(app: &AppHandle, sh: &Shared, eff: Effect) {
             if w.modal() {
                 sh.core.lock().unwrap().window_opened(w);
             }
-            let z = sh.core.lock().unwrap().settings.zoom.clamp(0.9, 3.0) as f64;
+            let z = sh.core.lock().unwrap().settings.zoom.clamp(MIN_ZOOM as f32, MAX_ZOOM as f32) as f64;
             screens::open(app, w, *sh.extra.lock().unwrap(), z);
         }
         Effect::Close(w) => screens::close(app, w),
@@ -141,6 +155,52 @@ fn apply(app: &AppHandle, sh: &Shared, eff: Effect) {
     }
 }
 
+/// メインの窓の大きさを利用者が変えたとき。変えている間は窓に収まる拡大率で描き、変え終わったら (0.3 秒止まったら)
+/// 大きく変えた向き (幅か高さ) に合わせて拡大率を決め、窓を画面の縦横比に直す
+fn main_resized(app: &AppHandle, sh: &Shared) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    let (Ok(size), Ok(sf)) = (w.inner_size(), w.scale_factor()) else { return };
+    let s = size.to_logical::<f64>(sf);
+    let (zw, zh, z0) = {
+        let c = sh.core.lock().unwrap();
+        let (bw, bh) = base_size(c.settings.compact);
+        let menu_h = if c.settings.compact { 0.0 } else { MENU_H };
+        let (ew, eh) = *sh.extra.lock().unwrap();
+        ((s.width - ew) / bw, (s.height - menu_h - eh) / bh, c.settings.zoom.clamp(MIN_ZOOM as f32, MAX_ZOOM as f32) as f64)
+    };
+    // 決めた大きさのまま (こちらで set_size したときも来る)
+    if (zw - z0).abs() < 0.005 && (zh - z0).abs() < 0.005 {
+        return;
+    }
+    let _ = w.set_zoom(zw.min(zh).clamp(MIN_ZOOM, MAX_ZOOM));
+    let seq = sh.resize_gen.fetch_add(1, Ordering::Relaxed) + 1;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        let a = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let Some(sh) = a.try_state::<Shared>() else { return };
+            if sh.resize_gen.load(Ordering::Relaxed) != seq {
+                return;
+            }
+            let mut z = if (zw - z0).abs() >= (zh - z0).abs() { zw } else { zh };
+            // 画面 (モニター) からはみ出さない大きさまで
+            let mut c = sh.core.lock().unwrap();
+            if let Some(m) = a.get_webview_window("main").and_then(|w| w.current_monitor().ok().flatten()) {
+                let ms = m.size().to_logical::<f64>(m.scale_factor());
+                let (bw, bh) = base_size(c.settings.compact);
+                let menu_h = if c.settings.compact { 0.0 } else { MENU_H };
+                let (ew, eh) = *sh.extra.lock().unwrap();
+                z = z.min((ms.width - ew) / bw).min((ms.height - menu_h - eh - 40.0) / bh);
+            }
+            c.settings.zoom = z.clamp(MIN_ZOOM, MAX_ZOOM) as f32;
+            *sh.applied.lock().unwrap() = None;
+            sync(&a, &sh, &mut c);
+            let _ = a.emit_to("main", "view", c.view());
+        });
+    });
+}
+
 /// 右クリックメニューを出す。メニューを出している間は状態の鍵を持たない (選んだ項目は on_menu_event に来る)
 fn popup(app: &AppHandle, sh: &Shared, (x, y): (f64, f64)) {
     let items = {
@@ -148,7 +208,7 @@ fn popup(app: &AppHandle, sh: &Shared, (x, y): (f64, f64)) {
         menu_def::context(&c)
     };
     let (Some(items), Some(w)) = (items, app.get_webview_window("main")) else { return };
-    let z = sh.core.lock().unwrap().settings.zoom.clamp(0.9, 3.0) as f64;
+    let z = sh.core.lock().unwrap().settings.zoom.clamp(MIN_ZOOM as f32, MAX_ZOOM as f32) as f64;
     if let Ok(m) = menu::build(app, &items) {
         let _ = w.popup_menu_at(&m, LogicalPosition::new(x * z, y * z));
     }
@@ -341,12 +401,12 @@ fn main() {
             }
             let core = Core::new(dir.clone());
             let compact = core.settings.compact;
-            let z = core.settings.zoom.clamp(0.9, 3.0) as f64;
+            let z = core.settings.zoom.clamp(MIN_ZOOM as f32, MAX_ZOOM as f32) as f64;
             let (bw, bh) = if compact { (COMPACT_W, COMPACT_H) } else { (MAIN_W, MAIN_H + MENU_H) };
             let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title(core.title())
                 .inner_size(bw * z, bh * z)
-                .resizable(false)
+                .resizable(true)
                 .maximizable(false);
             b = match core.settings.window_pos {
                 Some([x, y]) if x.is_finite() && y.is_finite() => b.position(x as f64, y as f64),
@@ -356,6 +416,7 @@ fn main() {
                 applied: Mutex::new(None),
                 extra: Mutex::new((0.0, 0.0)),
                 sent: Mutex::new(HashMap::new()),
+                resize_gen: AtomicU64::new(0),
             });
             b.build()?;
             let sh = app.state::<Shared>();
@@ -386,6 +447,10 @@ fn main() {
                 ("main", WindowEvent::CloseRequested { api, .. }) => {
                     api.prevent_close();
                     quit(app);
+                }
+                ("main", WindowEvent::Resized(_)) => {
+                    let Some(sh) = app.try_state::<Shared>() else { return };
+                    main_resized(app, &sh);
                 }
                 // 外部リプレイファイルのドロップ
                 ("main", WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. })) => {

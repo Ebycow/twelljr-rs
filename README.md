@@ -64,5 +64,8 @@ Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記�
 * 語句データ [`assets/words.json`](assets/words.json): 原版 TWellJR.exe から取り出した語句 (10,742 語) です。
   語句の選定・表記は原作者によるもので、権利は原作者に帰属します。上記のライセンスの対象外です。
   原作者または権利者から申し出があれば、速やかに削除します。
+* Tauri 版・Web 版に同梱する書体 [`ui/src/fonts`](ui/src/fonts): BIZ UDゴシック / BIZ UDPゴシック
+  (© The BIZ UDGothic Project Authors、[SIL Open Font License 1.1](ui/src/fonts/OFL.txt)) を、画面で使う字だけに絞ったものです
+  ([`scripts/subset-fonts.py`](scripts/subset-fonts.py))。
 
 原版: タイプウェル国語Ｒ ver2.2.3 (2014.1.13) © 坂口 友樹 (GANGAS)

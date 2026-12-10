@@ -1,9 +1,54 @@
 /* 全スキン共通: 配置・書体・部品の形。色と枠の描き方は skins/ の変数とクラスで変える */
 
+/* 同梱の書体 (BIZ UDゴシック / BIZ UDPゴシック を使う字だけに絞ったもの: scripts/subset-fonts.py、SIL OFL 1.1: fonts/OFL.txt)。
+   画面は twips の座標で字を置くので、ブラウザや OS で書体が変わるとずれる (Safari はダウンロードした書体を使わず、
+   ＭＳ ゴシックの代わりがヒラギノになる)。どこでも同じ字幅になるよう、同梱の書体を先に使う */
+@font-face {
+  font-family: "TWJR Gothic";
+  src: url("../fonts/BIZUDGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR Gothic";
+  src: url("../fonts/BIZUDGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PGothic";
+  src: url("../fonts/BIZUDPGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PGothic";
+  src: url("../fonts/BIZUDPGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+/* BIZ UDPゴシックの数字は幅が広く (0 が 0.76em)、ＭＳ Ｐゴシックの数字に合わせた欄 (TOP15 の日付など) からはみ出す。
+   数字だけは BIZ UDゴシックの半角幅 (0.5em) の字で描く。同じ family で後に書いた unicode-range の面が先に使われる */
+@font-face {
+  font-family: "TWJR PGothic";
+  src: url("../fonts/BIZUDGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: "TWJR PGothic";
+  src: url("../fonts/BIZUDGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+0030-0039;
+}
+
 :root {
-  /* 書体 (フォント設定 0: ゴシック)。元ソフトは「ＭＳ ゴシック」(ローマ字・流れる文字) と「ＭＳ Ｐゴシック」(かな・数値) */
-  --gothic: "ＭＳ ゴシック", "MS Gothic", "BIZ UDGothic", "Osaka-Mono", "IPAGothic", "Noto Sans Mono CJK JP", "Hiragino Kaku Gothic ProN", monospace;
-  --pgothic: "ＭＳ Ｐゴシック", "MS PGothic", "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "IPAPGothic", "Noto Sans CJK JP", "Osaka", "Meiryo", sans-serif;
+  /* 書体 (フォント設定 0: ゴシック)。元ソフトは「ＭＳ ゴシック」(ローマ字・流れる文字) と「ＭＳ Ｐゴシック」(かな・数値)。
+     同梱の書体にない字 (メモ欄に打った字など) は後ろの書体で描く */
+  --gothic: "TWJR Gothic", "ＭＳ ゴシック", "MS Gothic", "BIZ UDGothic", "Osaka-Mono", "IPAGothic", "Noto Sans Mono CJK JP", "Hiragino Kaku Gothic ProN", monospace;
+  --pgothic: "TWJR PGothic", "ＭＳ Ｐゴシック", "MS PGothic", "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "IPAPGothic", "Noto Sans CJK JP", "Osaka", "Meiryo", sans-serif;
   /* メニュー・ダイアログの枠などはフォント設定に関係なく OS の書体 */
   --ui-font: "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "MS UI Gothic", "Noto Sans CJK JP", system-ui, sans-serif;
 }
@@ -71,12 +116,14 @@ body {
   color: #808080;
 }
 
-/* 画面: 子はすべて twips の座標で絶対配置する */
+/* 画面: 子はすべて twips の座標で絶対配置する。
+   VB のラベルは字の上下に余白を足さず、上端から字の高さ (ascent + descent) で描くので、行の高さは 1 にする
+   (同梱の書体は ascent + descent = 1em。1.2 だと字が 0.1em 下がり、かな欄の罫線に付く) */
 .screen {
   position: relative;
   overflow: hidden;
   background: var(--face);
-  line-height: 1.2;
+  line-height: 1;
 }
 .screen div,
 .screen button,
@@ -128,15 +175,28 @@ body {
 .r-miss {
   color: var(--red);
 }
+/* 元ソフトは 11pt。同梱の BIZ UDPゴシックは字面が大きく (漢字が 0.93em)、行 (15px) をほぼ埋めて罫線に付くので、
+   少し小さくして行の上下の真ん中に置く */
 .kana {
-  font-size: 11pt;
+  font-size: 10.5pt;
+  line-height: 15px;
 }
 .romaji {
   font-size: 12pt;
+  /* 英字を半角幅に揃える。同梱の書体が読めずヒラギノなど英字がプロポーショナルな書体になっても、升目からはみ出さないように */
+  font-feature-settings: "hwid";
 }
+/* 流れる文字 (1 字ずつのマス)。どのマスも今の字と同じ形 (枠線つき、ほかの字は線が透明) にして、
+   内側 (20 × 21px) の上下左右の真ん中に置き、今の字と高さを揃える。
+   元ソフトは 15.75pt だが、同梱の BIZ UDゴシックは字面が大きく (漢字が 0.95em) 今の字の枠に付くので少し小さくする */
 .big {
-  font-size: 15.75pt;
-  line-height: 23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14.25pt;
+  line-height: 1;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
 }
 .kana-card {
   background: #fff;
@@ -148,9 +208,9 @@ body {
   position: absolute;
   inset: 1px;
 }
+/* 今の字の枠 */
 .flow .cur {
-  border: 1px solid var(--cur-line);
-  border-radius: var(--radius);
+  border-color: var(--cur-line);
 }
 
 /* ボタン */
@@ -239,6 +299,13 @@ body {
 }
 .dlg .btn {
   font-size: 12px;
+}
+/* 順位の知らせの ☆ 文 ☆ */
+.star-line {
+  display: flex;
+  justify-content: center;
+  gap: 0.4em;
+  white-space: nowrap;
 }
 .msgbox {
   min-width: 220px;

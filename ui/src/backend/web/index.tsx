@@ -31,6 +31,43 @@ const MAIN_H = 5430 / 15;
 const KG_W = 4620 / 15;
 const KG_H = 1665 / 15;
 
+/** 文字・画面サイズの「最大」(原版 136%)。これで窓いっぱい */
+const LARGEST_ZOOM = 1.357;
+
+/** ページの上下の余白・画面と注意書きの間・左右の余白 (web.css の .web-page) */
+const PAGE_PAD_Y = 24 + 12 + 16;
+const PAGE_PAD_X = 12 * 2;
+
+/**
+ * ブラウザの窓に収まる倍率。メイン画面 (とキーのガイド) を基準にし、今の画面 (TOP15 など) がそれより大きければその画面も収める。
+ * 窓の大きさのうち、メニューバー・注意書き・枠の分は拡大しないので先に引く。off のあいだは測らない
+ */
+function useFitZoom(size: [number, number], keyGuide: boolean, off: boolean): number | null {
+  const [z, setZ] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (off) return;
+    const calc = () => {
+      const win = document.querySelector<HTMLElement>(".web-window");
+      const stage = document.querySelector<HTMLElement>(".web-stage");
+      const guide = document.querySelector<HTMLElement>(".web-keyguide");
+      const note = document.querySelector<HTMLElement>(".web-note");
+      if (!win || !stage) return;
+      // 窓の枠とメニューバー (拡大しない部分) の高さ・幅
+      const fixedH = win.offsetHeight - stage.offsetHeight - (guide?.offsetHeight ?? 0);
+      const fixedW = win.offsetWidth - stage.offsetWidth;
+      const w = Math.max(MAIN_W, size[0]);
+      const h = Math.max(MAIN_H, size[1]) + (keyGuide ? KG_H : 0);
+      const availW = window.innerWidth - PAGE_PAD_X - fixedW;
+      const availH = window.innerHeight - PAGE_PAD_Y - (note?.offsetHeight ?? 0) - fixedH;
+      setZ(Math.max(0.5, Math.min(availW / w, availH / h)));
+    };
+    calc();
+    window.addEventListener("resize", calc);
+    return () => window.removeEventListener("resize", calc);
+  }, [size[0], size[1], keyGuide, off]);
+  return off ? null : z;
+}
+
 /** 知らせを受けて描き直す。get があれば、購読したときにも今の値を読み直す (描いてから購読するまでの知らせを落とさない) */
 function useEvent<T>(event: string, init: T, get?: () => T): [T, (v: T) => void] {
   const [v, set] = useState<T>(init);
@@ -48,10 +85,16 @@ export function Shell(props: { children: ComponentChildren }) {
   const [menu] = useEvent<Item[]>("menu", menuBar(), menuBar);
   const [ctx, setCtx] = useEvent<{ at: [number, number] | null; items: Item[] } | null>("context-menu", null);
   const [quit] = useEvent("quit", false as unknown);
-  const zoom = v?.zoom ?? 1;
   const compact = !!v?.compact;
   const inner = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number]>([MAIN_W, MAIN_H]);
+  const keyGuide = !!(v?.keyGuide && !compact && label === "main");
+  // 大きさ: ブラウザの窓に収まる倍率 × 文字・画面サイズの割合。文字・画面サイズは窓に対する画面の大きさ (まわりの余白) で、
+  // 「最大」で窓いっぱい、ほかは原版の倍率の比 (「小」は最大の 74%)。窓の大きさを変えると、その割合のまま拡大縮小する。
+  // コンパクトモードは小さく使うものなので、窓には合わせずメニューの倍率
+  const fit = useFitZoom(size, keyGuide, compact);
+  const share = Math.min((v?.zoom ?? 1) / LARGEST_ZOOM, 1);
+  const zoom = compact || fit == null ? (v?.zoom ?? 1) : fit * share;
 
   // 画面の大きさ (拡大前) を測り、拡大した分だけ場所を取る
   useLayoutEffect(() => {
@@ -111,7 +154,7 @@ export function Shell(props: { children: ComponentChildren }) {
             {props.children}
           </div>
         </div>
-        {v?.keyGuide && !compact && label === "main" && (
+        {keyGuide && (
           // キーのガイド: デスクトップ版はメイン画面の下に付ける窓、Web 版はメイン画面の下に並べる
           <div class="web-keyguide" style={{ height: `${KG_H * zoom}px` }}>
             <div class="screen sub key-guide" style={{ width: `${KG_W}px`, height: `${KG_H}px`, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
