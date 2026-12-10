@@ -300,6 +300,13 @@ body {
 .dlg .btn {
   font-size: 12px;
 }
+/* 順位の知らせの ☆ 文 ☆ */
+.star-line {
+  display: flex;
+  justify-content: center;
+  gap: 0.4em;
+  white-space: nowrap;
+}
 .msgbox {
   min-width: 220px;
 }
