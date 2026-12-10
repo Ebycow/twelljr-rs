@@ -48,6 +48,9 @@ npm run dev:web          # Web 版を http://localhost:1421 で起動
 npm run build:web        # 静的なページを ui/dist-web に作る (どこに置いても動く)
 ```
 
+アプリのアイコンとファビコンは `src-tauri/icons/source/*.svg` から `./scripts/make-icons.sh` で作ります
+(原版 TWellJR.exe のアイコンをもとにした絵。ImageMagick と macOS の iconutil が要ります)。
+
 main に入ると GitHub Actions (`.github/workflows/pages.yml`) が Web 版をビルドして GitHub Pages に置きます。
 
 Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記録はブラウザの中 (IndexedDB) に保存します。
