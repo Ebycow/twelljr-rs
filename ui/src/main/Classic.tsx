@@ -245,7 +245,7 @@ function FlowBox({ text, now }: { text: TrialText; now: TrialNow }) {
   for (let j = 0; j < 15; j++) {
     const k = now.kpos - 3 + j;
     const cur = j === 3;
-    const style = { left: tw(120 + 330 * j), top: tw(cur ? 30 : 45), width: tw(330), height: tw(345) };
+    const style = { left: tw(120 + 330 * j), top: tw(30), width: tw(330), height: tw(345) };
     const col = k >= 0 && k < Math.min(text.kana.length, MAX_KANA) ? kanaColor(text, now, k, false) : null;
     cells.push(
       <div class={`g center big k-${col ?? "none"} ${cur ? "bold cur" : ""}`} style={style}>

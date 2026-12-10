@@ -28,7 +28,7 @@ export function Compact({ v }: { v: MainView }) {
             return (
               <div
                 class={`g center big k-${col ?? "none"} ${cur ? "bold cur" : ""}`}
-                style={{ left: tw(120 + 330 * j), top: tw(cur ? 30 : 45), width: tw(330), height: tw(345) }}
+                style={{ left: tw(120 + 330 * j), top: tw(30), width: tw(330), height: tw(345) }}
               >
                 {j === 0 ? <CountdownDigit v={v} /> : null}
                 {col ? t!.kana[k] : ""}
