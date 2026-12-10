@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- 24〜48px 用の簡略版 (タイトルバー・入力行 1 本・R のパネル) -->
+  <defs>
+    <clipPath id="shape"><rect x="1" y="1" width="30" height="30" rx="7"/></clipPath>
+  </defs>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#E6EBF3"/>
+  <g clip-path="url(#shape)">
+    <rect x="1" y="1" width="30" height="7" fill="#3A73F5"/>
+  </g>
+  <rect x="5" y="10.5" width="22" height="2.5" rx="1.25" fill="#FFFFFF"/>
+  <rect x="5" y="10.5" width="22" height="2.5" rx="1.25" fill="none" stroke="#C3CCDA" stroke-width="0.5"/>
+  <rect x="4" y="15" width="24" height="13" rx="3.5" fill="#2752E6"/>
+  <path d="M 17.5 25.2 V 17.8 H 21 A 2 2 0 0 1 21 21.8 H 17.5 M 20.3 21.8 L 23.4 25.2"
+        fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
