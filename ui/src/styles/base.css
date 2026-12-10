@@ -186,8 +186,10 @@ body {
   /* 英字を半角幅に揃える。同梱の書体が読めずヒラギノなど英字がプロポーショナルな書体になっても、升目からはみ出さないように */
   font-feature-settings: "hwid";
 }
+/* 流れる文字。元ソフトは 15.75pt だが、同梱の BIZ UDゴシックは字面が大きく (漢字が 0.95em)、今の字の枠 (内側 20 × 21px) に
+   付くので少し小さくする */
 .big {
-  font-size: 15.75pt;
+  font-size: 14.25pt;
   line-height: 23px;
 }
 .kana-card {
@@ -200,7 +202,13 @@ body {
   position: absolute;
   inset: 1px;
 }
+/* 今の字の枠。枠線の分だけ内側 (20 × 21px) が字 (21px) より狭く、ふつうに描くと右下へはみ出すので、
+   内側の上下左右の真ん中に置く (はみ出す分は両側へ半分ずつ) */
 .flow .cur {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   border: 1px solid var(--cur-line);
   border-radius: var(--radius);
 }
