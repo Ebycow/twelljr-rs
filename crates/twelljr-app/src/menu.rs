@@ -82,9 +82,8 @@ const BEST_TARGETS: [(Target, &str, &str); 4] = [
     (Target::BestMinus20, "best20", "ベスト(-)2.0秒(3)"),
 ];
 
-/// 原版の 5 段階 (mnuPoint(1〜5))。「小」が 100%。下の 125% / 150% / 200% は移植版で足した倍率
+/// 原版の 5 段階 (mnuPoint(1〜5))。「小」が 100%。選ぶと窓がその大きさになり、そのあとは窓の大きさを自由に変えられる
 const ZOOMS: [(f32, &str); 5] = [(1.357, "最大(G)  136%"), (1.286, "大(L)    129%"), (1.143, "中(M)    114%"), (1.0, "小(S)    100%"), (0.931, "最小(A)   93%")];
-const EXTRA_ZOOMS: [(f32, &str); 3] = [(1.25, "125%"), (1.5, "150%"), (2.0, "200%")];
 
 fn same_zoom(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-3
@@ -178,9 +177,7 @@ pub fn bar(c: &Core) -> Vec<Item> {
     ));
 
     let onoff = |id: &str, cur: bool, yes: &str, no: &str| vec![check(format!("{id}:1"), yes, true, cur), check(format!("{id}:0"), no, true, !cur)];
-    let mut zooms: Vec<Item> = ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(s.zoom, z))).collect();
-    zooms.push(Item::Sep);
-    zooms.extend(EXTRA_ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(s.zoom, z))));
+    let zooms: Vec<Item> = ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(s.zoom, z))).collect();
     let fonts = twelljr_core::fonts::FONT_SETS
         .iter()
         .enumerate()
@@ -288,7 +285,7 @@ pub fn context(c: &Core) -> Option<Vec<Item>> {
         sub("目標設定(M)", true, targets),
         sub("結果表示(K)", true, results),
         Item::Sep,
-        // mnuPointP(1〜5)。移植版で足した 125% などはない
+        // mnuPointP(1〜5)
         sub("文字・画面サイズ設定(S)", true, ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(c.settings.zoom, z))).collect()),
     ])
 }

@@ -225,9 +225,10 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// 文字・画面サイズが原版の「最小」(93.1%) か
+    /// 文字・画面サイズが原版の「最小」(93.1%) か。
+    /// 窓の大きさを変えて決まった倍率では当てはめない (メニューで「最小」を選んだときの倍率だけ)
     pub fn is_smallest(&self) -> bool {
-        self.zoom < 0.95
+        (self.zoom - 0.931).abs() < 1e-3
     }
 
     /// データフォルダの settings.json を読む (なければ既定値)
