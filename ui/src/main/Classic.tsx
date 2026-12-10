@@ -94,13 +94,17 @@ function CountdownBox({ v }: { v: MainView }) {
     text = " GO!";
     red = true;
   }
-  // 先頭の空白で字を右へずらす。空白の幅は書体で違う (Safari が使うヒラギノは広く、GO! が枠からはみ出す) ので、
+  // 先頭の空白で字を右へずらす。空白の幅は書体で違う (Safari が使うヒラギノは広い) ので、
   // ＭＳ Ｐゴシック・BIZ UDPゴシックと同じ 1 つ 0.25em の余白にする
   const body = text.trimStart();
   const indent = text.length - body.length;
+  // GO! は欄いっぱいの幅なので、字の幅が広い書体 (ヒラギノ) だと右の枠に付く。
+  // BIZ UDPゴシックで左から並べたときと同じ右の余白 (枠の内側から 2.4px) で右に揃える
+  const go = body === "GO!";
+  const place = go ? { right: "2.4px" } : { paddingLeft: `${indent * 0.25}em` };
   return (
     <div class="sunken white" style={box(420, 315, 735, 360)}>
-      <span class={`pg pre cd ${red ? "red" : ""}`} style={{ fontSize: "15.75pt", paddingLeft: `${indent * 0.25}em` }}>
+      <span class={`pg pre cd ${red ? "red" : ""} ${go ? "right" : ""}`} style={{ fontSize: "15.75pt", ...place }}>
         {body}
       </span>
     </div>
