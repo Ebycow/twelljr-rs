@@ -31,6 +31,9 @@ const MAIN_H = 5430 / 15;
 const KG_W = 4620 / 15;
 const KG_H = 1665 / 15;
 
+/** 文字・画面サイズの「最大」(原版 136%)。これで窓いっぱい */
+const LARGEST_ZOOM = 1.357;
+
 /** ページの上下の余白・画面と注意書きの間・左右の余白 (web.css の .web-page) */
 const PAGE_PAD_Y = 24 + 12 + 16;
 const PAGE_PAD_X = 12 * 2;
@@ -86,20 +89,12 @@ export function Shell(props: { children: ComponentChildren }) {
   const inner = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number]>([MAIN_W, MAIN_H]);
   const keyGuide = !!(v?.keyGuide && !compact && label === "main");
-  // 大きさ: ふだんはブラウザの窓に収まる倍率。メニューで文字・画面サイズを選んだら、窓の大きさが変わるまでその倍率。
+  // 大きさ: ブラウザの窓に収まる倍率 × 文字・画面サイズの割合。文字・画面サイズは窓に対する画面の大きさ (まわりの余白) で、
+  // 「最大」で窓いっぱい、ほかは原版の倍率の比 (「小」は最大の 74%)。窓の大きさを変えると、その割合のまま拡大縮小する。
   // コンパクトモードは小さく使うものなので、窓には合わせずメニューの倍率
-  const [picked, setPicked] = useState(false);
-  const fit = useFitZoom(size, keyGuide, compact || picked);
-  const zoom = compact || picked || fit == null ? (v?.zoom ?? 1) : fit;
-  useEffect(() => {
-    const reset = () => setPicked(false);
-    window.addEventListener("resize", reset);
-    return () => window.removeEventListener("resize", reset);
-  }, []);
-  const pick = (id: string) => {
-    if (id.startsWith("zoom:")) setPicked(true);
-    runMenu(id);
-  };
+  const fit = useFitZoom(size, keyGuide, compact);
+  const share = Math.min((v?.zoom ?? 1) / LARGEST_ZOOM, 1);
+  const zoom = compact || fit == null ? (v?.zoom ?? 1) : fit * share;
 
   // 画面の大きさ (拡大前) を測り、拡大した分だけ場所を取る
   useLayoutEffect(() => {
@@ -144,7 +139,7 @@ export function Shell(props: { children: ComponentChildren }) {
         onClose={() => setCtx(null)}
         onPick={(id) => {
           setCtx(null);
-          pick(id);
+          runMenu(id);
         }}
       />
     );
@@ -153,7 +148,7 @@ export function Shell(props: { children: ComponentChildren }) {
   return (
     <div class="web-page">
       <div class="web-window">
-        {!(compact && label === "main") && <MenuBar items={menu} disabled={label !== "main"} onPick={pick} />}
+        {!(compact && label === "main") && <MenuBar items={menu} disabled={label !== "main"} onPick={runMenu} />}
         <div class="web-stage" style={{ width: `${size[0] * zoom}px`, height: `${size[1] * zoom}px` }}>
           <div ref={inner} class="web-zoom" style={{ transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
             {props.children}
