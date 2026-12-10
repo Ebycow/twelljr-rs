@@ -100,12 +100,14 @@ body {
   color: #808080;
 }
 
-/* 画面: 子はすべて twips の座標で絶対配置する */
+/* 画面: 子はすべて twips の座標で絶対配置する。
+   VB のラベルは字の上下に余白を足さず、上端から字の高さ (ascent + descent) で描くので、行の高さは 1 にする
+   (同梱の書体は ascent + descent = 1em。1.2 だと字が 0.1em 下がり、かな欄の罫線に付く) */
 .screen {
   position: relative;
   overflow: hidden;
   background: var(--face);
-  line-height: 1.2;
+  line-height: 1;
 }
 .screen div,
 .screen button,
@@ -157,8 +159,11 @@ body {
 .r-miss {
   color: var(--red);
 }
+/* 元ソフトは 11pt。同梱の BIZ UDPゴシックは字面が大きく (漢字が 0.93em)、行 (15px) をほぼ埋めて罫線に付くので、
+   少し小さくして行の上下の真ん中に置く */
 .kana {
-  font-size: 11pt;
+  font-size: 10.5pt;
+  line-height: 15px;
 }
 .romaji {
   font-size: 12pt;
