@@ -133,6 +133,9 @@ body {
 }
 .romaji {
   font-size: 12pt;
+  /* 英字を半角幅に揃える。Safari はダウンロードした書体 (BIZ UDゴシック・Osaka-Mono) を使わず、
+     英字が幅の広いプロポーショナルなヒラギノになって升目からはみ出すため */
+  font-feature-settings: "hwid";
 }
 .big {
   font-size: 15.75pt;

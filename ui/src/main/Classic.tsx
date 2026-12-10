@@ -94,10 +94,14 @@ function CountdownBox({ v }: { v: MainView }) {
     text = " GO!";
     red = true;
   }
+  // 先頭の空白で字を右へずらす。空白の幅は書体で違う (Safari が使うヒラギノは広く、GO! が枠からはみ出す) ので、
+  // ＭＳ Ｐゴシック・BIZ UDPゴシックと同じ 1 つ 0.25em の余白にする
+  const body = text.trimStart();
+  const indent = text.length - body.length;
   return (
     <div class="sunken white" style={box(420, 315, 735, 360)}>
-      <span class={`pg pre cd ${red ? "red" : ""}`} style={{ fontSize: "15.75pt" }}>
-        {text}
+      <span class={`pg pre cd ${red ? "red" : ""}`} style={{ fontSize: "15.75pt", paddingLeft: `${indent * 0.25}em` }}>
+        {body}
       </span>
     </div>
   );
