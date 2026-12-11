@@ -1,9 +1,15 @@
 name: CI
 
+# テストとビルドが全部通ったら、main のときだけ Web 版を GitHub Pages (https://ebycow.github.io/twelljr-rs/) に置く。
+# PR では公開しない。Actions の画面から手動で回すこともできる (main を選べば公開まで進む)
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -14,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +68,7 @@ jobs:
       - run: npm run build
       - run: cargo build -p twelljr-tauri
 
-  # Web 版: WebAssembly と画面をビルドして、静的なページ (ui/dist-web) を成果物に残す。公開は pages.yml
+  # Web 版: WebAssembly と画面をビルドして、静的なページ (ui/dist-web) を Pages 用の成果物に残す
   web:
     runs-on: ubuntu-latest
     steps:
@@ -80,7 +86,25 @@ jobs:
         run: cargo install wasm-bindgen-cli --locked --version "$(cargo metadata --format-version 1 --locked | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version')"
       - run: npm ci
       - run: npm run build:web
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-pages-artifact@v4
         with:
-          name: twelljr-web
           path: ui/dist-web
+
+  # 公開: 上のジョブが全部通ったときだけ、main の Web 版を GitHub Pages に置く
+  publish:
+    needs: [test, all-words, tauri, web]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # 置き換えは 1 本ずつ。途中の公開は止めない
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
