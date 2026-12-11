@@ -246,13 +246,20 @@ body {
   font-size: 10.5pt;
   line-height: 15px;
 }
-/* 打ち終えた語の区切り "_" (KanaGlyph)。書体の字と同じ細い線で、目に留まるよう全角 1 字の幅にする */
+/* 打ち終えた語の区切り "_" (KanaGlyph)。場所は ＭＳ Ｐゴシックの "_" と同じ半角幅 (行の折り返しを原版とそろえる) で、
+   線は書体の字と同じ細さのまま、目に留まるよう両側へ少しはみ出させて 0.75em にする */
 .sep-bar {
+  position: relative;
   display: inline-block;
-  width: 1em;
+  width: 0.5em;
   height: 1px;
-  background: currentColor;
   vertical-align: -0.12em;
+}
+.sep-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 -0.125em;
+  background: currentColor;
 }
 .big > .sep-bar {
   align-self: flex-end;
