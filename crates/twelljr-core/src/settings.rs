@@ -150,6 +150,8 @@ pub struct Settings {
     pub countdown: u32,
     /// g_630092 = 0 でミス時にビープ
     pub miss_beep: bool,
+    /// ミスの音の種類 (移植版で足した設定。原版は OS の警告音だけ)
+    pub miss_sound: crate::sound::MissSound,
     /// フォント設定 (g_6300EC): 0 = ゴシック、1 = 明朝、2 = UI Gothic
     #[serde(default)]
     pub font_set: u8,
@@ -219,6 +221,7 @@ impl Default for Settings {
             backspace_mode: false,
             countdown: 3,
             miss_beep: true,
+            miss_sound: Default::default(),
             font_set: 0,
             targets: BTreeMap::new(),
             legacy_target_label: String::new(),

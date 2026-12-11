@@ -244,40 +244,95 @@ export function invoke(cmd: string, a: Args = {}): unknown {
 
 // ---- 音・ダウンロード (twelljr-web が呼ぶ) ----
 
-let audio: AudioContext | null = null;
-
-/**
- * 鳴らせる AudioContext を返す。
- * Safari はタブを裏に回す・スリープ・ほかのアプリが音を使うなどで
- * AudioContext を suspended / interrupted に止め、そのままでは二度と鳴らない。
- * 鳴らすたびに (キー入力の中なので) resume して起こす。起こせなければ作り直す。
+/*
+ * ミスの音。WAV は twelljr-core (sound.rs) が作り、Web Audio で鳴らす。
+ *
+ * <audio> は Safari では鳴り始めるまでの遅れが大きく (頭出しの currentTime = 0 も待たされる)、
+ * タイプミスの音には使えない。Web Audio は鳴らした瞬間に鳴る。
+ *
+ * ただし Safari は窓が裏に回っているあいだにページのプロセスを止め (processWillSuspend)、戻ったあとは
+ * AudioContext が state = "running" のまま、時計も進むのに音が出なくなる。そのとき開いたままの
+ * AudioContext があると、新しく作ったものも同じ出力を使って鳴らない。そこで裏に回ったら AudioContext を
+ * 閉じてしまい、戻ってきて最初にキーを押したときに作り直す。
+ * AudioContext のないブラウザだけ <audio> で鳴らす。
  */
-function audioContext(): AudioContext {
-  if (!audio || audio.state === "closed") audio = new AudioContext();
-  if (audio.state !== "running") {
-    const ctx = audio;
-    ctx.resume().catch(() => {
-      if (audio !== ctx) return;
-      audio = null;
-      ctx.close().catch(() => {});
-    });
+
+/** 音の id ごとの波形 (一度だけ作る。AudioBuffer は AudioContext に縛られないので作り直しても使える) */
+const beepBufs = new Map<string, AudioBuffer>();
+let audio: AudioContext | null = null;
+/** いま鳴っている (最後に鳴らした) 音 */
+let beepNow: AudioBufferSourceNode | null = null;
+
+/** WAV (モノラル 16 ビット PCM、sound.rs の wav) を AudioBuffer にする */
+function beepBuffer(id: string): AudioBuffer {
+  let buf = beepBufs.get(id);
+  if (!buf) {
+    const b = w.miss_sound_wav(id) as Uint8Array;
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const rate = v.getUint32(24, true);
+    const n = Math.max(1, (b.byteLength - 44) >> 1);
+    const pcm = new Float32Array(n);
+    for (let i = 0; i < n && 44 + i * 2 + 1 < b.byteLength; i++) pcm[i] = v.getInt16(44 + i * 2, true) / 32768;
+    buf = new AudioBuffer({ length: n, sampleRate: rate, numberOfChannels: 1 });
+    buf.copyToChannel(pcm, 0);
+    beepBufs.set(id, buf);
   }
+  return buf;
+}
+
+/** 鳴らせる AudioContext を返す。止まっていれば起こす (キー入力の中で呼ぶ) */
+function audioContext(): AudioContext {
+  if (!audio || audio.state === "closed") audio = new AudioContext({ latencyHint: "interactive" });
+  if (audio.state !== "running") audio.resume().catch(() => {});
   return audio;
 }
 
-/** 警告音 (原版の Beep)。短いサイン波 */
-function beep() {
+/** 裏に回ったら AudioContext を閉じる (戻ってきたら作り直す) */
+function closeAudio() {
+  const ctx = audio;
+  audio = null;
+  beepNow = null;
+  ctx?.close().catch(() => {});
+}
+
+/** キーやマウスを押したら AudioContext を用意しておく (最初のミスの音が遅れないように) */
+function wakeAudio() {
+  if (document.visibilityState !== "visible" || typeof AudioContext === "undefined") return;
   try {
-    const audio = audioContext();
-    const t = audio.currentTime;
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.15, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + 0.12);
+    audioContext();
+  } catch {
+    // 音を出せないブラウザでは鳴らさない
+  }
+}
+
+/** AudioContext のないブラウザ: <audio> で鳴らす */
+const beepEls = new Map<string, HTMLAudioElement>();
+function beepByElement(id: string) {
+  let el = beepEls.get(id);
+  if (!el) {
+    el = new Audio(URL.createObjectURL(new Blob([w.miss_sound_wav(id) as BlobPart], { type: "audio/wav" })));
+    beepEls.set(id, el);
+  }
+  for (const e of beepEls.values()) if (e !== el) e.pause();
+  el.currentTime = 0;
+  el.play().catch(() => {});
+}
+
+/** ミスの音 (原版の Beep)。id は MissSound::id */
+function beep(id: string) {
+  try {
+    if (typeof AudioContext === "undefined") return beepByElement(id);
+    const ctx = audioContext();
+    // 前の音が鳴りきっていなくても止めて頭から鳴らす (原版の Beep と同じく重ねない)
+    try {
+      beepNow?.stop();
+    } catch {
+      // もう止まっている
+    }
+    const src = new AudioBufferSourceNode(ctx, { buffer: beepBuffer(id) });
+    src.connect(ctx.destination);
+    src.start();
+    beepNow = src;
   } catch {
     // 音を出せないブラウザでは鳴らさない
   }
@@ -297,6 +352,13 @@ function download(name: string, bytes: Uint8Array) {
 
 export async function start() {
   (globalThis as Record<string, unknown>).twelljrHost = { beep, download };
+  // 窓が裏に回ると Safari がページを止めて AudioContext が鳴らなくなることがある。裏に回ったら閉じておく
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") closeAudio();
+  });
+  window.addEventListener("pagehide", closeAudio);
+  window.addEventListener("keydown", wakeAudio, true);
+  window.addEventListener("pointerdown", wakeAudio, true);
   await init();
   let files: [string, Uint8Array | null][] = [];
   try {
@@ -314,6 +376,11 @@ export async function start() {
   for (const [p, b] of pending) all.set(p, b);
   for (const [path, bytes] of all) if (bytes) w.put_file(path, bytes);
   w.boot();
+  try {
+    beepBuffer(w.miss_sound());
+  } catch {
+    // AudioBuffer のないブラウザ
+  }
   // 別の画面の URL で開いたときは、メイン画面から始める
   if (routeOf() !== MAIN) history.replaceState(null, "", location.pathname + location.search);
   window.addEventListener("hashchange", () => setLabel(routeOf()));
