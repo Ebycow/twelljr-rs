@@ -1,6 +1,7 @@
 // スキンの設定 (移植版だけの画面。原版の配置はないので 9840×6300 twips で作った)。
 // 部品の形・画面の配色・Web 版のページの背景を選ぶ。選んだらすぐ変わる (twelljr-app views::act "set")
 
+import type { JSX } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../api";
 import { tw } from "../../main/logic";
@@ -83,29 +84,36 @@ export function SkinPicker() {
         {tab === "palette" ? (
           <>
             <Groups list={[...GROUPS, MINE]} cur={shownGroup} onPick={setGroup} />
-            <div class="sp-grid">
-              {shownGroup === MINE ? (
+            {shownGroup === MINE ? (
+              <div class="sp-list">
                 <CustomPalette now={cur} onApply={(face, accent) => set({ palette: customId(face, accent) })} />
-              ) : (
-                PALETTES.filter((p) => p.group === shownGroup).map((p) => <PaletteCard p={p} on={p.id === cur.id} onPick={() => set({ palette: p.id })} />)
-              )}
-            </div>
+              </div>
+            ) : (
+              <Paged
+                id={`palette:${shownGroup}`}
+                items={PALETTES.filter((p) => p.group === shownGroup).map((p) => ({ on: p.id === cur.id, el: <PaletteCard p={p} on={p.id === cur.id} onPick={() => set({ palette: p.id })} /> }))}
+              />
+            )}
           </>
         ) : (
           <>
             <Groups list={[...BACKDROP_GROUPS, MINE, ALL]} cur={shownBg} onPick={setBgGroup} />
-            <div class="sp-grid">
-              {shownBg === MINE ? (
+            {shownBg === MINE ? (
+              <div class="sp-list">
                 <CustomBackdrop now={look.pageBg} onApply={(id) => set({ pageBg: id })} />
-              ) : (
-                <>
-                  <BackdropCard b={null} on={look.pageBg === ""} onPick={() => set({ pageBg: "" })} />
-                  {BACKDROPS.filter((b) => shownBg === ALL || b.group === shownBg).map((b) => (
-                    <BackdropCard b={b} on={b.id === look.pageBg} onPick={() => set({ pageBg: b.id })} />
-                  ))}
-                </>
-              )}
-            </div>
+              </div>
+            ) : (
+              <Paged
+                id={`page:${shownBg}`}
+                items={[
+                  { on: look.pageBg === "", el: <BackdropCard b={null} on={look.pageBg === ""} onPick={() => set({ pageBg: "" })} /> },
+                  ...BACKDROPS.filter((b) => shownBg === ALL || b.group === shownBg).map((b) => ({
+                    on: b.id === look.pageBg,
+                    el: <BackdropCard b={b} on={b.id === look.pageBg} onPick={() => set({ pageBg: b.id })} />,
+                  })),
+                ]}
+              />
+            )}
           </>
         )}
         <Preview />
@@ -121,6 +129,46 @@ export function SkinPicker() {
           閉じる
         </button>
       </div>
+    </div>
+  );
+}
+
+/** 1 ページに並べる見本の数 (4 列 × 3 行) */
+const PER = 12;
+
+/**
+ * 見本の一覧。スクロールさせずにページで送る: Web 版は画面を transform で拡大しているので、中にスクロールする欄があると
+ * ブラウザが画面を拡大前の大きさで別の層に描いてから引き伸ばし、文字がぼやける。
+ * 開いたときは選んでいるもののあるページを出す。ホイールでも送れる
+ */
+function Paged(props: { id: string; items: { on: boolean; el: JSX.Element }[] }) {
+  const [pages, setPages] = useState<Record<string, number>>({});
+  const [wheelAt, setWheelAt] = useState(0);
+  const n = Math.max(1, Math.ceil(props.items.length / PER));
+  const sel = props.items.findIndex((i) => i.on);
+  const page = Math.min(pages[props.id] ?? (sel >= 0 ? Math.floor(sel / PER) : 0), n - 1);
+  const go = (d: number) => setPages({ ...pages, [props.id]: (page + d + n) % n });
+  const wheel = (e: WheelEvent) => {
+    if (n < 2 || Math.abs(e.deltaY) < 20 || e.timeStamp - wheelAt < 350) return;
+    setWheelAt(e.timeStamp);
+    go(e.deltaY > 0 ? 1 : -1);
+  };
+  return (
+    <div class="sp-list" onWheel={wheel}>
+      <div class="sp-grid">{props.items.slice(page * PER, page * PER + PER).map((i) => i.el)}</div>
+      {n > 1 && (
+        <div class="sp-pager">
+          <button class="btn sp-page" tabIndex={-1} onClick={() => go(-1)} title="前のページ">
+            ◀
+          </button>
+          <span>
+            {page + 1} / {n}
+          </span>
+          <button class="btn sp-page" tabIndex={-1} onClick={() => go(1)} title="次のページ">
+            ▶
+          </button>
+        </div>
+      )}
     </div>
   );
 }
