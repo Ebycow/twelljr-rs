@@ -4,7 +4,7 @@
 import { memo } from "preact/compat";
 import { api, type MainView, type TrialNow, type TrialText } from "../api";
 import { box, countdownText, currentWord, kanaColor, LEFT_KANA, LEN, MAX_KANA, romajiChar, secs1, targetMessage, tw } from "./logic";
-import { Indicator, LapBoxes } from "./parts";
+import { Indicator, KanaGlyph, LapBoxes } from "./parts";
 import { session, useFrame } from "./session";
 
 export function Classic({ v }: { v: MainView }) {
@@ -172,7 +172,7 @@ const KanaRow = memo(
       const w = c === 43 ? 225 : 240;
       cells.push(
         <div class={`pg kana k-${col} ${LEFT_KANA.has(s) ? "" : "center"}`} style={box(300 + 210 * c, 945 + 240 * row, w, 225)}>
-          {s}
+          <KanaGlyph s={s} />
         </div>,
       );
     }
@@ -249,7 +249,7 @@ function FlowBox({ text, now }: { text: TrialText; now: TrialNow }) {
     const col = k >= 0 && k < Math.min(text.kana.length, MAX_KANA) ? kanaColor(text, now, k, false) : null;
     cells.push(
       <div class={`g center big k-${col ?? "none"} ${cur ? "bold cur" : ""}`} style={style}>
-        {col ? text.kana[k] : ""}
+        {col ? <KanaGlyph s={text.kana[k]} /> : ""}
       </div>,
     );
   }

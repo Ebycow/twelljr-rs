@@ -4,7 +4,7 @@
 
 import { api, type MainView } from "../api";
 import { box, kanaColor, LEN, MAX_KANA, romajiChar, tw } from "./logic";
-import { Indicator } from "./parts";
+import { Indicator, KanaGlyph } from "./parts";
 import { session, useFrame } from "./session";
 
 /** Picture1 の下端。ここより上は白 (frmDialog2 もこの高さで上に重なる) */
@@ -31,7 +31,7 @@ export function Compact({ v }: { v: MainView }) {
                 style={{ left: tw(120 + 330 * j), top: tw(30), width: tw(330), height: tw(345) }}
               >
                 {j === 0 ? <CountdownDigit v={v} /> : null}
-                {col ? t!.kana[k] : ""}
+                {col ? <KanaGlyph s={t!.kana[k]} /> : ""}
               </div>
             );
           })}

@@ -182,6 +182,18 @@ body {
   font-size: 10.5pt;
   line-height: 15px;
 }
+/* 打ち終えた語の区切り "_" (KanaGlyph)。ＭＳ Ｐゴシックの "_" と同じ半角幅で、書体の字 (0.025em) より太い線 */
+.sep-bar {
+  display: inline-block;
+  width: 0.5em;
+  height: max(1px, 0.14em);
+  background: currentColor;
+  vertical-align: -0.12em;
+}
+.big > .sep-bar {
+  align-self: flex-end;
+  margin-bottom: 0.15em;
+}
 .romaji {
   font-size: 12pt;
   /* 英字を半角幅に揃える。同梱の書体が読めずヒラギノなど英字がプロポーショナルな書体になっても、升目からはみ出さないように */
