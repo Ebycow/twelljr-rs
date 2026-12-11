@@ -51,7 +51,8 @@ npm run build:web        # 静的なページを ui/dist-web に作る (どこ�
 アプリのアイコンとファビコンは `src-tauri/icons/source/*.svg` から `./scripts/make-icons.sh` で作ります
 (原版 TWellJR.exe のアイコンをもとにした絵。ImageMagick と macOS の iconutil が要ります)。
 
-main に入ると GitHub Actions (`.github/workflows/pages.yml`) が Web 版をビルドして GitHub Pages に置きます。
+GitHub Actions (`.github/workflows/ci.yml`) は PR と main でテストとビルドを回し (Linux)、
+main に入ってすべて通ったときだけ Web 版を GitHub Pages に置きます。
 
 Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記録はブラウザの中 (IndexedDB) に保存します。
 移植の進み具合は [docs/tauri-roadmap.md](docs/tauri-roadmap.md) にあります。

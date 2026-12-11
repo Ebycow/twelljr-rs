@@ -6,6 +6,11 @@ import { session, useFrame } from "./session";
 
 type Box = { left: string; top: string; width: string; height: string };
 
+/** かな欄・流れる文字の 1 字。打ち終えた語の区切り "_" は書体の字だと細いので、半角幅の線で描く */
+export function KanaGlyph({ s }: { s: string }) {
+  return s === "_" ? <span class="sep-bar" /> : <>{s}</>;
+}
+
 /** 目標インジケーター (Timer3 / vt816): 目標ペースとの差を 20 マスで表示 */
 export function Indicator({ v, cell }: { v: MainView; cell: (i: number) => Box }) {
   const running = v.phase === "running" || session.running;
