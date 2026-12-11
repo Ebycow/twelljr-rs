@@ -552,14 +552,6 @@ impl Core {
         }
     }
 
-    /// ヘルプの ReadMe (frmMain.mnuReadMe_Click)
-    pub fn open_readme(&mut self) {
-        match twelljr_core::paths::readme(&self.data_dir) {
-            Some(p) => twelljr_core::shell::open(&p),
-            None => self.message("ReadMe.txtが見つかりません。", false),
-        }
-    }
-
     /// 記録詳細に出す記録を選ぶ (前回 / 最高 / 1-4ミス最高 / ノーミス最高)
     pub fn pick_detail(&mut self, k: Kind) -> Effect {
         let rec = match k {

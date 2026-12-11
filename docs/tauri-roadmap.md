@@ -118,8 +118,8 @@
   - Tauri 版・Web 版の起動とビルドの方法。
 - [ ] `scripts/bundle-macos.sh` を置き換える
   - egui 版の .app を作るスクリプト。`tauri build` に置き換えるか、Tauri 版に合わせて直す。
-- [ ] ReadMe.txt の置き場所
-  - 原版のヘルプ (メニューの「ReadMe」で開く) を配布物のどこに入れるか。
+- [x] ReadMe.txt の置き場所
+  - 置かない。ヘルプの「ReadMe」ごと省いた (原版の ReadMe.txt は作者の文章で同梱できない)。
 
 ## 5. 見た目と軽さ
 

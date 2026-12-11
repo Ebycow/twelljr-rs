@@ -243,13 +243,8 @@ pub fn bar(c: &Core) -> Vec<Item> {
             act("win:settings", "その他の設定..."),
         ],
     ));
-    // Web 版には ReadMe.txt を置く場所がなく、開いても「見つかりません」になるだけなので出さない
-    let mut help = Vec::new();
-    if cfg!(not(target_arch = "wasm32")) {
-        help.push(act("readme", "ReadMe(R)"));
-    }
-    help.push(act("win:about", "このソフトについて"));
-    v.push(sub("ヘルプ(H)", !busy, help));
+    // 原版のヘルプにある「ReadMe」(mnuReadMe) は省く: 原版の ReadMe.txt は作者の文章で同梱できない
+    v.push(sub("ヘルプ(H)", !busy, vec![act("win:about", "このソフトについて")]));
     v
 }
 
@@ -371,10 +366,6 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
         "daily" => return Effect::Open(Win::Daily),
         "history" => return Effect::Open(Win::History),
         "sessions" => return Effect::Open(Win::Sessions),
-        "readme" => {
-            c.open_readme();
-            return Effect::None;
-        }
         "win" => {
             return match Win::from_label(arg) {
                 Some(w) => Effect::Open(w),
