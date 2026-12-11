@@ -246,10 +246,29 @@ export function invoke(cmd: string, a: Args = {}): unknown {
 
 let audio: AudioContext | null = null;
 
+/**
+ * 鳴らせる AudioContext を返す。
+ * Safari はタブを裏に回す・スリープ・ほかのアプリが音を使うなどで
+ * AudioContext を suspended / interrupted に止め、そのままでは二度と鳴らない。
+ * 鳴らすたびに (キー入力の中なので) resume して起こす。起こせなければ作り直す。
+ */
+function audioContext(): AudioContext {
+  if (!audio || audio.state === "closed") audio = new AudioContext();
+  if (audio.state !== "running") {
+    const ctx = audio;
+    ctx.resume().catch(() => {
+      if (audio !== ctx) return;
+      audio = null;
+      ctx.close().catch(() => {});
+    });
+  }
+  return audio;
+}
+
 /** 警告音 (原版の Beep)。短いサイン波 */
 function beep() {
   try {
-    audio ??= new AudioContext();
+    const audio = audioContext();
     const t = audio.currentTime;
     const osc = audio.createOscillator();
     const gain = audio.createGain();
