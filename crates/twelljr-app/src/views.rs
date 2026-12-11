@@ -48,7 +48,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         // Form_Load: Text1 = CStr(g_6300A0)
         Win::NigateSettei => json!({ "title": w.title(), "text": format!("{}", c.settings.weak_threshold) }),
         // 移植版だけの画面: 版と、非公式の移植であること、データの保存先
-        Win::About => json!({ "title": w.title(), "version": env!("CARGO_PKG_VERSION"), "dir": data_place(c) }),
+        Win::About => json!({ "title": w.title(), "version": env!("TWELLJR_VERSION"), "commit": env!("TWELLJR_COMMIT"), "dir": data_place(c) }),
         // 移植版だけの設定: ミスで中断した記録を残すか、データの保存先 (デスクトップ版はフォルダを開ける)
         Win::Settings => json!({
             "title": w.title(),

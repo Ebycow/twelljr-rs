@@ -904,7 +904,7 @@ impl Core {
             shown_time: self.shown_time,
             dialog: self.dialog.clone(),
             modal: !self.open_windows.is_empty(),
-            version: env!("CARGO_PKG_VERSION"),
+            version: env!("TWELLJR_VERSION"),
         }
     }
 }
