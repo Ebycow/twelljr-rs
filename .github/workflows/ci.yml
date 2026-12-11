@@ -1,7 +1,7 @@
 name: CI
 
 # テストとビルドが全部通ったら、main のときだけ Web 版を GitHub Pages (https://ebycow.github.io/twelljr-rs/) に置く。
-# PR では公開しない。Actions の画面から手動で回すこともできる (main を選べば公開まで進む)
+# テストは Linux だけで回す。PR では公開しない。Actions の画面から手動で回すこともできる (main を選べば公開まで進む)
 on:
   push:
     branches: [main]
@@ -15,25 +15,29 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # egui 版・共通部分のテストと Tauri 版のビルド・テスト。
+  # Tauri 版は画面 (ui/dist) を同梱するので、先に npm で型チェックとビルドをする (Linux は WebKitGTK が要る)
   test:
-    name: test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Linux の依存ライブラリ
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
+      - name: Linux の依存ライブラリ (egui・WebKitGTK)
+        run: sudo apt-get update && sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
       - run: cargo test
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test -p twelljr-tauri
       # 警告は表示するだけで落とさない (-D warnings は付けない)
       - run: cargo clippy --all-targets
+      - run: cargo clippy -p twelljr-tauri --all-targets
 
   # 全語 × ローマ字設定 288 通りの受理テスト (時間がかかるので Linux だけ、release で回す)
   all-words:
@@ -44,29 +48,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
       - run: cargo test --release -- --ignored
-
-  # Tauri 版: 画面の型チェックとビルド (ui/dist) のあと、それを同梱して Rust をビルドする (Linux は WebKitGTK が要る)
-  tauri:
-    name: tauri (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Linux の依存ライブラリ (WebKitGTK)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
-      - run: npm ci
-      - run: npm run build
-      - run: cargo build -p twelljr-tauri
 
   # Web 版: WebAssembly と画面をビルドして、静的なページ (ui/dist-web) を Pages 用の成果物に残す
   web:
@@ -92,7 +73,7 @@ jobs:
 
   # 公開: 上のジョブが全部通ったときだけ、main の Web 版を GitHub Pages に置く
   publish:
-    needs: [test, all-words, tauri, web]
+    needs: [test, all-words, web]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

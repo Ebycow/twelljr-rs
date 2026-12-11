@@ -110,7 +110,7 @@
   - macOS の .app は `npm run tauri build -- --bundles app` で作れた (12 MiB)。起動と .dmg・ほかの OS はまだ。
 - [x] CI に Tauri のジョブを足す (Linux は WebKitGTK)
   - `npm ci` → `npx tsc --noEmit` → `vite build` → `cargo build -p twelljr-tauri`。
-  - `.github/workflows/ci.yml` の `tauri` (Linux・Windows。macOS のランナーは使わない)。
+  - `.github/workflows/ci.yml` の `test` (Linux だけ)。egui 版のテストと一緒に回す。
 - [x] CI で Web 版をビルドして置く
   - `vite build` と WebAssembly のビルドをして、静的なページとして置く。
   - `.github/workflows/ci.yml` の `publish`: main に入ってテストとビルドが全部通ったとき (と手動) に GitHub Pages へ置く。
