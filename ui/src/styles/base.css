@@ -28,20 +28,21 @@
   font-display: block;
 }
 /* BIZ UDPゴシックの数字は幅が広く (0 が 0.76em)、ＭＳ Ｐゴシックの数字に合わせた欄 (TOP15 の日付など) からはみ出す。
-   数字だけは BIZ UDゴシックの半角幅 (0.5em) の字で描く。同じ family で後に書いた unicode-range の面が先に使われる */
+   また "_" (かな欄の打ち終えた語の区切り) は 0.305em しかなく、ＭＳ Ｐゴシックの半角幅の "_" より短くて見にくい。
+   数字と "_" だけは BIZ UDゴシックの半角幅 (0.5em) の字で描く。同じ family で後に書いた unicode-range の面が先に使われる */
 @font-face {
   font-family: "TWJR PGothic";
   src: url("../fonts/BIZUDGothic-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: block;
-  unicode-range: U+0030-0039;
+  unicode-range: U+0030-0039, U+005F;
 }
 @font-face {
   font-family: "TWJR PGothic";
   src: url("../fonts/BIZUDGothic-Bold.woff2") format("woff2");
   font-weight: 700;
   font-display: block;
-  unicode-range: U+0030-0039;
+  unicode-range: U+0030-0039, U+005F;
 }
 
 :root {
