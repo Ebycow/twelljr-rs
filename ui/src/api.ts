@@ -10,7 +10,7 @@ const listen = <T>(event: string, f: (payload: T) => void) => backend.listen<T>(
 
 export type Mode = "Kihon" | "Katakana" | "Kanji" | "Kotowaza";
 export type Phase = "idle" | "countdown" | "running" | "done";
-export type Skin = "Modern" | "Classic" | "Flat" | "Pop";
+export type Skin = "Modern" | "Classic" | "Flat";
 /** ＭＳ ゴシック (等幅) か ＭＳ Ｐゴシック (プロポーショナル) か */
 export type Font = "gothic" | "pgothic";
 

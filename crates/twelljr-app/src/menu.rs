@@ -74,7 +74,6 @@ pub fn skin_label(k: Skin) -> &'static str {
         Skin::Modern => "モダン(M)",
         Skin::Classic => "クラシック(C)",
         Skin::Flat => "フラット(F)",
-        Skin::Pop => "ポップ(P)",
     }
 }
 

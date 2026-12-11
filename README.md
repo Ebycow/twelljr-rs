@@ -54,7 +54,7 @@ npm run build:web        # 静的なページを ui/dist-web に作る (どこ�
 GitHub Actions (`.github/workflows/ci.yml`) は PR と main でテストとビルドを回し (Linux)、
 main に入ってすべて通ったときだけ Web 版を GitHub Pages に置きます。
 
-Tauri 版・Web 版は「オプション → スキン → スキンの設定」で、部品の形 (4 種) と画面の配色 (80 種あまりと自分で選ぶ色) を、
+Tauri 版・Web 版は「オプション → スキン → スキンの設定」で、部品の形 (3 種) と画面の配色 (80 種あまりと自分で選ぶ色) を、
 Web 版はさらに画面の外の背景 (単色・グラデーション・模様と自分で選ぶ色) を選べます。一覧は `ui/src/skins/` にあります。
 
 Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記録はブラウザの中 (IndexedDB) に保存します。

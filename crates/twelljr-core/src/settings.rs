@@ -75,19 +75,18 @@ impl Target {
 /// 色は [`Settings::palette`] で別に選ぶ (Tauri 版・Web 版)。egui 版はモダンとクラシックだけを描き分ける
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Skin {
-    /// 細枠・角丸・落ち着いた配色 (既定)
+    /// 細枠・角丸・落ち着いた配色 (既定)。試作でなくした「ポップ」(Pop) はこれとして読む
     #[default]
+    #[serde(alias = "Pop")]
     Modern,
     /// 元ソフトどおりの 3D 枠と原色
     Classic,
     /// 枠を描かず、面の濃淡だけで分ける
     Flat,
-    /// 太い枠と大きな角丸、ずらした影
-    Pop,
 }
 
 impl Skin {
-    pub const ALL: [Skin; 4] = [Skin::Modern, Skin::Classic, Skin::Flat, Skin::Pop];
+    pub const ALL: [Skin; 3] = [Skin::Modern, Skin::Classic, Skin::Flat];
 
     /// メニューなどで使う id (小文字)
     pub fn id(self) -> &'static str {
@@ -95,7 +94,6 @@ impl Skin {
             Skin::Modern => "modern",
             Skin::Classic => "classic",
             Skin::Flat => "flat",
-            Skin::Pop => "pop",
         }
     }
 
@@ -177,7 +175,7 @@ pub struct Settings {
     pub save_aborted: bool,
     /// ミスで中断した記録を専用に残す (本家にない追加機能)
     pub save_miss_aborts: bool,
-    /// 画面の見た目 (部品の形: モダン / クラシック / フラット / ポップ)
+    /// 画面の見た目 (部品の形: モダン / クラシック / フラット)
     pub skin: Skin,
     /// 画面の配色 (Tauri 版・Web 版)。ui/src/skins/palettes.ts の id。"" は形ごとの既定、
     /// "custom:#rrggbb:#rrggbb" は自分で選んだ地の色と差し色
@@ -311,6 +309,14 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skin_pop_reads_as_modern() {
+        // 試作でなくした「ポップ」で保存した設定も、ほかの設定を失わずに読める
+        let s: Settings = serde_json::from_str(r#"{"skin":"Pop","miss_limit":5}"#).unwrap();
+        assert_eq!(s.skin, Skin::Modern);
+        assert_eq!(s.miss_limit, 5);
+    }
 
     #[test]
     fn target_secs_tracks_current_best() {

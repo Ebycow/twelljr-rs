@@ -13,7 +13,7 @@ export interface LookArgs {
   pageBg?: string;
 }
 
-const SKINS: Skin[] = ["Modern", "Classic", "Flat", "Pop"];
+const SKINS: Skin[] = ["Modern", "Classic", "Flat"];
 let last = "";
 let version = 0;
 const subs = new Set<(v: number) => void>();
@@ -24,7 +24,7 @@ export function applyLook(look: LookArgs) {
   last = key;
   const root = document.documentElement;
   const c = root.classList;
-  // フラット・ポップはモダンの上に重ねる (skin-modern も付ける)
+  // フラットはモダンの上に重ねる (skin-modern も付ける)
   for (const s of SKINS) c.toggle(`skin-${s.toLowerCase()}`, s === look.skin || (s === "Modern" && look.skin !== "Classic"));
   for (const i of [0, 1, 2]) c.toggle(`font-set-${i}`, i === look.fontSet);
   const vars = paletteVars(findPalette(look.palette ?? "", look.skin));
