@@ -168,6 +168,10 @@ html.web body {
   margin: 3px 0;
   background: var(--line);
 }
+/* 入れ物はページの並びに加わらない (加わると gap の分だけ画面が上にずれる) */
+.wm-popup {
+  display: contents;
+}
 .wm-popup > .wm-list {
   position: fixed;
 }
