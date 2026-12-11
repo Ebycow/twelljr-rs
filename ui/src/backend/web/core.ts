@@ -244,42 +244,68 @@ export function invoke(cmd: string, a: Args = {}): unknown {
 
 // ---- 音・ダウンロード (twelljr-web が呼ぶ) ----
 
-let audio: AudioContext | null = null;
-
 /**
- * 鳴らせる AudioContext を返す。
- * Safari はタブを裏に回す・スリープ・ほかのアプリが音を使うなどで
- * AudioContext を suspended / interrupted に止め、そのままでは二度と鳴らない。
- * 鳴らすたびに (キー入力の中なので) resume して起こす。起こせなければ作り直す。
+ * 警告音の WAV: 880Hz のサイン波を 0.12 秒、音量 0.15 から 0.001 へ指数で下げる。
+ *
+ * Web Audio (AudioContext) は使わない。Safari は窓が裏に回っているあいだにページのプロセスを止め
+ * (processWillSuspend)、戻ったあとは AudioContext が state = "running" のまま、時計も進むのに音が出なくなる。
+ * 新しく作った AudioContext も同じく鳴らず、ページを読み込み直すまで戻らない。<audio> はこのときも鳴る
+ * (Safari 27.2 で確認)。
  */
-function audioContext(): AudioContext {
-  if (!audio || audio.state === "closed") audio = new AudioContext();
-  if (audio.state !== "running") {
-    const ctx = audio;
-    ctx.resume().catch(() => {
-      if (audio !== ctx) return;
-      audio = null;
-      ctx.close().catch(() => {});
-    });
+function beepWav(): Blob {
+  const rate = 48000;
+  const n = Math.round(rate * 0.12);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const tag = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  tag(0, "RIFF");
+  v.setUint32(4, 36 + n * 2, true);
+  tag(8, "WAVE");
+  tag(12, "fmt ");
+  v.setUint32(16, 16, true); // fmt の大きさ
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // モノラル
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  tag(36, "data");
+  v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const gain = 0.15 * Math.pow(0.001 / 0.15, t / 0.12);
+    v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 880 * t) * gain * 32767), true);
   }
-  return audio;
+  return new Blob([v.buffer], { type: "audio/wav" });
 }
 
-/** 警告音 (原版の Beep)。短いサイン波 */
-function beep() {
+let beepUrl: string | null = null;
+let beepEl: HTMLAudioElement | null = null;
+
+/** 警告音を読み込んでおく (鳴らすたびに読み込むと遅れる) */
+function loadBeep() {
   try {
-    const audio = audioContext();
-    const t = audio.currentTime;
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.15, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + 0.12);
+    beepUrl ??= URL.createObjectURL(beepWav());
+    beepEl = new Audio(beepUrl);
+    beepEl.preload = "auto";
+    beepEl.load();
   } catch {
-    // 音を出せないブラウザでは鳴らさない
+    beepEl = null;
+  }
+}
+
+/** 警告音 (原版の Beep) */
+function beep() {
+  if (!beepEl) loadBeep();
+  const el = beepEl;
+  if (!el) return; // 音を出せないブラウザでは鳴らさない
+  try {
+    // 前の音が鳴りきっていなくても頭から鳴らし直す (原版の Beep と同じく重ねない)
+    el.currentTime = 0;
+    el.play().catch(() => {
+      if (beepEl === el) beepEl = null;
+    });
+  } catch {
+    beepEl = null;
   }
 }
 
@@ -297,6 +323,10 @@ function download(name: string, bytes: Uint8Array) {
 
 export async function start() {
   (globalThis as Record<string, unknown>).twelljrHost = { beep, download };
+  loadBeep();
+  // 窓が裏に回っていたあいだに Safari がページを止めていることがある。戻ってきたら警告音を読み込み直す
+  window.addEventListener("focus", loadBeep);
+  window.addEventListener("pageshow", loadBeep);
   await init();
   let files: [string, Uint8Array | null][] = [];
   try {
