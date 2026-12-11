@@ -17,8 +17,10 @@ use twelljr_core::words::Mode;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Look {
+struct Look<'a> {
     skin: Skin,
+    palette: &'a str,
+    page_bg: &'a str,
     font_set: u8,
     zoom: f32,
 }
@@ -53,6 +55,12 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
             "saveMissAborts": c.settings.save_miss_aborts,
             "dir": data_place(c),
             "canOpen": !cfg!(target_arch = "wasm32"),
+        }),
+        // 移植版だけ: スキンの設定。今の形・配色・背景は look にある。ページの背景は Web 版だけ
+        Win::Skin => json!({
+            "title": w.title(),
+            "web": cfg!(target_arch = "wasm32"),
+            "skins": Skin::ALL.iter().map(|&k| json!([k.id(), crate::menu::skin_label(k)])).collect::<Vec<_>>(),
         }),
         // 参考指標一覧 (frmReference)。開いたあとに開けない状態になったら中身なし
         Win::Reference => match twelljr_core::reference::Reference::new(&c.store, c.mode) {
@@ -89,7 +97,7 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::Romaji => json!({ "title": w.title(), "romaji": c.settings.romaji, "upper": c.settings.uppercase }),
     };
     let s = &c.settings;
-    let look = Look { skin: s.skin, font_set: s.font_set, zoom: s.zoom.clamp(0.9, 3.0) };
+    let look = Look { skin: s.skin, palette: &s.palette, page_bg: &s.page_bg, font_set: s.font_set, zoom: s.zoom.clamp(0.9, 3.0) };
     Some(json!({ "look": look, "body": body }))
 }
 
@@ -273,7 +281,27 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             twelljr_core::shell::open(c.store.dir());
             (Effect::None, Value::Null)
         }
+        // スキンの設定: 選んだらすぐ変える (形・配色・背景のうち送られてきたものだけ)
+        (Win::Skin, "set") => {
+            set_look(&mut c.settings, arg);
+            c.save_settings();
+            (Effect::None, Value::Null)
+        }
         _ => (Effect::None, Value::Null),
+    }
+}
+
+/// スキンの設定の値を設定に入れる。配色・背景の id は画面側が決めるので、長すぎるものだけ捨てる
+fn set_look(s: &mut twelljr_core::settings::Settings, arg: &Value) {
+    if let Some(k) = arg["skin"].as_str().and_then(Skin::from_id) {
+        s.skin = k;
+    }
+    let id = |k: &str| arg[k].as_str().filter(|v| v.len() <= 64).map(str::to_string);
+    if let Some(p) = id("palette") {
+        s.palette = p;
+    }
+    if let Some(b) = id("pageBg") {
+        s.page_bg = b;
     }
 }
 

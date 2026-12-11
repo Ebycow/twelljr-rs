@@ -6,6 +6,7 @@ import { api, type Dialog, type MainView } from "../api";
 import { BAND_H } from "./Compact";
 import { box, tw } from "./logic";
 import { session } from "./session";
+import { fg } from "../skins/ink";
 
 export function Dialogs({ v }: { v: MainView }) {
   const d = v.dialog;
@@ -153,22 +154,22 @@ function Rank({ d }: { d: Extract<Dialog, { kind: "rank" }> }) {
             // (同梱の BIZ UDPゴシックは ＭＳ Ｐゴシックより広い) 右の ☆ に重なるので、☆・文・☆ を 2 つの ☆ の真ん中
             // (1627.5) を中心に並べる。starDx は元の ☆ の位置の違いで、真ん中は変わらない
             <div class="pg star-line" style={{ ...box(0, 300, 3255, 300), fontSize: "11.25pt" }}>
-              <span style={{ color: star }}>☆</span>
-              <span style={{ color: "#0a3761" }}>{l3}</span>
-              <span style={{ color: star }}>☆</span>
+              <span style={{ color: fg(star) }}>☆</span>
+              <span style={{ color: fg("#0a3761") }}>{l3}</span>
+              <span style={{ color: fg(star) }}>☆</span>
             </div>
           ) : (
-            <div class="pg" style={{ ...box(l3x, 300, 3000, 300), fontSize: "11.25pt", color: "#0a3761" }}>
+            <div class="pg" style={{ ...box(l3x, 300, 3000, 300), fontSize: "11.25pt", color: fg("#0a3761") }}>
               {l3}
             </div>
           )}
           {/* Label1 は右寄せ: 数字の右端が Label2 の手前にそろう */}
           {l1 && (
-            <div class="pg bold right" style={{ ...box(360 + l12dx, 705, 525, 285), fontSize: "14.25pt", color: "#0000c0" }}>
+            <div class="pg bold right" style={{ ...box(360 + l12dx, 705, 525, 285), fontSize: "14.25pt", color: fg("#0000c0") }}>
               {l1}
             </div>
           )}
-          <div class={`pg ${d.rank === 0 ? "bold" : ""}`} style={{ ...box(960 + l12dx, 735, 3000, 300), fontSize: "12pt", color: d.rank === 0 ? "#000080" : "#000" }}>
+          <div class={`pg ${d.rank === 0 ? "bold" : ""}`} style={{ ...box(960 + l12dx, 735, 3000, 300), fontSize: "12pt", color: fg(d.rank === 0 ? "#000080" : "#000") }}>
             {l2}
           </div>
           {dots.map(([x, y, c]) => (

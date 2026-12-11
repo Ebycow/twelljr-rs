@@ -8,6 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import { onTrialNow, type TrialNow } from "../api";
 import { box, tw } from "../main/logic";
 import { useFit, useScreen } from "./common";
+import { bg } from "../skins/ink";
 
 export interface KeyGuideView {
   title: string;
@@ -85,7 +86,7 @@ export function KeyBoard({ next, needBs }: { next: string | null; needBs: boolea
       {KEYS.map(([c, label, x, y, w, col]) => {
         const hit = c === "\b" ? needBs : c === "\u0001" || c === "\u0002" ? shift === c : n === c;
         return (
-          <div class={`pg kb-key ${hit ? "hit" : ""}`} style={{ ...box(x, y, w, 255), background: hit ? undefined : (col ?? undefined) }}>
+          <div class={`pg kb-key ${hit ? "hit" : ""}`} style={{ ...box(x, y, w, 255), background: hit ? undefined : bg(col ?? undefined) }}>
             {label}
           </div>
         );

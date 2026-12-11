@@ -958,7 +958,7 @@ fn apply_skin_style(s: &mut egui::Style, skin: Skin) {
     s.visuals = egui::Visuals::light();
     s.visuals.panel_fill = face();
     s.visuals.window_fill = face();
-    if skin == Skin::Modern {
+    if skin != Skin::Classic {
         // メニュー・ポップアップ・ボタンを少しだけ今風に (角丸・淡い影・落ち着いた選択色)
         let v = &mut s.visuals;
         v.window_corner_radius = egui::CornerRadius::same(8);

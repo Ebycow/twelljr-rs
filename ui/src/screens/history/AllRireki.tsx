@@ -233,9 +233,9 @@ function Body({ v }: { v: AllRirekiView }) {
       />
 
       {/* 個別記録 (Label6〜Label11) */}
-      <div style={{ ...box(3240, 3765, 3600, 300), background: "#e0e0e0" }} />
-      <div style={{ ...box(7020, 3765, 1200, 300), background: "#fff" }} />
-      <div style={{ ...box(8340, 3765, 1200, 300), background: "#fff" }} />
+      <div style={{ ...box(3240, 3765, 3600, 300), background: "var(--d-sep)" }} />
+      <div style={{ ...box(7020, 3765, 1200, 300), background: "var(--paper)" }} />
+      <div style={{ ...box(8340, 3765, 1200, 300), background: "var(--paper)" }} />
       <Text l={3360} t={3825} w={3375} cls="g center" pt={9.75} c={DARK}>
         {`個別記録　Record No. ${no} / ${v.total}`}
       </Text>

@@ -6,6 +6,7 @@ import { api, type MainView, type TrialNow, type TrialText } from "../api";
 import { box, countdownText, currentWord, kanaColor, LEFT_KANA, LEN, MAX_KANA, romajiChar, secs1, targetMessage, tw } from "./logic";
 import { Indicator, KanaGlyph, LapBoxes } from "./parts";
 import { session, useFrame } from "./session";
+import { fg } from "../skins/ink";
 
 export function Classic({ v }: { v: MainView }) {
   const counting = v.phase === "countdown";
@@ -26,7 +27,7 @@ export function Classic({ v }: { v: MainView }) {
         READY
       </button>
       {/* モード名 (Label7: proc_557108 でモード色にする) */}
-      <div class="g bold center" style={{ ...box((9840 - 4200) / 2, 390, 4200, 240), color: v.modeColor, fontSize: "12pt" }}>
+      <div class="g bold center" style={{ ...box((9840 - 4200) / 2, 390, 4200, 240), color: fg(v.modeColor), fontSize: "12pt" }}>
         【 {v.modeName} 】
       </div>
       <div class="g bold" style={{ ...box(7530, 375, 570, 240), fontSize: "12pt" }}>
@@ -209,7 +210,7 @@ const RomajiRow = memo(
       );
     }
     return (
-      <div class="layer" style={{ color: v.modeColor }}>
+      <div class="layer" style={{ color: fg(v.modeColor) }}>
         {cells}
       </div>
     );

@@ -1,0 +1,121 @@
+/* フラット: 枠を描かず、面の濃淡と角丸で分ける。モダンの上に重ねる (html に skin-modern も付く) */
+
+:root.skin-flat {
+  --radius: 5px;
+  --flat-1: color-mix(in srgb, var(--ink) 7%, var(--face));
+  --flat-2: color-mix(in srgb, var(--ink) 12%, var(--face));
+  --flat-3: color-mix(in srgb, var(--ink) 18%, var(--face));
+}
+
+.skin-flat .sunken,
+.skin-flat .flat,
+.skin-flat .heavy-bar {
+  border: none;
+  border-radius: var(--radius);
+}
+.skin-flat .etched {
+  border-top: 1px solid var(--flat-2);
+}
+.skin-flat .kana-card {
+  border: none;
+  border-radius: 8px;
+}
+.skin-flat .mode-face {
+  border-radius: 8px;
+}
+.skin-flat .btn {
+  background: var(--flat-1);
+  border: none;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.skin-flat .btn:not(:disabled):hover {
+  background: var(--flat-2);
+}
+.skin-flat .btn:not(:disabled):active {
+  background: var(--flat-3);
+}
+.skin-flat .btn.default {
+  border: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.skin-flat .btn.default:not(:disabled):hover,
+.skin-flat .btn.default:not(:disabled):active {
+  background: color-mix(in srgb, var(--accent) 85%, var(--ink));
+}
+.skin-flat .screen > .ind {
+  background: var(--flat-2);
+  border: none;
+  border-radius: 3px;
+}
+.skin-flat .dlg {
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px var(--shadow);
+}
+.skin-flat .dlg-title {
+  background: transparent;
+  border-bottom: none;
+  font-weight: 700;
+}
+.skin-flat .group {
+  border: none;
+  border-radius: 6px;
+  background: var(--flat-1);
+}
+.skin-flat .frame-line {
+  border: none;
+  border-top: 2px solid var(--flat-2);
+  border-radius: 0;
+}
+.skin-flat .wline,
+.skin-flat .gline,
+.skin-flat .bline {
+  background: var(--flat-2);
+}
+.skin-flat .screen .tb,
+.skin-flat input.memo {
+  border: none;
+  border-radius: 4px 4px 0 0;
+  box-shadow: inset 0 -2px 0 var(--flat-3);
+}
+.skin-flat .screen .tb:focus,
+.skin-flat input.memo:focus {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.skin-flat .screen .tip {
+  border: none;
+  border-radius: 6px;
+}
+.skin-flat .lb-sb {
+  background: var(--flat-1);
+}
+
+/* Web 版の窓とメニュー */
+.skin-flat .web-window {
+  border: none;
+  border-radius: 14px;
+}
+/* 窓の角を丸める。メニューが窓の外へ出るので overflow は切らず、端の子の角を丸める */
+.skin-flat .web-window > :first-child {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+}
+.skin-flat .web-window > :last-child {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+  overflow: hidden;
+}
+.skin-flat .wm-bar {
+  border-bottom: none;
+  background: var(--flat-1);
+}
+.skin-flat .wm-list {
+  border: none;
+  border-radius: 8px;
+  padding: 5px 0;
+}
+.skin-flat .web-keyguide {
+  border-top: none;
+}

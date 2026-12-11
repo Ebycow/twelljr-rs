@@ -1,6 +1,6 @@
 /* 全スキン共通: 配置・書体・部品の形。色と枠の描き方は skins/ の変数とクラスで変える */
 
-/* 同梱の書体 (BIZ UDゴシック / BIZ UDPゴシック を使う字だけに絞ったもの: scripts/subset-fonts.py、SIL OFL 1.1: fonts/OFL.txt)。
+/* 同梱の書体 (BIZ UDゴシック / BIZ UDPゴシック を使う字だけに絞ったもの: scripts/subset-fonts.py、SIL OFL 1.1: fonts/OFL*.txt)。
    画面は twips の座標で字を置くので、ブラウザや OS で書体が変わるとずれる (Safari はダウンロードした書体を使わず、
    ＭＳ ゴシックの代わりがヒラギノになる)。どこでも同じ字幅になるよう、同梱の書体を先に使う */
 @font-face {
@@ -45,6 +45,60 @@
   unicode-range: U+0030-0039, U+005F;
 }
 
+/* フォント設定 1 (明朝) と 2 (丸ゴシック) の書体。ブラウザは使う字が画面に出たときに書体を読み込むので、
+   :root.font-set-1 / font-set-2 の変数でしか名前を出さないこれらは、その設定を選ぶまで読み込まれない */
+@font-face {
+  font-family: "TWJR Mincho";
+  src: url("../fonts/BIZUDMincho-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR Mincho";
+  src: url("../fonts/BIZUDMincho-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDPMincho-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDPMincho-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+/* ゴシックと同じく、数字と "_" は BIZ UD明朝の半角幅の字で描く */
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDMincho-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0030-0039, U+005F;
+}
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDMincho-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+0030-0039, U+005F;
+}
+@font-face {
+  font-family: "TWJR Maru";
+  src: url("../fonts/ZenMaruGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR Maru";
+  src: url("../fonts/ZenMaruGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+
 :root {
   /* 書体 (フォント設定 0: ゴシック)。元ソフトは「ＭＳ ゴシック」(ローマ字・流れる文字) と「ＭＳ Ｐゴシック」(かな・数値)。
      同梱の書体にない字 (メモ欄に打った字など) は後ろの書体で描く */
@@ -53,15 +107,25 @@
   /* メニュー・ダイアログの枠などはフォント設定に関係なく OS の書体 */
   --ui-font: "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "MS UI Gothic", "Noto Sans CJK JP", system-ui, sans-serif;
 }
-/* フォント設定 1: 明朝 */
-:root.font-set-1 {
-  --gothic: "ＭＳ 明朝", "MS Mincho", "Hiragino Mincho ProN", "IPAMincho", "Noto Serif CJK JP", serif;
-  --pgothic: "ＭＳ Ｐ明朝", "MS PMincho", "Hiragino Mincho ProN", "IPAPMincho", "Noto Serif CJK JP", serif;
+/* 色は配色 (skins/palettes.ts) が <html> に変数で入れる。ここは入れる前の既定 (モダンと同じ) だけ */
+:root {
+  --face: #f2f3f5;
+  --paper: #fff;
+  --ink: #000;
+  --line: #d0d4da;
+  --accent: #3b6fd8;
+  --radius: 2px;
 }
-/* フォント設定 2: MS UI Gothic (Windows だけ) */
+/* フォント設定 1: 明朝 (同梱の BIZ UD明朝 / BIZ UDP明朝。原版は ＭＳ 明朝 / ＭＳ Ｐ明朝) */
+:root.font-set-1 {
+  --gothic: "TWJR Mincho", "ＭＳ 明朝", "MS Mincho", "Hiragino Mincho ProN", "IPAMincho", "Noto Serif CJK JP", serif;
+  --pgothic: "TWJR PMincho", "ＭＳ Ｐ明朝", "MS PMincho", "Hiragino Mincho ProN", "IPAPMincho", "Noto Serif CJK JP", serif;
+}
+/* フォント設定 2: 丸ゴシック (同梱の Zen Maru Gothic。原版は MS UI Gothic だが同梱できる似た書体がないので替える)。
+   丸ゴシックにない字は同梱のゴシックで描く */
 :root.font-set-2 {
-  --gothic: "MS UI Gothic", "ＭＳ ゴシック", "MS Gothic", monospace;
-  --pgothic: "MS UI Gothic", "ＭＳ Ｐゴシック", "MS PGothic", sans-serif;
+  --gothic: "TWJR Maru", "TWJR Gothic", "Hiragino Maru Gothic ProN", monospace;
+  --pgothic: "TWJR Maru", "TWJR PGothic", "Hiragino Maru Gothic ProN", sans-serif;
 }
 
 *,
@@ -74,7 +138,7 @@ body {
   margin: 0;
   padding: 0;
   background: var(--face);
-  color: #000;
+  color: var(--ink);
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -108,13 +172,13 @@ body {
   color: var(--red);
 }
 .navy {
-  color: #000040;
+  color: var(--frame-cap);
 }
 .label-dim {
-  color: #404040;
+  color: var(--ink-2);
 }
 .version {
-  color: #808080;
+  color: var(--mute);
 }
 
 /* 画面: 子はすべて twips の座標で絶対配置する。
@@ -148,7 +212,7 @@ body {
   justify-content: flex-end;
 }
 .sunken.white {
-  background: #fff;
+  background: var(--paper);
 }
 .sunken.face {
   background: var(--face);
@@ -182,13 +246,20 @@ body {
   font-size: 10.5pt;
   line-height: 15px;
 }
-/* 打ち終えた語の区切り "_" (KanaGlyph)。ＭＳ Ｐゴシックの "_" と同じ半角幅で、書体の字 (0.025em) より太い線 */
+/* 打ち終えた語の区切り "_" (KanaGlyph)。場所は ＭＳ Ｐゴシックの "_" と同じ半角幅 (行の折り返しを原版とそろえる) で、
+   線は書体の字と同じ細さのまま、目に留まるよう両側へ少しはみ出させて 0.75em にする */
 .sep-bar {
+  position: relative;
   display: inline-block;
   width: 0.5em;
-  height: max(1px, 0.14em);
-  background: currentColor;
+  height: 1px;
   vertical-align: -0.12em;
+}
+.sep-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 -0.125em;
+  background: currentColor;
 }
 .big > .sep-bar {
   align-self: flex-end;
@@ -212,7 +283,7 @@ body {
   border-radius: var(--radius);
 }
 .kana-card {
-  background: #fff;
+  background: var(--paper);
 }
 .kana-rule {
   background: var(--kana-rule);
@@ -230,13 +301,13 @@ body {
 .btn {
   font-family: var(--ui-font);
   font-size: 12px;
-  color: #000;
+  color: var(--ink);
   padding: 0;
   margin: 0;
   outline: none;
 }
 .btn:disabled {
-  color: #a0a0a0;
+  color: var(--dim);
 }
 .btn.ready {
   font-family: var(--gothic);
@@ -257,7 +328,7 @@ body {
   background: var(--red);
 }
 .compact-ind .ind {
-  border: 1px solid #808080;
+  border: 1px solid var(--mute);
   border-radius: 0;
   background: var(--face);
 }
@@ -273,14 +344,14 @@ body {
 
 /* コンパクトモード */
 .band {
-  background: #fff;
+  background: var(--paper);
 }
 .lap-square {
-  background: #fff;
-  border: 1px solid #808080;
+  background: var(--paper);
+  border: 1px solid var(--mute);
 }
 .lap-square.on {
-  background: #000;
+  background: var(--ink);
 }
 
 /* ダイアログ (画面の中に重ねる) */
@@ -342,7 +413,7 @@ body {
   height: 23px;
 }
 .keikoku {
-  color: #c00000;
+  color: var(--c-red2);
 }
 .msg-bar {
   position: absolute;
@@ -362,15 +433,15 @@ body {
 }
 .memo-help {
   line-height: 1.35;
-  color: #000040;
+  color: var(--frame-cap);
 }
 .memo-help.warn {
-  color: #c00000;
+  color: var(--c-red2);
 }
 input.memo {
   padding: 1px 3px;
-  background: #fff;
-  color: #000;
+  background: var(--paper);
+  color: var(--ink);
   outline: none;
   user-select: text;
   -webkit-user-select: text;
@@ -378,7 +449,7 @@ input.memo {
 }
 input.memo:disabled {
   background: var(--face);
-  color: #808080;
+  color: var(--mute);
 }
 .group {
   position: absolute;
@@ -406,10 +477,10 @@ input.memo:disabled {
   position: static;
 }
 .r2-rank {
-  color: #0000c0;
+  color: var(--blue-word);
 }
 .r2-miss {
-  color: #ff0000;
+  color: var(--c-red);
 }
 .r2-level {
   padding: 0 3px;
@@ -442,7 +513,7 @@ input.memo:disabled {
   margin: 0;
 }
 .dim {
-  color: #666;
+  color: var(--mute);
 }
 .placeholder .btn,
 .already .btn {

@@ -101,6 +101,9 @@ pub struct MainView {
     /// 文字・画面サイズ (WebView の拡大率)
     pub zoom: f32,
     pub skin: Skin,
+    /// 配色・Web 版のページの背景 (Settings::palette / page_bg)
+    pub palette: String,
+    pub page_bg: String,
     pub font_set: u8,
     pub key_guide: bool,
     pub key_guide_miss_only: bool,
@@ -885,6 +888,8 @@ impl Core {
             compact: s.compact,
             zoom: s.zoom.clamp(0.9, 3.0),
             skin: s.skin,
+            palette: s.palette.clone(),
+            page_bg: s.page_bg.clone(),
             font_set: s.font_set,
             key_guide: s.key_guide,
             key_guide_miss_only: s.key_guide_miss_only,

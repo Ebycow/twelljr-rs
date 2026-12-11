@@ -1,21 +1,7 @@
-/* モダン (既定): 細枠・角丸・落ち着いた配色。元の 3D 灰色をほんの少し青みに寄せる */
+/* モダン (既定): 細枠・角丸。フラットもこの上に重ねる (skin-modern も付く)。色は配色の変数 */
 
 :root.skin-modern {
-  --face: #f2f3f5;
-  --line: #d0d4da;
-  --btn-line: #c2c7cf;
-  --accent: #3b6fd8;
   --radius: 2px;
-  --red: #e52020;
-  --ahead: #255df0;
-  --behind: #f7d02c;
-  --typed-kana: #c0c0c0;
-  --typed-romaji: #808080;
-  --unreach: #808080;
-  --blue-word: #0000c0;
-  --ink-text: #000;
-  --kana-rule: #eef0f3;
-  --cur-line: #2b3038;
 }
 
 .skin-modern .sunken {
@@ -33,23 +19,23 @@
   border-radius: 4px;
 }
 .skin-modern .btn {
-  background: #fff;
+  background: var(--btn-face);
   border: 1px solid var(--btn-line);
   border-radius: 3px;
   box-shadow: 0 1px 0 rgb(0 0 0 / 5.5%);
 }
 .skin-modern .btn:not(:disabled):hover {
-  background: #f8f9fb;
+  background: var(--btn-hover);
 }
 .skin-modern .btn:not(:disabled):active {
-  background: #e4e7eb;
+  background: var(--btn-press);
   box-shadow: none;
 }
 .skin-modern .btn.default {
   border: 1.5px solid var(--accent);
 }
 .skin-modern .screen > .ind {
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--btn-line);
   border-radius: 2px;
 }
@@ -66,23 +52,23 @@
   background: var(--red);
 }
 .skin-modern .veil {
-  background: rgb(20 24 32 / 6%);
+  background: var(--veil);
 }
 .skin-modern .dlg {
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  box-shadow: 0 6px 20px var(--shadow);
   overflow: hidden;
 }
 .skin-modern .dlg-title {
-  background: #e8ebf0;
-  color: #333;
+  background: var(--title-bg);
+  color: var(--title-ink);
   border-bottom: 1px solid var(--line);
 }
 .skin-modern .dlg.rank2 {
   border-radius: 0;
   border-width: 0 0 1px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  box-shadow: 0 2px 8px var(--shadow);
 }
 .skin-modern .group {
   border: 1px solid var(--line);

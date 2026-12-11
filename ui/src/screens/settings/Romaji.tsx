@@ -5,6 +5,7 @@
 import { box, tw } from "../../main/logic";
 import { Frame, Text, useFit, useScreen } from "../common";
 import { Choice, OkCancel, useDraft } from "./parts";
+import { fg } from "../../skins/ink";
 
 interface RomajiPrefs {
   ji: boolean;
@@ -82,7 +83,7 @@ export function Romaji() {
       {b.opts.map((o, i) => {
         const x = body(i);
         return (
-          <Choice l={240} t={optTop(b, i)} w={b.ow} h={225} type="radio" cls="g" style={{ ...OPT, color: x.c }} checked={x.checked} disabled={x.disabled} onChange={() => x.on?.()}>
+          <Choice l={240} t={optTop(b, i)} w={b.ow} h={225} type="radio" cls="g" style={{ ...OPT, color: fg(x.c) }} checked={x.checked} disabled={x.disabled} onChange={() => x.on?.()}>
             {caseOf(o)}
           </Choice>
         );

@@ -6,6 +6,7 @@ import { level, levelClass, Num } from "../common";
 import { avg, avgSpeed, avgTime, inst, instTime, range } from "./calc";
 import type { ReplayAt } from "./Detail";
 import { F1Frame, readyBlink } from "./Graph";
+import { fg } from "../../skins/ink";
 
 /** ended: リプレイを最後まで見た (Timer2 の終了処理後)。棒は最終の値のまま */
 export function Meter({ v, d, at, ended: endedState }: { v: DetailView; d: DetailData; at: ReplayAt; ended: boolean }) {
@@ -51,7 +52,7 @@ export function Meter({ v, d, at, ended: endedState }: { v: DetailView; d: Detai
       </div>
     );
   }
-  const vline = (x: number, y1: number, y2: number, c: string) => <div style={{ left: tw(x), top: tw(y1), width: "1px", height: tw(y2 - y1), background: c }} />;
+  const vline = (x: number, y1: number, y2: number, c: string) => <div style={{ left: tw(x), top: tw(y1), width: "1px", height: tw(y2 - y1), background: fg(c) }} />;
 
   return (
     <F1Frame v={v} d={d}>
@@ -81,13 +82,13 @@ export function Meter({ v, d, at, ended: endedState }: { v: DetailView; d: Detai
       ).map(([y, val, [name, cls]]) => (
         <>
           <Num b={box(270, y, 570, 240)} v={val} />
-          <div class={`sunken center ${cls} s9`} style={{ ...box(840, y, 330, 240), background: "#e0e0e0", lineHeight: tw(240) }}>
+          <div class={`sunken center ${cls} s9`} style={{ ...box(840, y, 330, 240), background: "var(--d-sep)", lineHeight: tw(240) }}>
             {name}
           </div>
         </>
       ))}
       <div style={{ ...box(1305, 720, w0, 210), background: v.modeColor }} />
-      <div style={{ ...box(1305, 1290, w1, 210), background: "#800000" }} />
+      <div style={{ ...box(1305, 1290, w1, 210), background: fg("#800000") }} />
       {peak}
       {vline(line6, 690, 1530, "#000")}
       {vline(6780, 690, 1530, "#000")}

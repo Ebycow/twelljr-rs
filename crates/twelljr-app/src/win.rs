@@ -40,12 +40,14 @@ pub enum Win {
     Reference,
     /// 移植版だけの設定 (データの保存先など)
     Settings,
+    /// 移植版だけ: スキン (部品の形・配色・Web 版のページの背景) を選ぶ
+    Skin,
     /// このソフトについて
     About,
 }
 
 impl Win {
-    pub const ALL: [Win; 18] = [
+    pub const ALL: [Win; 19] = [
         Win::Detail,
         Win::Top15,
         Win::Sougou,
@@ -63,6 +65,7 @@ impl Win {
         Win::Heavy,
         Win::Reference,
         Win::Settings,
+        Win::Skin,
         Win::About,
     ];
 
@@ -86,6 +89,7 @@ impl Win {
             Win::Heavy => "heavy",
             Win::Reference => "reference",
             Win::Settings => "settings",
+            Win::Skin => "skin",
             Win::About => "about",
         }
     }
@@ -113,6 +117,7 @@ impl Win {
             Win::Heavy => "For Heavy User",
             Win::Reference => "Reference",
             Win::Settings => "その他の設定",
+            Win::Skin => "スキンの設定",
             Win::About => "このソフトについて",
         }
     }
@@ -136,6 +141,7 @@ impl Win {
             Win::About => (6600.0 / 15.0, 3000.0 / 15.0),
             Win::Reference => (6225.0 / 15.0, 4125.0 / 15.0),
             Win::Settings => (6600.0 / 15.0, 2835.0 / 15.0),
+            Win::Skin => (9840.0 / 15.0, 6300.0 / 15.0),
         }
     }
 }

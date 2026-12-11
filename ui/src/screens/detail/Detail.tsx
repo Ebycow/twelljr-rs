@@ -12,6 +12,7 @@ import { box, LEN, tw } from "../../main/logic";
 import { closeWindow, Frame, localXY, level, levelClass, Num, TipLayer, useFit, useScreen, vbFixed, WLine } from "../common";
 import { Graph } from "./Graph";
 import { Meter } from "./Meter";
+import { fg as ink } from "../../skins/ink";
 
 /** 文字の強調: pick = 黄色 (語句・遅いローマ字), white = 白 (20 打・グラフの位置) */
 export type Mark = { kind: "none" } | { kind: "pick"; idx: Set<number> } | { kind: "white"; idx: Set<number> };
@@ -211,12 +212,12 @@ function Chars({ v, d, mark, at, onClick }: { v: DetailView; d: DetailData; mark
     let bg: string | undefined;
     let fg: string;
     if (at) {
-      fg = i < at.n ? (missed ? "var(--d-red)" : "#fff") : v.modeColor;
+      fg = i < at.n ? (missed ? "var(--d-red)" : "var(--paper)") : ink(v.modeColor)!;
     } else {
-      if (mark.kind !== "none" && mark.idx.has(i)) bg = mark.kind === "pick" ? "var(--d-pick)" : "#fff";
+      if (mark.kind !== "none" && mark.idx.has(i)) bg = mark.kind === "pick" ? "var(--d-pick)" : "var(--paper)";
       else if (fast.has(d.word[i])) bg = "var(--d-fast)";
       else if (slow.has(d.word[i])) bg = "var(--d-slow)";
-      fg = missed ? "var(--d-red)" : c === "_" ? "var(--d-sep)" : v.modeColor;
+      fg = missed ? "var(--d-red)" : c === "_" ? "var(--d-sep)" : ink(v.modeColor)!;
     }
     const lo = d.loss[i] < 0 ? "" : `(${(d.loss[i] / 1000).toFixed(3)})`;
     cells.push(
@@ -248,7 +249,7 @@ function Laps({ d, at }: { d: DetailData; at: ReplayAt }) {
       {d.laps.map((l, i) => (
         <>
           <Num b={box(8955, 240 + 240 * i, 585, 240)} v={i < shown ? l.toFixed(3) : ""} />
-          <div class="pg right" style={{ ...box(8745, 270 + 240 * i, 180, 180), fontSize: "9pt", color: d.lap_mark[i][1] ? "var(--d-blue)" : "#000" }}>
+          <div class="pg right" style={{ ...box(8745, 270 + 240 * i, 180, 180), fontSize: "9pt", color: d.lap_mark[i][1] ? "var(--d-blue)" : "var(--ink)" }}>
             {d.lap_mark[i][0]}
           </div>
         </>
@@ -404,13 +405,13 @@ function Summary({ v, d, at, deep, f7 }: { v: DetailView; d: DetailData; at: Rep
       <div class="g s9 red right" style={box(8685, 4200, 825, 195)}>
         {d.total_loss.toFixed(3)}秒
       </div>
-      <div class="g s9" style={{ ...box(7635, 4455, 1260, 180), color: col }}>
+      <div class="g s9" style={{ ...box(7635, 4455, 1260, 180), color: ink(col) }}>
         {cap}
       </div>
       <div class="g s9" style={box(7635, 4680, 360, 180)}>
         [F7]
       </div>
-      <div class="g s9 right pre" style={{ ...box(8040, 4680, 1470, 195), color: col }}>
+      <div class="g s9 right pre" style={{ ...box(8040, 4680, 1470, 195), color: ink(col) }}>
         {d.pred[f7]}
       </div>
       {/* Label21 / Label13 / Label18 のダブルクリックでも単位を切り替える (proc_50DA60) */}

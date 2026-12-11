@@ -1,19 +1,6 @@
 /* 別窓に共通の部品 (screens/common.tsx) と、画面ごとの色 */
 
-:root {
-  /* 記録詳細 (FormD) の色。元ソフトの VB の色 (&H00BBGGRR) から */
-  --d-fast: #c7e1fe;
-  --d-slow: #fed7f0;
-  --d-pick: #ffffc0;
-  --d-sep: #e0e0e0;
-  --d-red: #ff0000;
-  --d-blue: #0000ff;
-  --d-navy: #000080;
-  --d-maroon: #800000;
-  --d-front: #8080ff;
-  --d-back: #ff00ff;
-  --frame-cap: #000040;
-}
+/* 記録詳細 (FormD) の色 (--d-*) などは配色 (skins/palettes.ts) が作る。元ソフトの VB の色 (&H00BBGGRR) をもとにする */
 
 .s9 {
   font-size: 9pt;
@@ -52,19 +39,19 @@
   height: 1px;
 }
 .skin-classic .frame-line {
-  border: 1px solid #a0a0a0;
+  border: 1px solid var(--bevel-lo);
   box-shadow:
-    inset 1px 1px 0 #fff,
-    1px 1px 0 #fff;
+    inset 1px 1px 0 var(--bevel-hi),
+    1px 1px 0 var(--bevel-hi);
 }
 .skin-classic .wline {
-  background: #fff;
+  background: var(--bevel-hi);
 }
-.skin-modern .frame-line {
+.frame-line {
   border: 1px solid var(--line);
   border-radius: 3px;
 }
-.skin-modern .wline {
+.wline {
   background: var(--line);
 }
 
@@ -85,32 +72,33 @@
   font-size: 11px;
   white-space: pre;
   pointer-events: none;
-  color: #000;
-  background: #ffffe1;
-  border: 1px solid #000;
-}
-.skin-modern .screen .tip {
-  background: #fff;
-  border-color: var(--line);
+  color: var(--tip-ink);
+  background: var(--tip-bg);
+  border: 1px solid var(--line);
   border-radius: 4px;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+.skin-classic .screen .tip {
+  border-color: var(--ink);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 記録詳細 */
 .d-rule {
   height: 1px;
-  background: #000;
+  background: var(--ink);
 }
 .graph-in {
   overflow: hidden;
 }
 .graph-pop {
-  background: #fff;
-  border: 1px solid #000;
+  background: var(--paper);
+  border: 1px solid var(--ink);
 }
 .meter-peak {
-  background: #fff;
-  border: 1px solid #000;
+  background: var(--paper);
+  border: 1px solid var(--ink);
   line-height: 12px;
 }
 
@@ -152,8 +140,10 @@
   background: var(--face);
 }
 .so-disabled {
-  color: #a0a0a0;
-  text-shadow: 1px 1px 0 #fff;
+  color: var(--dim);
+}
+.skin-classic .so-disabled {
+  text-shadow: 1px 1px 0 var(--bevel-hi);
 }
 .sub div.so-wrap {
   white-space: normal;
@@ -184,21 +174,21 @@
   left: 0;
   right: 0;
   padding-left: 1px;
-  color: #000;
+  color: var(--ink);
 }
 .lb-row.sel {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 .lb-row.focus {
-  outline: 1px dotted #000;
+  outline: 1px dotted var(--ink);
   outline-offset: -1px;
 }
 .lb-sb {
   right: 1px;
   top: 1px;
   width: 16px;
-  background: #e0e0e0;
+  background: var(--d-sep);
 }
 .lb-track {
   left: 0;
@@ -220,11 +210,11 @@
 }
 .lb-arrow.up::after {
   top: 5px;
-  border-bottom: 4px solid #000;
+  border-bottom: 4px solid var(--ink);
 }
 .lb-arrow.down::after {
   top: 6px;
-  border-top: 4px solid #000;
+  border-top: 4px solid var(--ink);
 }
 
 /* キーのガイド */
@@ -233,13 +223,13 @@
   align-items: center;
   justify-content: center;
   font-size: 9pt;
-  color: #000;
-  background: #f0f0f0;
-  border: 1px solid #6e6e6e;
+  color: var(--ink);
+  background: var(--kb-face);
+  border: 1px solid var(--kb-line);
 }
 .kb-key.hit {
   color: #fff;
-  background: #ff0000;
+  background: var(--red);
 }
 
 /* 設定ダイアログ (screens/settings/parts.tsx) */
@@ -247,23 +237,23 @@
   font-size: 9pt;
   padding: 0 3px;
   margin: 0;
-  color: #000;
-  background: #fff;
+  color: var(--ink);
+  background: var(--paper);
   outline: none;
   user-select: text;
   -webkit-user-select: text;
 }
-.skin-classic .screen .tb {
-  border: 1px solid;
-  border-color: #a0a0a0 #fff #fff #a0a0a0;
-  box-shadow: inset 1px 1px 0 #696969;
-}
-.skin-modern .screen .tb {
+.screen .tb {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.skin-modern .screen .tb:focus {
+.screen .tb:focus {
   border-color: var(--accent);
+}
+.skin-classic .screen .tb {
+  border: 1px solid;
+  border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+  box-shadow: inset 1px 1px 0 var(--bevel-dk);
 }
 .choice {
   position: absolute;
@@ -283,18 +273,18 @@
   white-space: normal;
 }
 .ind-sample {
-  border: 1px solid #808080;
+  border: 1px solid var(--mute);
 }
 /* 使えない OptionButton (Enabled = False): 灰色の文字 */
 .choice.off {
-  color: #a0a0a0;
+  color: var(--dim);
 }
 .skin-classic .choice.off span {
-  text-shadow: 1px 1px 0 #fff;
+  text-shadow: 1px 1px 0 var(--bevel-hi);
 }
 /* Shape1 (BorderWidth 2 の黒枠) */
 .shape-box {
-  border: 2px solid #000;
+  border: 2px solid var(--ink);
 }
 /* 選んでコピーできる文字 (データの保存先など) */
 .screen .sel {
@@ -304,14 +294,14 @@
 }
 /* Line (黒の 1px 線) */
 .bline {
-  background: #000;
-}
-.skin-modern .bline {
   background: var(--line);
+}
+.skin-classic .bline {
+  background: var(--ink);
 }
 /* BorderStyle = 1・Appearance = 0 のラベル (平らな 1px の枠・白地) */
 .flat {
-  background: #fff;
+  background: var(--paper);
 }
 .flat > span {
   position: absolute;
@@ -320,18 +310,18 @@
   align-items: center;
   font-size: 9pt;
 }
+.flat,
+.heavy-bar {
+  border: 1px solid var(--line);
+}
 .skin-classic .flat,
 .skin-classic .heavy-bar {
-  border: 1px solid #000;
-}
-.skin-modern .flat,
-.skin-modern .heavy-bar {
-  border: 1px solid var(--line);
+  border: 1px solid var(--ink);
 }
 /* Line (灰色の 1px 線。BorderColor = ボタンの影の色) */
 .gline {
-  background: #808080;
-}
-.skin-modern .gline {
   background: var(--line);
+}
+.skin-classic .gline {
+  background: var(--mute);
 }

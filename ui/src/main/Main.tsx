@@ -37,8 +37,8 @@ export function Main() {
     };
   }, []);
   useEffect(() => {
-    if (v) applyLook(v.skin, v.fontSet);
-  }, [v?.skin, v?.fontSet]);
+    if (v) applyLook(v);
+  }, [v?.skin, v?.fontSet, v?.palette, v?.pageBg]);
   // 通常モード ⇔ コンパクトモード・拡大率を変えたら、窓の中に画面がちょうど収まるようにする
   useEffect(() => {
     if (v) fitTo(root.current?.firstElementChild as HTMLElement, v.zoom);

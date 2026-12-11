@@ -6,7 +6,7 @@ import { session, useFrame } from "./session";
 
 type Box = { left: string; top: string; width: string; height: string };
 
-/** かな欄・流れる文字の 1 字。打ち終えた語の区切り "_" は書体の字だと細いので、半角幅の線で描く */
+/** かな欄・流れる文字の 1 字。打ち終えた語の区切り "_" は書体の字だと短いので、半角幅の場所に少し長い線を描く */
 export function KanaGlyph({ s }: { s: string }) {
   return s === "_" ? <span class="sep-bar" /> : <>{s}</>;
 }

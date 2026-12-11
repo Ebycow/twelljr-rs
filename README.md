@@ -54,6 +54,9 @@ npm run build:web        # 静的なページを ui/dist-web に作る (どこ�
 GitHub Actions (`.github/workflows/ci.yml`) は PR と main でテストとビルドを回し (Linux)、
 main に入ってすべて通ったときだけ Web 版を GitHub Pages に置きます。
 
+Tauri 版・Web 版は「オプション → スキン → スキンの設定」で、部品の形 (3 種) と画面の配色 (80 種あまりと自分で選ぶ色) を、
+Web 版はさらに画面の外の背景 (単色・グラデーション・模様と自分で選ぶ色) を選べます。一覧は `ui/src/skins/` にあります。
+
 Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記録はブラウザの中 (IndexedDB) に保存します。
 移植の進み具合は [docs/tauri-roadmap.md](docs/tauri-roadmap.md) にあります。
 
@@ -68,8 +71,11 @@ Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記�
 * 語句データ [`assets/words.json`](assets/words.json): 原版 TWellJR.exe から取り出した語句 (10,742 語) です。
   語句の選定・表記は原作者によるもので、権利は原作者に帰属します。上記のライセンスの対象外です。
   原作者または権利者から申し出があれば、速やかに削除します。
-* Tauri 版・Web 版に同梱する書体 [`ui/src/fonts`](ui/src/fonts): BIZ UDゴシック / BIZ UDPゴシック
-  (© The BIZ UDGothic Project Authors、[SIL Open Font License 1.1](ui/src/fonts/OFL.txt)) を、画面で使う字だけに絞ったものです
-  ([`scripts/subset-fonts.py`](scripts/subset-fonts.py))。
+* Tauri 版・Web 版に同梱する書体 [`ui/src/fonts`](ui/src/fonts): 次の書体を、画面で使う字だけに絞ったものです
+  ([`scripts/subset-fonts.py`](scripts/subset-fonts.py))。どれも SIL Open Font License 1.1 です。
+  明朝・丸ゴシックはフォント設定で選んだときだけ読み込みます。
+  * BIZ UDゴシック / BIZ UDPゴシック (© The BIZ UDGothic Project Authors、[ライセンス](ui/src/fonts/OFL.txt))
+  * BIZ UD明朝 / BIZ UDP明朝 (© The BIZ UDMincho Project Authors、[ライセンス](ui/src/fonts/OFL-BIZUDMincho.txt))
+  * Zen Maru Gothic (© The Zen Maru Gothic Project Authors、[ライセンス](ui/src/fonts/OFL-ZenMaruGothic.txt))
 
 原版: タイプウェル国語Ｒ ver2.2.3 (2014.1.13) © 坂口 友樹 (GANGAS)

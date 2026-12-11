@@ -21,6 +21,7 @@ import { Heavy } from "./screens/Heavy";
 import { Kana } from "./screens/Kana";
 import { Nigate } from "./screens/Nigate";
 import { Settings } from "./screens/other/Settings";
+import { SkinPicker } from "./screens/other/SkinPicker";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
 import { Rireki } from "./screens/history/Rireki";
@@ -29,10 +30,11 @@ import { Top15 } from "./screens/Top15";
 import "./styles/base.css";
 import "./styles/skins/modern.css";
 import "./styles/skins/classic.css";
+import "./styles/skins/flat.css";
 import "./styles/screens.css";
 
 // 別窓はメイン画面の設定を読むまでモダン・ゴシックで描く
-applyLook("Modern", 0);
+applyLook({ skin: "Modern", fontSet: 0 });
 // WebView の既定の右クリックメニュー (再読み込み・検査) は出さない
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -92,6 +94,8 @@ function screen(label: string) {
       return <Nigate key="nigate" />;
     case "settings":
       return <Settings key="settings" />;
+    case "skin":
+      return <SkinPicker key="skin" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:

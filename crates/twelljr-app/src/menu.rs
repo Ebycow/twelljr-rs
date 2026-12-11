@@ -68,6 +68,15 @@ fn sub(text: impl Into<String>, on: bool, items: Vec<Item>) -> Item {
     Item::Sub(text.into(), on, items)
 }
 
+/// スキン (部品の形) のメニューの表示
+pub fn skin_label(k: Skin) -> &'static str {
+    match k {
+        Skin::Modern => "モダン(M)",
+        Skin::Classic => "クラシック(C)",
+        Skin::Flat => "フラット(F)",
+    }
+}
+
 const MODES: [(Mode, &str, &str, &str); 4] = [
     (Mode::Kihon, "kihon", "基本常用語(1)", "Ctrl+F1"),
     (Mode::Katakana, "katakana", "カタカナ語(2)", "Ctrl+F2"),
@@ -178,10 +187,11 @@ pub fn bar(c: &Core) -> Vec<Item> {
 
     let onoff = |id: &str, cur: bool, yes: &str, no: &str| vec![check(format!("{id}:1"), yes, true, cur), check(format!("{id}:0"), no, true, !cur)];
     let zooms: Vec<Item> = ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(s.zoom, z))).collect();
-    let fonts = twelljr_core::fonts::FONT_SETS
+    // 書体は画面に同梱しているので、どれも選べる
+    let fonts = twelljr_core::fonts::BUNDLED_FONT_SETS
         .iter()
         .enumerate()
-        .map(|(i, l)| check(format!("font:{i}"), *l, twelljr_core::fonts::available(i as u8), s.font_set == i as u8))
+        .map(|(i, l)| check(format!("font:{i}"), *l, true, s.font_set == i as u8))
         .collect();
     v.push(sub(
         "オプション(O)",
@@ -191,11 +201,12 @@ pub fn bar(c: &Core) -> Vec<Item> {
             Item::Sep,
             sub("文字・画面サイズ設定(S)", true, zooms),
             sub("フォント設定(F)", true, fonts),
-            sub(
-                "スキン(L)",
-                true,
-                vec![check("skin:modern", "モダン(M)", true, s.skin == Skin::Modern), check("skin:classic", "クラシック(C)", true, s.skin == Skin::Classic)],
-            ),
+            sub("スキン(L)", true, {
+                let mut v: Vec<Item> = Skin::ALL.iter().map(|&k| check(format!("skin:{}", k.id()), skin_label(k), true, s.skin == k)).collect();
+                v.push(Item::Sep);
+                v.push(act("win:skin", "スキンの設定(S)..."));
+                v
+            }),
             sub("流れる文字設定(B)", true, onoff("flow", s.flow_box, "流れる文字を表示する(Y)", "流れる文字を表示しない(N)")),
             sub(
                 "カウントダウン設定(C)",
@@ -368,7 +379,7 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
         "keyguide_miss" => s.key_guide_miss_only = arg == "1",
         "zoom" => s.zoom = arg.parse().unwrap_or(1.0),
         "font" => s.font_set = arg.parse().unwrap_or(0),
-        "skin" => s.skin = if arg == "classic" { Skin::Classic } else { Skin::Modern },
+        "skin" => s.skin = Skin::from_id(arg).unwrap_or_default(),
         "flow" => s.flow_box = arg == "1",
         "countdown" => s.countdown = arg.parse().unwrap_or(3),
         "show_detail" => s.show_detail = arg == "1",

@@ -10,6 +10,7 @@ import { api } from "../api";
 import { box, tw } from "../main/logic";
 import { closeWindow, Frame, Text, TipLayer, useFit, useScreen } from "./common";
 import { ListBox, type ListSel } from "./history/parts";
+import { bg, fg } from "../skins/ink";
 
 interface NigateView {
   title: string;
@@ -198,19 +199,19 @@ export function Nigate() {
         <Text l={1890} t={3000} pt={9} c={DARK_GRAY}>
           Time Limit Line
         </Text>
-        <div class="bline" style={{ ...box(255, 3270, 2865, 15), background: "#000" }} />
+        <div class="bline" style={{ ...box(255, 3270, 2865, 15), background: "var(--ink)" }} />
         {/* Picture1 (かな 10 個。"_" は地の色で見えない) */}
         <div class="sunken white" style={box(240, top, 2880, 375)}>
           {v.kana.map((k, i) => (
-            <div class="pg" style={{ left: tw(90 + 270 * i), top: "3px", fontSize: "12pt", lineHeight: 1, color: i === 0 && v.curMissed ? RED : k === "_" ? "var(--face)" : "#000" }}>
+            <div class="pg" style={{ left: tw(90 + 270 * i), top: "3px", fontSize: "12pt", lineHeight: 1, color: i === 0 && v.curMissed ? fg(RED) : k === "_" ? "var(--face)" : "var(--ink)" }}>
               {k}
             </div>
           ))}
         </div>
         {/* Picture2 (ローマ字 16 字) */}
-        <div style={{ ...box(240, 3480, 2895, 375), background: v.selected ? "var(--face)" : v.modeColor, border: "1px solid #000" }}>
+        <div style={{ ...box(240, 3480, 2895, 375), background: v.selected ? "var(--face)" : fg(v.modeColor), border: "1px solid var(--ink)" }}>
           {[...v.romaji].map((ch, i) => (
-            <div class="g romaji" style={{ left: tw(120 + 165 * i), top: "3px", lineHeight: 1, color: i === 0 && v.curMissed ? RED : ch === "_" ? SEP_GRAY : v.modeColor }}>
+            <div class="g romaji" style={{ left: tw(120 + 165 * i), top: "3px", lineHeight: 1, color: i === 0 && v.curMissed ? fg(RED) : ch === "_" ? bg(SEP_GRAY) : fg(v.modeColor) }}>
               {ch}
             </div>
           ))}
