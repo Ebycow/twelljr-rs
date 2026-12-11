@@ -888,7 +888,10 @@ impl PipeFont for egui::FontFamily {
 fn about(app: &mut App, ctx: &egui::Context) {
     let mut open = app.windows.about;
     egui::Window::new("このソフトについて").open(&mut open).show(ctx, |ui| {
-        ui.label(RichText::new(concat!("TWellJR for Rust ver", env!("CARGO_PKG_VERSION"))).size(20.0).strong());
+        ui.label(RichText::new(concat!("TWellJR for Rust ver", env!("TWELLJR_VERSION"))).size(20.0).strong());
+        if !env!("TWELLJR_COMMIT").is_empty() {
+            ui.label(RichText::new(concat!("コミット ", env!("TWELLJR_COMMIT"))).color(egui::Color32::GRAY));
+        }
         ui.label("タイプウェル国語Ｒ ver2.2.3 (坂口 友樹 / GANGAS) の動作を解析して作り直した移植版です。");
         ui.label("語句データと判定ロジックは元のソフトから取り出したものです。全国ランキング機能は省いています。");
         ui.separator();

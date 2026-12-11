@@ -3,6 +3,7 @@ name = "twelljr-app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+build = "../build-version.rs"
 description = "TWellJR の画面に依らない部分: 練習の流れ・メニューの定義・画面へ送る中身 (デスクトップ版と Web 版で共用)"
 
 [dependencies]

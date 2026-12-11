@@ -447,8 +447,8 @@ impl App {
             }
         }
 
-        // バージョン (Label4)。原版は「ver2.2.3 Jan.13.2014」だが、ここには移植版のバージョンを出す
-        let ver = concat!("ver", env!("CARGO_PKG_VERSION"));
+        // バージョン (Label4)。原版は「ver2.2.3 Jan.13.2014」。同じ形で移植版の版とコミット日を出す
+        let ver = concat!("ver", env!("TWELLJR_VERSION"));
         g.text(g.r(7500.0, 5160.0, 1965.0, 195.0), ver, GOTHIC, 9.75, Color32::from_gray(128), Al::R, false);
         clicked
     }

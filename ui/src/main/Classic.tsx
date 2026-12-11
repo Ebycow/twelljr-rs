@@ -76,7 +76,7 @@ export function Classic({ v }: { v: MainView }) {
         <div class="mode-face" style={{ ...box(270, 2880, 9300, 1935), background: v.modeColor }} />
       )}
 
-      {/* バージョン (Label4)。原版は「ver2.2.3 Jan.13.2014」だが、ここには移植版のバージョンを出す */}
+      {/* バージョン (Label4)。原版は「ver2.2.3 Jan.13.2014」。同じ形で移植版の版とコミット日を出す (twelljr-app の build-version.rs) */}
       <div class="g right version" style={{ ...box(7500, 5160, 1965, 195), fontSize: "9.75pt" }}>
         ver{v.version}
       </div>

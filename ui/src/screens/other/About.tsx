@@ -7,6 +7,8 @@ import { closeWindow, Text, useCloseKeys, useFit, useScreen, WLine } from "../co
 interface AboutView {
   title: string;
   version: string;
+  /** 短いハッシュ。git の外でビルドしたときは空 */
+  commit: string;
   dir: string;
 }
 
@@ -35,6 +37,11 @@ export function About() {
           <Text l={240} t={1950} pt={9} c="#555">
             データの保存先
           </Text>
+          {v.commit && (
+            <Text l={3240} t={1950} w={3120} pt={9} c="#555" style={{ textAlign: "right" }}>
+              コミット {v.commit}
+            </Text>
+          )}
           <Text l={240} t={2190} w={4920} h={540} cls="pg wrap sel" pt={9} c="#555" style={{ lineHeight: 1.3, wordBreak: "break-all" }}>
             {v.dir}
           </Text>
