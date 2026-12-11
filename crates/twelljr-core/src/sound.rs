@@ -4,15 +4,15 @@
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
 
-/// ミスの音の種類。設定には [`MissSound::id`] で書き、知らない id (なくした音など) は [`MissSound::Os`] で読む
+/// ミスの音の種類。設定には [`MissSound::id`] で書き、知らない id (なくした音など) は既定の [`MissSound::Pi`] で読む
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum MissSound {
-    /// 「Default」: OS の警告音 (原版どおり)。Web 版にはないので [`MissSound::Pi`] で鳴らす
+    /// 「Default」: 短い「ピッ」。既定の音
     #[default]
-    Os,
-    /// 短い「ピッ」
     Pi,
+    /// OS の警告音 (原版の音)。Web 版にはないので [`MissSound::Pi`] で鳴らす
+    Os,
     /// 「Dose」: ファ・ソ・ドと上がる柔らかい和音
     Dose,
     /// 「Anki」: 頭に金属の「チッ」が付いた、すぐ消える高い音
@@ -42,7 +42,7 @@ impl From<MissSound> for String {
 }
 
 impl MissSound {
-    pub const ALL: [MissSound; 7] = [MissSound::Os, MissSound::Pi, MissSound::Dose, MissSound::Anki, MissSound::Mine, MissSound::Sushi, MissSound::Z];
+    pub const ALL: [MissSound; 7] = [MissSound::Pi, MissSound::Os, MissSound::Dose, MissSound::Anki, MissSound::Mine, MissSound::Sushi, MissSound::Z];
 
     /// メニューなどで使う id
     pub fn id(self) -> &'static str {
@@ -64,9 +64,9 @@ impl MissSound {
     /// メニューの表示
     pub fn label(self) -> &'static str {
         match self {
-            MissSound::Os => "Default(D)",
-            MissSound::Pi => "ピッ(P)",
-            MissSound::Dose => "Dose(S)",
+            MissSound::Pi => "Default(D)",
+            MissSound::Os => "OSの警告音(S)",
+            MissSound::Dose => "Dose(O)",
             MissSound::Anki => "Anki(A)",
             MissSound::Mine => "Mine(M)",
             MissSound::Sushi => "Sushi(H)",
@@ -263,9 +263,10 @@ mod tests {
         }
         assert_eq!(serde_json::to_string(&MissSound::Dose).unwrap(), "\"dose\"");
         assert_eq!(serde_json::from_str::<MissSound>("\"dose\"").unwrap(), MissSound::Dose);
-        // 前の版の id: ポロロンは Dose、なくした音 (ブブーなど) は Default で読む
+        // 前の版の id: ポロロンは Dose、なくした音 (ブブーなど) は Default (ピッ) で読む
         assert_eq!(serde_json::from_str::<MissSound>("\"chime\"").unwrap(), MissSound::Dose);
-        assert_eq!(serde_json::from_str::<MissSound>("\"bubu\"").unwrap(), MissSound::Os);
+        assert_eq!(serde_json::from_str::<MissSound>("\"bubu\"").unwrap(), MissSound::Pi);
+        assert_eq!(MissSound::default(), MissSound::Pi);
     }
 
     /// 音を WAV に書き出して耳で確かめる: TWELLJR_WAV_DIR=出力先 cargo test -p twelljr-core write_wavs -- --ignored
