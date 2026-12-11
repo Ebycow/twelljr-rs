@@ -6,6 +6,7 @@ import { api, type MainView } from "../api";
 import { box, kanaColor, LEN, MAX_KANA, romajiChar, tw } from "./logic";
 import { Indicator, KanaGlyph } from "./parts";
 import { session, useFrame } from "./session";
+import { fg } from "../skins/ink";
 
 /** Picture1 の下端。ここより上は白 (frmDialog2 もこの高さで上に重なる) */
 export const BAND_H = 555;
@@ -92,7 +93,7 @@ function MissPeek({ v }: { v: MainView }) {
     const k = i + 1 - n.pos;
     const cls = i < n.pos ? "r-typed" : i === n.pos ? "r-miss" : "r-todo";
     cells.push(
-      <div class={`g center pre romaji ${cls}`} style={{ ...box(1020 + 60 + 180 * k, 675 + 30, 180, 240), color: i > n.pos ? v.modeColor : undefined }}>
+      <div class={`g center pre romaji ${cls}`} style={{ ...box(1020 + 60 + 180 * k, 675 + 30, 180, 240), color: i > n.pos ? fg(v.modeColor) : undefined }}>
         {romajiChar(t.exp[i], v.uppercase, i === n.pos)}
       </div>,
     );

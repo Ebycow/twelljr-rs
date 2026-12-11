@@ -21,6 +21,7 @@ import { Heavy } from "./screens/Heavy";
 import { Kana } from "./screens/Kana";
 import { Nigate } from "./screens/Nigate";
 import { Settings } from "./screens/other/Settings";
+import { SkinPicker } from "./screens/other/SkinPicker";
 import { AllRireki } from "./screens/history/AllRireki";
 import { Kidou } from "./screens/history/Kidou";
 import { Rireki } from "./screens/history/Rireki";
@@ -94,6 +95,8 @@ function screen(label: string) {
       return <Nigate key="nigate" />;
     case "settings":
       return <Settings key="settings" />;
+    case "skin":
+      return <SkinPicker key="skin" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:

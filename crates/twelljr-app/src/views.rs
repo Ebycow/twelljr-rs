@@ -287,7 +287,6 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             c.save_settings();
             (Effect::None, Value::Null)
         }
-        (Win::Skin, "close") => (Effect::Close(w), Value::Null),
         _ => (Effect::None, Value::Null),
     }
 }
