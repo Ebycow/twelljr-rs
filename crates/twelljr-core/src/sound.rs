@@ -13,10 +13,16 @@ pub enum MissSound {
     Os,
     /// 短い「ピッ」
     Pi,
-    /// 「ブブー」(はずれのブザー)
-    Bubu,
     /// 「ポロロン」(ファ・ソ・ドと上がる柔らかい和音)
     Chime,
+    /// 「Anki」: 頭に金属の「チッ」が付いた、すぐ消える高い音
+    Anki,
+    /// 「Mine」: 低い打音の付いた、ごく短い「ポッ」
+    Mine,
+    /// 「Sushi」: 少しずつ高くなりながら消える「ポワン」
+    Sushi,
+    /// 「Z」: 低く短いブザー
+    Z,
     /// 「ピピッ」(短い電子音を 2 回)
     Pipi,
     /// 「ピコッ」(8 ビットのゲーム風に音が上がる)
@@ -25,7 +31,8 @@ pub enum MissSound {
     Pon,
     /// 「コツッ」(木魚のような乾いた音)
     Kotsu,
-    /// 「ブッ」(短いブザー 1 回)
+    /// 「ブッ」(短いブザー 1 回)。前の版の「ブブー」もこれにする
+    #[serde(alias = "bubu")]
     Bu,
     /// 「チーン」(澄んだ鈴の音)
     Chiin,
@@ -34,11 +41,14 @@ pub enum MissSound {
 }
 
 impl MissSound {
-    pub const ALL: [MissSound; 11] = [
+    pub const ALL: [MissSound; 14] = [
         MissSound::Os,
         MissSound::Pi,
-        MissSound::Bubu,
         MissSound::Chime,
+        MissSound::Anki,
+        MissSound::Mine,
+        MissSound::Sushi,
+        MissSound::Z,
         MissSound::Pipi,
         MissSound::Piko,
         MissSound::Pon,
@@ -53,8 +63,11 @@ impl MissSound {
         match self {
             MissSound::Os => "os",
             MissSound::Pi => "pi",
-            MissSound::Bubu => "bubu",
             MissSound::Chime => "chime",
+            MissSound::Anki => "anki",
+            MissSound::Mine => "mine",
+            MissSound::Sushi => "sushi",
+            MissSound::Z => "z",
             MissSound::Pipi => "pipi",
             MissSound::Piko => "piko",
             MissSound::Pon => "pon",
@@ -74,8 +87,11 @@ impl MissSound {
         match self {
             MissSound::Os => "OSの警告音(S)",
             MissSound::Pi => "ピッ(P)",
-            MissSound::Bubu => "ブブー(B)",
             MissSound::Chime => "ポロロン(W)",
+            MissSound::Anki => "Anki(A)",
+            MissSound::Mine => "Mine(M)",
+            MissSound::Sushi => "Sushi(H)",
+            MissSound::Z => "Z(Z)",
             MissSound::Pipi => "ピピッ(I)",
             MissSound::Piko => "ピコッ(K)",
             MissSound::Pon => "ポン(O)",
@@ -101,8 +117,11 @@ impl MissSound {
         let s = match self {
             MissSound::Os => return None,
             MissSound::Pi => pi(),
-            MissSound::Bubu => bubu(),
             MissSound::Chime => chime(),
+            MissSound::Anki => anki(),
+            MissSound::Mine => mine(),
+            MissSound::Sushi => sushi(),
+            MissSound::Z => z(),
             MissSound::Pipi => pipi(),
             MissSound::Piko => piko(),
             MissSound::Pon => pon(),
@@ -131,16 +150,7 @@ fn pi() -> Vec<f32> {
     s
 }
 
-/// 「ブッ・ブー」: 低いブザーを短く 1 回、少し空けて長く 1 回
-fn bubu() -> Vec<f32> {
-    let mut s = samples(0.34);
-    buzz(&mut s, 0.0, 0.07);
-    buzz(&mut s, 0.11, 0.22);
-    normalize(&mut s, 0.2);
-    s
-}
-
-/// 「ブッ」: 「ブブー」のブザーを短く 1 回
+/// 「ブッ」: 低いブザーを短く 1 回
 fn bu() -> Vec<f32> {
     let mut s = samples(0.12);
     buzz(&mut s, 0.0, 0.12);
@@ -168,17 +178,17 @@ fn buzz(s: &mut [f32], start: f32, len: f32) {
     }
 }
 
-/// 「ポロロン」: ファ (左寄りの柔らかい音)・ソ・ド (いちばん大きい) を 70ms ほどずつずらして鳴らし、
-/// それぞれ指数で消す。2 倍音を少し足し、短い反響を 2 つ重ねる
+/// 「ポロロン」: ファ (ゆっくり立ち上がる柔らかい音)・ソ (小さい)・ド (いちばん大きい) を 50ms ずつ
+/// ずらして鳴らし、それぞれ指数で消す。2 倍音を少し足し、短い反響を 2 つ重ねる
 fn chime() -> Vec<f32> {
-    // (周波数, 鳴り始め 秒, 大きさ, 消える速さ 秒)
-    const NOTES: [(f32, f32, f32, f32); 3] = [(349.23, 0.0, 0.32, 0.45), (392.0, 0.07, 0.25, 0.4), (523.25, 0.13, 1.0, 0.3)];
-    let mut s = samples(1.4);
-    for (f, start, amp, tau) in NOTES {
+    // (周波数, 鳴り始め 秒, 大きさ, 立ち上がり 秒, 消える速さ 秒)
+    const NOTES: [(f32, f32, f32, f32, f32); 3] = [(349.23, 0.0, 0.45, 0.05, 0.5), (392.0, 0.05, 0.18, 0.02, 0.4), (523.25, 0.1, 1.0, 0.015, 0.38)];
+    let mut s = samples(1.6);
+    for (f, start, amp, attack, tau) in NOTES {
         let a = (start * RATE as f32) as usize;
         for i in 0..s.len() - a {
             let t = i as f32 / RATE as f32;
-            let env = amp * (t / 0.015).min(1.0) * (-t / tau).exp();
+            let env = amp * (t / attack).min(1.0) * (-t / tau).exp();
             s[a + i] += env * ((TAU * f * t).sin() + 0.04 * (TAU * 2.0 * f * t).sin());
         }
     }
@@ -188,8 +198,78 @@ fn chime() -> Vec<f32> {
             s[i] += s[i - d] * gain;
         }
     }
-    fade_out(&mut s, 0.3);
+    fade_out(&mut s, 0.4);
     normalize(&mut s, 0.25);
+    s
+}
+
+/// 「Anki」: 900Hz のサイン波。35ms でぷつりと落ち、あとは小さく残って 0.15 秒で消える。
+/// 頭の数 ms に倍音でない高い音 (1.2kHz〜2.6kHz) を重ねて、金属を叩いたような「チッ」にする
+fn anki() -> Vec<f32> {
+    const TICK: [(f32, f32); 4] = [(1206.0, 0.09), (1610.0, 0.07), (1897.0, 0.06), (2592.0, 0.05)];
+    let mut s = samples(0.16);
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let head = (-t / 0.033).exp() * if t < 0.035 { 1.0 } else { (-(t - 0.035) / 0.006).exp() };
+        let body = (TAU * 900.0 * t).sin() * (head + 0.06 * (-t / 0.12).exp());
+        let tick: f32 = TICK.iter().map(|&(f, a)| a * (TAU * f * t).sin()).sum::<f32>() * (-t / 0.004).exp();
+        *v = (t / 0.001).min(1.0) * (body + tick);
+    }
+    fade_out(&mut s, 0.03);
+    normalize(&mut s, 0.25);
+    s
+}
+
+/// 「Mine」: 512Hz のサイン波を 30ms ほど保ってから 10ms ほどで消す。頭に 155Hz の低い打音と 3 倍音を足す
+fn mine() -> Vec<f32> {
+    let mut s = samples(0.08);
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let body = (TAU * 512.0 * t).sin() * (-t / 0.054).exp() * if t < 0.03 { 1.0 } else { (-(t - 0.03) / 0.01).exp() };
+        let thump = 0.3 * (TAU * 155.0 * t).sin() * (-t / 0.01).exp();
+        let click = 0.16 * (TAU * 1536.0 * t).sin() * (-t / 0.008).exp();
+        *v = (t / 0.001).min(1.0) * (body + thump + click);
+    }
+    fade_out(&mut s, 0.01);
+    normalize(&mut s, 0.3);
+    s
+}
+
+/// 「Sushi」: サイン波を 665Hz から 780Hz へ上げながら、0.3 秒で消す
+fn sushi() -> Vec<f32> {
+    let mut s = samples(0.32);
+    let mut phase = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        phase += (665.0 + 115.0 * (t / 0.3).min(1.0)) / RATE as f32;
+        *v = (t / 0.002).min(1.0) * (TAU * phase).sin() * (-t / 0.13).exp();
+    }
+    fade_out(&mut s, 0.07);
+    normalize(&mut s, 0.2);
+    s
+}
+
+/// 「Z」: 90Hz ののこぎり波 (倍音を 6kHz まで 1/n で足す) を 0.12 秒保ち、40ms で消す。頭に短い雑音
+fn z() -> Vec<f32> {
+    const F: f32 = 90.5;
+    let mut s = samples(0.17);
+    let mut seed = 0x9e37_79b9u32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let mut x = 0.0;
+        let mut k = 1.0;
+        while F * k < 6000.0 {
+            x += (TAU * F * k * t).sin() / k;
+            k += 1.0;
+        }
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        let noise = (seed as f32 / u32::MAX as f32 * 2.0 - 1.0) * 0.4 * (-t / 0.003).exp();
+        let env = (t / 0.001).min(1.0) * ((0.165 - t) / 0.045).clamp(0.0, 1.0);
+        *v = env * (x + noise);
+    }
+    normalize(&mut s, 0.18);
     s
 }
 
@@ -347,6 +427,20 @@ mod tests {
             assert_eq!(MissSound::from_id(k.id()), Some(k));
         }
         assert_eq!(serde_json::to_string(&MissSound::Chime).unwrap(), "\"chime\"");
+        // 没にした「ブブー」を選んでいた設定は「ブッ」で読む
+        assert_eq!(serde_json::from_str::<MissSound>("\"bubu\"").unwrap(), MissSound::Bu);
+    }
+
+    /// 音を WAV に書き出して耳で確かめる: TWELLJR_WAV_DIR=出力先 cargo test -p twelljr-core write_wavs -- --ignored
+    #[test]
+    #[ignore]
+    fn write_wavs() {
+        let dir = std::env::var("TWELLJR_WAV_DIR").expect("TWELLJR_WAV_DIR を指定する");
+        for k in MissSound::ALL {
+            if let Some(w) = k.wav() {
+                std::fs::write(format!("{dir}/{}.wav", k.id()), w).unwrap();
+            }
+        }
     }
 
     #[test]
@@ -354,8 +448,11 @@ mod tests {
         assert!(MissSound::Os.wav().is_none());
         for (k, sec, peak) in [
             (MissSound::Pi, 0.12, 0.15),
-            (MissSound::Bubu, 0.34, 0.2),
-            (MissSound::Chime, 1.4, 0.25),
+            (MissSound::Chime, 1.6, 0.25),
+            (MissSound::Anki, 0.16, 0.25),
+            (MissSound::Mine, 0.08, 0.3),
+            (MissSound::Sushi, 0.32, 0.2),
+            (MissSound::Z, 0.17, 0.18),
             (MissSound::Pipi, 0.145, 0.13),
             (MissSound::Piko, 0.11, 0.1),
             (MissSound::Pon, 0.4, 0.28),
