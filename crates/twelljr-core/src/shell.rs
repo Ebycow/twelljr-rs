@@ -193,10 +193,14 @@ mod native {
     mod tests {
         use super::*;
 
-        /// 実際に鳴らして耳で確かめる: cargo test -p twelljr-core play_each -- --ignored --nocapture
+        /// 実際に鳴らして耳で確かめる: TWELLJR_PLAY=1 cargo test -p twelljr-core play_each -- --ignored --nocapture
+        /// (CI は ignore のテストも流すので、TWELLJR_PLAY がなければ何もしない)
         #[test]
         #[ignore]
         fn play_each() {
+            if std::env::var_os("TWELLJR_PLAY").is_none() {
+                return;
+            }
             for k in MissSound::ALL.into_iter().filter(|&k| k != MissSound::Os) {
                 println!("{k:?}");
                 play(k);

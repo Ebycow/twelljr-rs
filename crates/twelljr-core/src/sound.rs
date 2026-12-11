@@ -270,10 +270,11 @@ mod tests {
     }
 
     /// 音を WAV に書き出して耳で確かめる: TWELLJR_WAV_DIR=出力先 cargo test -p twelljr-core write_wavs -- --ignored
+    /// (CI は ignore のテストも流すので、TWELLJR_WAV_DIR がなければ何もしない)
     #[test]
     #[ignore]
     fn write_wavs() {
-        let dir = std::env::var("TWELLJR_WAV_DIR").expect("TWELLJR_WAV_DIR を指定する");
+        let Ok(dir) = std::env::var("TWELLJR_WAV_DIR") else { return };
         for k in MissSound::ALL {
             if let Some(w) = k.wav() {
                 std::fs::write(format!("{dir}/{}.wav", k.id()), w).unwrap();
