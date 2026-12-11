@@ -71,7 +71,8 @@ impl Target {
     }
 }
 
-/// 画面の見た目 (スキン)。配置・フォント・判定は共通で、部品の描き方と色だけが変わる
+/// 画面の見た目 (スキン) のうち部品の形。配置・フォント・判定は共通で、部品の描き方だけが変わる。
+/// 色は [`Settings::palette`] で別に選ぶ (Tauri 版・Web 版)。egui 版はモダンとクラシックだけを描き分ける
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Skin {
     /// 細枠・角丸・落ち着いた配色 (既定)
@@ -79,6 +80,28 @@ pub enum Skin {
     Modern,
     /// 元ソフトどおりの 3D 枠と原色
     Classic,
+    /// 枠を描かず、面の濃淡だけで分ける
+    Flat,
+    /// 太い枠と大きな角丸、ずらした影
+    Pop,
+}
+
+impl Skin {
+    pub const ALL: [Skin; 4] = [Skin::Modern, Skin::Classic, Skin::Flat, Skin::Pop];
+
+    /// メニューなどで使う id (小文字)
+    pub fn id(self) -> &'static str {
+        match self {
+            Skin::Modern => "modern",
+            Skin::Classic => "classic",
+            Skin::Flat => "flat",
+            Skin::Pop => "pop",
+        }
+    }
+
+    pub fn from_id(s: &str) -> Option<Skin> {
+        Skin::ALL.into_iter().find(|k| k.id() == s)
+    }
 }
 
 /// ローマ字表記の好み (frmSetting の OptJi/OptFu/OptSha/OptWho/OptN/OptKa/OptCha)
@@ -154,8 +177,13 @@ pub struct Settings {
     pub save_aborted: bool,
     /// ミスで中断した記録を専用に残す (本家にない追加機能)
     pub save_miss_aborts: bool,
-    /// 画面の見た目 (モダン / クラシック)
+    /// 画面の見た目 (部品の形: モダン / クラシック / フラット / ポップ)
     pub skin: Skin,
+    /// 画面の配色 (Tauri 版・Web 版)。ui/src/skins/palettes.ts の id。"" は形ごとの既定、
+    /// "custom:#rrggbb:#rrggbb" は自分で選んだ地の色と差し色
+    pub palette: String,
+    /// Web 版のページの背景 (画面の外)。ui/src/skins/backdrops.ts の id か "#rrggbb"。"" は配色に合わせる
+    pub page_bg: String,
     /// 苦手語句の閾値 (g_6300A0): 1 位の記録の 秒/打 よりこの秒数以上遅い語を苦手語句にする (0.01〜0.50)
     pub weak_threshold: f32,
     pub last_mode: crate::words::Mode,
@@ -207,6 +235,8 @@ impl Default for Settings {
             save_aborted: false,
             save_miss_aborts: true,
             skin: Default::default(),
+            palette: String::new(),
+            page_bg: String::new(),
             weak_threshold: crate::nigate::DEFAULT_THRESHOLD,
             last_mode: crate::words::Mode::Kihon,
             flow_box: true,

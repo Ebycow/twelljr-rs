@@ -20,7 +20,7 @@ static MODERN: AtomicBool = AtomicBool::new(true);
 
 /// 描画に使うスキンを切り替える (全ウィンドウ共通)
 pub fn set_skin(skin: Skin) {
-    MODERN.store(skin == Skin::Modern, Ordering::Relaxed);
+    MODERN.store(skin != Skin::Classic, Ordering::Relaxed);
 }
 
 /// モダンスキンで描くか
