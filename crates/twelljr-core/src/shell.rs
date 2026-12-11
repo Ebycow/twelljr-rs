@@ -1,5 +1,6 @@
 //! OS との連携。Web 版は画面側に任せる ([`set_web_hooks`])。
 
+use crate::sound::MissSound;
 use std::path::Path;
 #[cfg(not(target_arch = "wasm32"))]
 use std::process::Command;
@@ -7,7 +8,7 @@ use std::process::Command;
 /// Web 版: 音を鳴らす・ファイルを開く (ダウンロードさせる) 処理。画面側 (twelljr-web) が起動時に渡す
 #[cfg(target_arch = "wasm32")]
 pub struct WebHooks {
-    pub beep: fn(),
+    pub beep: fn(MissSound),
     pub open: fn(&Path),
 }
 
@@ -38,15 +39,26 @@ pub fn open(p: &Path) {
     }
 }
 
-/// OS 標準の警告音を鳴らす (原版の VB `Beep` = rtcBeep)。待たずに戻る
-pub fn beep() {
+/// ミスの音を鳴らす。待たずに戻る。前の音が鳴りきっていなければ止めて鳴らし直す。
+/// [`MissSound::Os`] は OS 標準の警告音 (原版の VB `Beep` = rtcBeep)、ほかは [`MissSound::wav`] の音
+pub fn beep(kind: MissSound) {
     #[cfg(target_arch = "wasm32")]
     if let Some(h) = HOOKS.get() {
-        (h.beep)();
+        (h.beep)(kind.effective());
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    match kind {
+        MissSound::Os => os_beep(),
+        k => native::play(k),
+    }
+}
+
+/// OS 標準の警告音
+#[cfg(not(target_arch = "wasm32"))]
+fn os_beep() {
     #[cfg(target_os = "macos")]
     {
-        // AppKit は eframe (winit) がすでにリンクしている
+        // AppKit は eframe (winit) / Tauri がすでにリンクしている
         #[link(name = "AppKit", kind = "framework")]
         unsafe extern "C" {
             fn NSBeep();
@@ -71,5 +83,120 @@ pub fn beep() {
                 let _ = std::io::stderr().write_all(b"\x07");
             }
         });
+    }
+}
+
+/// 作った WAV を鳴らす (追加のクレートなしで、OS の API を直接呼ぶ)
+#[cfg(not(target_arch = "wasm32"))]
+mod native {
+    use super::MissSound;
+    use std::sync::OnceLock;
+
+    /// 音ごとの WAV。一度だけ作る (Windows の PlaySound は鳴っている間このメモリを読む)
+    fn wav(k: MissSound) -> &'static [u8] {
+        static CACHE: [OnceLock<Vec<u8>>; 4] = [const { OnceLock::new() }; 4];
+        let i = MissSound::ALL.iter().position(|&x| x == k).unwrap_or(0);
+        CACHE[i].get_or_init(|| k.wav().unwrap_or_default())
+    }
+
+    /// macOS: NSSound で鳴らす。鳴らしている NSSound は次に鳴らすまで持っておく
+    #[cfg(target_os = "macos")]
+    pub fn play(k: MissSound) {
+        use std::ffi::{c_char, c_void};
+        use std::sync::Mutex;
+        type Id = *mut c_void;
+        #[link(name = "objc")]
+        unsafe extern "C" {
+            fn objc_getClass(name: *const c_char) -> Id;
+            fn sel_registerName(name: *const c_char) -> Id;
+            fn objc_msgSend();
+        }
+        #[link(name = "AppKit", kind = "framework")]
+        unsafe extern "C" {}
+        /// 鳴らしている NSSound (retain 済み)。0 はなし
+        static LAST: Mutex<usize> = Mutex::new(0);
+        let bytes = wav(k);
+        if bytes.is_empty() {
+            return;
+        }
+        unsafe {
+            let sel = |n: &[u8]| sel_registerName(n.as_ptr().cast());
+            let send0: unsafe extern "C" fn(Id, Id) -> Id = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            let send1: unsafe extern "C" fn(Id, Id, Id) -> Id = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            let send_bytes: unsafe extern "C" fn(Id, Id, *const u8, usize) -> Id = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            let send_bool: unsafe extern "C" fn(Id, Id) -> bool = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+            if *last != 0 {
+                let prev = *last as Id;
+                send_bool(prev, sel(b"stop\0"));
+                send0(prev, sel(b"release\0"));
+                *last = 0;
+            }
+            // NSData は中身を写すので、alloc/init したものは NSSound に渡したあと手放してよい
+            let data = send_bytes(send0(objc_getClass(c"NSData".as_ptr()), sel(b"alloc\0")), sel(b"initWithBytes:length:\0"), bytes.as_ptr(), bytes.len());
+            if data.is_null() {
+                return;
+            }
+            let sound = send1(send0(objc_getClass(c"NSSound".as_ptr()), sel(b"alloc\0")), sel(b"initWithData:\0"), data);
+            send0(data, sel(b"release\0"));
+            if sound.is_null() {
+                return;
+            }
+            send_bool(sound, sel(b"play\0"));
+            *last = sound as usize;
+        }
+    }
+
+    /// Windows: PlaySound で鳴らす (SND_ASYNC は前の音を止めて鳴らす)
+    #[cfg(target_os = "windows")]
+    pub fn play(k: MissSound) {
+        #[link(name = "winmm")]
+        unsafe extern "system" {
+            fn PlaySoundW(sound: *const u16, module: *mut std::ffi::c_void, flags: u32) -> i32;
+        }
+        const SND_ASYNC: u32 = 0x1;
+        const SND_NODEFAULT: u32 = 0x2;
+        const SND_MEMORY: u32 = 0x4;
+        let bytes = wav(k);
+        if !bytes.is_empty() {
+            unsafe { PlaySoundW(bytes.as_ptr().cast(), std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+        }
+    }
+
+    /// Linux: 一時フォルダに WAV を書き、paplay (PulseAudio / PipeWire) か aplay (ALSA) で鳴らす
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub fn play(k: MissSound) {
+        use std::process::{Command, Stdio};
+        let path = std::env::temp_dir().join(format!("twelljr-miss-{}.wav", k.id()));
+        if !path.exists() && std::fs::write(&path, wav(k)).is_err() {
+            return super::os_beep();
+        }
+        std::thread::spawn(move || {
+            let run = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).arg(&path).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+            if !run("paplay", &[]) && !run("aplay", &["-q"]) {
+                super::os_beep();
+            }
+        });
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows", unix)))]
+    pub fn play(_: MissSound) {
+        super::os_beep();
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// 実際に鳴らして耳で確かめる: cargo test -p twelljr-core play_each -- --ignored --nocapture
+        #[test]
+        #[ignore]
+        fn play_each() {
+            for k in [MissSound::Pi, MissSound::Bubu, MissSound::Chime] {
+                println!("{k:?}");
+                play(k);
+                std::thread::sleep(std::time::Duration::from_millis(1600));
+            }
+        }
     }
 }

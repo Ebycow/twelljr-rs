@@ -371,7 +371,7 @@ impl Core {
         let missed = t.misses > before;
         // ミスの音 (KeyPress: g_630092 = 0 なら rtcBeep)。BackSpace 待ちの誤打鍵やミス制限で中断する打鍵でも鳴る
         if missed && self.settings.miss_beep {
-            twelljr_core::shell::beep();
+            twelljr_core::shell::beep(self.settings.miss_sound);
         }
         let ended = matches!(o, Outcome::Finished | Outcome::Aborted(_));
         if ended {

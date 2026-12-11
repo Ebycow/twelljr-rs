@@ -13,14 +13,15 @@ use twelljr_app::menu;
 use twelljr_app::state::{Core, Effect, KeyReply, Press};
 use twelljr_app::views;
 use twelljr_app::win::Win;
+use twelljr_core::sound::MissSound;
 use twelljr_core::vfs;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 extern "C" {
-    /// 警告音 (画面側が globalThis.twelljrHost に置く)
+    /// ミスの音 (画面側が globalThis.twelljrHost に置く)。id は MissSound::id。音の中身は [`miss_sound_wav`] で取る
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = beep)]
-    fn host_beep();
+    fn host_beep(id: &str);
     /// ファイルをダウンロードさせる (TOP99 出力など、デスクトップ版がファイルを開くところ)
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = download)]
     fn host_download(name: &str, bytes: &[u8]);
@@ -80,8 +81,20 @@ fn run(f: impl FnOnce(&mut Core) -> Effect) -> String {
     })
 }
 
-fn beep() {
-    host_beep();
+fn beep(k: MissSound) {
+    host_beep(k.id());
+}
+
+/// 設定で選んでいるミスの音の id (画面側が起動時に読み込んでおく)
+#[wasm_bindgen]
+pub fn miss_sound() -> String {
+    with(|c| c.settings.miss_sound.effective().id().to_string())
+}
+
+/// ミスの音の WAV (画面側が音ごとに一度だけ取って持っておく)。Web 版にない音 (OS の警告音) は「ピッ」
+#[wasm_bindgen]
+pub fn miss_sound_wav(id: &str) -> Vec<u8> {
+    MissSound::from_id(id).unwrap_or(MissSound::Pi).effective().wav().unwrap_or_default()
 }
 
 fn open(p: &Path) {

@@ -3,7 +3,9 @@
 
 use crate::app::{App, GRAY, Phase, RED};
 use crate::records::MissFilter;
+use crate::shell;
 use crate::words::Mode;
+use twelljr_core::sound::MissSound;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Vec2};
 
 #[derive(Default)]
@@ -315,6 +317,17 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                             ui.close();
                         }
                     }
+                    // 音の種類 (移植版で足したもの)。選ぶと一度鳴らす
+                    ui.separator();
+                    for k in MissSound::ALL {
+                        if ui.button(check(s.miss_sound == k, k.label())).clicked() {
+                            s.miss_sound = k;
+                            s.miss_beep = true;
+                            shell::beep(k);
+                            changed = true;
+                            ui.close();
+                        }
+                    }
                 });
                 menu(ui, "Esc等履歴設定(E)", |ui| {
                     for (v, l) in [(true, "中断した記録も保存する(Y)"), (false, "中断した記録は保存しない(N)")] {
@@ -506,7 +519,15 @@ fn settings(app: &mut App, ctx: &egui::Context) {
             }
         });
         changed |= ui.checkbox(&mut s.save_aborted, "中断した記録も日別練習履歴に保存する").changed();
-        changed |= ui.checkbox(&mut s.miss_beep, "ミスしたら音を出す").changed();
+        ui.horizontal(|ui| {
+            changed |= ui.checkbox(&mut s.miss_beep, "ミスしたら音を出す").changed();
+            for k in MissSound::ALL {
+                if ui.radio_value(&mut s.miss_sound, k, k.label()).changed() {
+                    shell::beep(k);
+                    changed = true;
+                }
+            }
+        });
         changed |= ui.checkbox(&mut s.key_guide, "キーのガイドを表示").changed();
         changed |= ui.checkbox(&mut s.key_guide_miss_only, "ミスした文字だけキーガイドに表示する").changed();
         ui.separator();

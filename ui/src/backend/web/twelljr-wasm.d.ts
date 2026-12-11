@@ -6,6 +6,10 @@ declare module "twelljr-wasm" {
   export function put_file(path: string, bytes: Uint8Array): void;
   export function take_dirty(): [string, Uint8Array | null][];
   export function boot(): void;
+  /** ミスの音の WAV (id は MissSound::id) */
+  export function miss_sound_wav(id: string): Uint8Array;
+  /** 設定で選んでいるミスの音の id */
+  export function miss_sound(): string;
   export function take_effects(): string;
   export function main_view(): string;
   export function title(): string;

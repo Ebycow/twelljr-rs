@@ -18,6 +18,7 @@ pub mod records;
 pub mod reference;
 pub mod settings;
 pub mod shell;
+pub mod sound;
 pub mod sougou;
 pub mod stats;
 pub mod top99;

@@ -244,68 +244,59 @@ export function invoke(cmd: string, a: Args = {}): unknown {
 
 // ---- 音・ダウンロード (twelljr-web が呼ぶ) ----
 
-/**
- * 警告音の WAV: 880Hz のサイン波を 0.12 秒、音量 0.15 から 0.001 へ指数で下げる。
+/*
+ * ミスの音。WAV は twelljr-core (sound.rs) が作り、<audio> で鳴らす。
  *
  * Web Audio (AudioContext) は使わない。Safari は窓が裏に回っているあいだにページのプロセスを止め
  * (processWillSuspend)、戻ったあとは AudioContext が state = "running" のまま、時計も進むのに音が出なくなる。
  * 新しく作った AudioContext も同じく鳴らず、ページを読み込み直すまで戻らない。<audio> はこのときも鳴る
  * (Safari 27.2 で確認)。
  */
-function beepWav(): Blob {
-  const rate = 48000;
-  const n = Math.round(rate * 0.12);
-  const v = new DataView(new ArrayBuffer(44 + n * 2));
-  const tag = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
-  tag(0, "RIFF");
-  v.setUint32(4, 36 + n * 2, true);
-  tag(8, "WAVE");
-  tag(12, "fmt ");
-  v.setUint32(16, 16, true); // fmt の大きさ
-  v.setUint16(20, 1, true); // PCM
-  v.setUint16(22, 1, true); // モノラル
-  v.setUint32(24, rate, true);
-  v.setUint32(28, rate * 2, true);
-  v.setUint16(32, 2, true);
-  v.setUint16(34, 16, true);
-  tag(36, "data");
-  v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) {
-    const t = i / rate;
-    const gain = 0.15 * Math.pow(0.001 / 0.15, t / 0.12);
-    v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 880 * t) * gain * 32767), true);
-  }
-  return new Blob([v.buffer], { type: "audio/wav" });
-}
 
-let beepUrl: string | null = null;
-let beepEl: HTMLAudioElement | null = null;
+/** 音の id ごとの WAV の URL (一度だけ作る) と、読み込んだ <audio> */
+const beepUrls = new Map<string, string>();
+const beepEls = new Map<string, HTMLAudioElement>();
+/** いま鳴っている (最後に鳴らした) 音 */
+let beepNow: HTMLAudioElement | null = null;
 
-/** 警告音を読み込んでおく (鳴らすたびに読み込むと遅れる) */
-function loadBeep() {
+/** 音を読み込んでおく (鳴らすたびに読み込むと遅れる) */
+function loadBeep(id: string): HTMLAudioElement | null {
   try {
-    beepUrl ??= URL.createObjectURL(beepWav());
-    beepEl = new Audio(beepUrl);
-    beepEl.preload = "auto";
-    beepEl.load();
+    let url = beepUrls.get(id);
+    if (!url) {
+      url = URL.createObjectURL(new Blob([w.miss_sound_wav(id) as BlobPart], { type: "audio/wav" }));
+      beepUrls.set(id, url);
+    }
+    const el = new Audio(url);
+    el.preload = "auto";
+    el.load();
+    beepEls.set(id, el);
+    return el;
   } catch {
-    beepEl = null;
+    beepEls.delete(id);
+    return null;
   }
 }
 
-/** 警告音 (原版の Beep) */
-function beep() {
-  if (!beepEl) loadBeep();
-  const el = beepEl;
+/** 読み込んだ音をすべて読み込み直す (窓に戻ってきたとき) */
+function reloadBeeps() {
+  for (const id of [...beepEls.keys()]) loadBeep(id);
+}
+
+/** ミスの音 (原版の Beep)。id は MissSound::id */
+function beep(id: string) {
+  const el = beepEls.get(id) ?? loadBeep(id);
   if (!el) return; // 音を出せないブラウザでは鳴らさない
   try {
-    // 前の音が鳴りきっていなくても頭から鳴らし直す (原版の Beep と同じく重ねない)
+    // 前の音が鳴りきっていなくても止めて頭から鳴らし直す (原版の Beep と同じく重ねない)
+    if (beepNow && beepNow !== el) beepNow.pause();
+    beepNow = el;
     el.currentTime = 0;
     el.play().catch(() => {
-      if (beepEl === el) beepEl = null;
+      if (beepEls.get(id) === el) beepEls.delete(id);
     });
   } catch {
-    beepEl = null;
+    beepEls.delete(id);
   }
 }
 
@@ -323,10 +314,9 @@ function download(name: string, bytes: Uint8Array) {
 
 export async function start() {
   (globalThis as Record<string, unknown>).twelljrHost = { beep, download };
-  loadBeep();
-  // 窓が裏に回っていたあいだに Safari がページを止めていることがある。戻ってきたら警告音を読み込み直す
-  window.addEventListener("focus", loadBeep);
-  window.addEventListener("pageshow", loadBeep);
+  // 窓が裏に回っていたあいだに Safari がページを止めていることがある。戻ってきたらミスの音を読み込み直す
+  window.addEventListener("focus", reloadBeeps);
+  window.addEventListener("pageshow", reloadBeeps);
   await init();
   let files: [string, Uint8Array | null][] = [];
   try {
@@ -344,6 +334,7 @@ export async function start() {
   for (const [p, b] of pending) all.set(p, b);
   for (const [path, bytes] of all) if (bytes) w.put_file(path, bytes);
   w.boot();
+  loadBeep(w.miss_sound());
   // 別の画面の URL で開いたときは、メイン画面から始める
   if (routeOf() !== MAIN) history.replaceState(null, "", location.pathname + location.search);
   window.addEventListener("hashchange", () => setLabel(routeOf()));

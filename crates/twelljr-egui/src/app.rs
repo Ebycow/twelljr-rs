@@ -455,7 +455,7 @@ impl App {
     /// BackSpace 待ち中の誤打鍵や、ミス制限を超えて中断する打鍵でも鳴る
     pub fn miss_beep(&self, missed: bool) {
         if missed && self.settings.miss_beep {
-            crate::shell::beep();
+            crate::shell::beep(self.settings.miss_sound);
         }
     }
 

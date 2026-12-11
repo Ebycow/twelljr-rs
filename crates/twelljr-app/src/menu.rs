@@ -8,6 +8,7 @@ use crate::win::Win;
 use twelljr_core::detail::Kind;
 use twelljr_core::records::MissFilter;
 use twelljr_core::settings::{Skin, Target};
+use twelljr_core::sound::MissSound;
 use twelljr_core::stats;
 use twelljr_core::words::Mode;
 
@@ -225,7 +226,14 @@ pub fn bar(c: &Core) -> Vec<Item> {
                     check("keyguide_miss:1", "ミスした文字だけガイドする(M)", true, s.key_guide_miss_only),
                 ],
             ),
-            sub("ミスの音設定(O)", true, onoff("beep", s.miss_beep, "音を出す(Y)", "音を出さない(N)")),
+            sub("ミスの音設定(O)", true, {
+                let mut v = onoff("beep", s.miss_beep, "音を出す(Y)", "音を出さない(N)");
+                // 音の種類は移植版で足したもの (原版は OS の警告音だけ)。選ぶと一度鳴らす
+                v.push(Item::Sep);
+                let cur = s.miss_sound.effective();
+                v.extend(MissSound::ALL.iter().filter(|k| k.available()).map(|&k| check(format!("miss_sound:{}", k.id()), k.label(), true, cur == k)));
+                v
+            }),
             sub("Esc等履歴設定(E)", true, onoff("save_aborted", s.save_aborted, "中断した記録も保存する(Y)", "中断した記録は保存しない(N)")),
             sub(
                 "TOP99保存設定(T)",
@@ -384,6 +392,12 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
         "countdown" => s.countdown = arg.parse().unwrap_or(3),
         "show_detail" => s.show_detail = arg == "1",
         "beep" => s.miss_beep = arg == "1",
+        "miss_sound" => {
+            let Some(k) = MissSound::from_id(arg) else { return Effect::None };
+            s.miss_sound = k;
+            s.miss_beep = true;
+            twelljr_core::shell::beep(k);
+        }
         "save_aborted" => s.save_aborted = arg == "1",
         "top99_by_date" => s.top99_by_date = arg == "1",
         _ => changed = false,
