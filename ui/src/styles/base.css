@@ -1,6 +1,6 @@
 /* 全スキン共通: 配置・書体・部品の形。色と枠の描き方は skins/ の変数とクラスで変える */
 
-/* 同梱の書体 (BIZ UDゴシック / BIZ UDPゴシック を使う字だけに絞ったもの: scripts/subset-fonts.py、SIL OFL 1.1: fonts/OFL.txt)。
+/* 同梱の書体 (BIZ UDゴシック / BIZ UDPゴシック を使う字だけに絞ったもの: scripts/subset-fonts.py、SIL OFL 1.1: fonts/OFL*.txt)。
    画面は twips の座標で字を置くので、ブラウザや OS で書体が変わるとずれる (Safari はダウンロードした書体を使わず、
    ＭＳ ゴシックの代わりがヒラギノになる)。どこでも同じ字幅になるよう、同梱の書体を先に使う */
 @font-face {
@@ -45,6 +45,60 @@
   unicode-range: U+0030-0039, U+005F;
 }
 
+/* フォント設定 1 (明朝) と 2 (丸ゴシック) の書体。ブラウザは使う字が画面に出たときに書体を読み込むので、
+   :root.font-set-1 / font-set-2 の変数でしか名前を出さないこれらは、その設定を選ぶまで読み込まれない */
+@font-face {
+  font-family: "TWJR Mincho";
+  src: url("../fonts/BIZUDMincho-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR Mincho";
+  src: url("../fonts/BIZUDMincho-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDPMincho-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDPMincho-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+/* ゴシックと同じく、数字と "_" は BIZ UD明朝の半角幅の字で描く */
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDMincho-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0030-0039, U+005F;
+}
+@font-face {
+  font-family: "TWJR PMincho";
+  src: url("../fonts/BIZUDMincho-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+0030-0039, U+005F;
+}
+@font-face {
+  font-family: "TWJR Maru";
+  src: url("../fonts/ZenMaruGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "TWJR Maru";
+  src: url("../fonts/ZenMaruGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+
 :root {
   /* 書体 (フォント設定 0: ゴシック)。元ソフトは「ＭＳ ゴシック」(ローマ字・流れる文字) と「ＭＳ Ｐゴシック」(かな・数値)。
      同梱の書体にない字 (メモ欄に打った字など) は後ろの書体で描く */
@@ -62,15 +116,16 @@
   --accent: #3b6fd8;
   --radius: 2px;
 }
-/* フォント設定 1: 明朝 */
+/* フォント設定 1: 明朝 (同梱の BIZ UD明朝 / BIZ UDP明朝。原版は ＭＳ 明朝 / ＭＳ Ｐ明朝) */
 :root.font-set-1 {
-  --gothic: "ＭＳ 明朝", "MS Mincho", "Hiragino Mincho ProN", "IPAMincho", "Noto Serif CJK JP", serif;
-  --pgothic: "ＭＳ Ｐ明朝", "MS PMincho", "Hiragino Mincho ProN", "IPAPMincho", "Noto Serif CJK JP", serif;
+  --gothic: "TWJR Mincho", "ＭＳ 明朝", "MS Mincho", "Hiragino Mincho ProN", "IPAMincho", "Noto Serif CJK JP", serif;
+  --pgothic: "TWJR PMincho", "ＭＳ Ｐ明朝", "MS PMincho", "Hiragino Mincho ProN", "IPAPMincho", "Noto Serif CJK JP", serif;
 }
-/* フォント設定 2: MS UI Gothic (Windows だけ) */
+/* フォント設定 2: 丸ゴシック (同梱の Zen Maru Gothic。原版は MS UI Gothic だが同梱できる似た書体がないので替える)。
+   丸ゴシックにない字は同梱のゴシックで描く */
 :root.font-set-2 {
-  --gothic: "MS UI Gothic", "ＭＳ ゴシック", "MS Gothic", monospace;
-  --pgothic: "MS UI Gothic", "ＭＳ Ｐゴシック", "MS PGothic", sans-serif;
+  --gothic: "TWJR Maru", "TWJR Gothic", "Hiragino Maru Gothic ProN", monospace;
+  --pgothic: "TWJR Maru", "TWJR PGothic", "Hiragino Maru Gothic ProN", sans-serif;
 }
 
 *,

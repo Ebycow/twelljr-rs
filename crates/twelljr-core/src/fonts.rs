@@ -7,6 +7,10 @@ use std::path::PathBuf;
 /// 原版は g_6300EC(1) (ＭＳ Ｐゴシック 系) と g_6300EC(2) (ＭＳ ゴシック 系) を組で切り替える
 pub const FONT_SETS: [&str; 3] = ["ゴシック(G)", "明朝(M)", "UI Gothic(U)"];
 
+/// Tauri 版・Web 版のフォント設定の選択肢。書体を同梱するので OS に関係なくどれも選べる。
+/// 2 は MS UI Gothic の代わりに丸ゴシック (Zen Maru Gothic) にする (ui/src/styles/base.css)
+pub const BUNDLED_FONT_SETS: [&str; 3] = ["ゴシック(G)", "明朝(M)", "丸ゴシック(U)"];
+
 /// 明朝・UI Gothic の書体ファイルの候補 (パス, ttc 内の番号)。
 /// `fixed` = ＭＳ ゴシック 系 (等幅)、false = ＭＳ Ｐゴシック 系 (プロポーショナル)。set 0 (ゴシック) は空
 pub fn set_candidates(fixed: bool, set: u8) -> Vec<(PathBuf, u32)> {

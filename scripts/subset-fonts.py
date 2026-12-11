@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""画面に同梱する書体 (BIZ UDゴシック / BIZ UDPゴシック) を、使う字だけに絞って ui/src/fonts に woff2 で置く。
+"""画面に同梱する書体を、使う字だけに絞って ui/src/fonts に woff2 で置く。
+フォント設定のゴシック (BIZ UDゴシック / BIZ UDPゴシック)・明朝 (BIZ UD明朝 / BIZ UDP明朝)・丸ゴシック (Zen Maru Gothic)。
+明朝・丸ゴシックはその設定を選んだときだけブラウザが読み込む (styles/base.css の @font-face)。
 
 ブラウザによって使える書体が違い (Safari はダウンロードした書体を使わない)、twips の座標で置いた字がずれるため、
 どこでも同じ書体で描くよう同梱する。語句や画面の文言を変えたら、作り直す。
 
     pip install fonttools brotli
-    python3 scripts/subset-fonts.py <BIZ UD Gothic の ttf があるフォルダ>
+    python3 scripts/subset-fonts.py <下の ttf をまとめて置いたフォルダ>
 
-ttf は https://github.com/googlefonts/morisawa-biz-ud-gothic の fonts/ttf にある (SIL Open Font License 1.1)。
+ttf はどれも SIL Open Font License 1.1:
+    https://github.com/googlefonts/morisawa-biz-ud-gothic の fonts/ttf
+    https://github.com/googlefonts/morisawa-biz-ud-mincho の fonts/ttf
+    https://github.com/google/fonts の ofl/zenmarugothic
 """
 
 import sys
@@ -17,7 +22,18 @@ from fontTools import subset
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "ui" / "src" / "fonts"
-FONTS = ["BIZUDGothic-Regular", "BIZUDGothic-Bold", "BIZUDPGothic-Regular", "BIZUDPGothic-Bold"]
+FONTS = [
+    "BIZUDGothic-Regular",
+    "BIZUDGothic-Bold",
+    "BIZUDPGothic-Regular",
+    "BIZUDPGothic-Bold",
+    "BIZUDMincho-Regular",
+    "BIZUDMincho-Bold",
+    "BIZUDPMincho-Regular",
+    "BIZUDPMincho-Bold",
+    "ZenMaruGothic-Regular",
+    "ZenMaruGothic-Bold",
+]
 
 # 語句・画面の文言・メッセージがある所
 SOURCES = [

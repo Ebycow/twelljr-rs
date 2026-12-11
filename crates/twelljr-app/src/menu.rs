@@ -187,10 +187,11 @@ pub fn bar(c: &Core) -> Vec<Item> {
 
     let onoff = |id: &str, cur: bool, yes: &str, no: &str| vec![check(format!("{id}:1"), yes, true, cur), check(format!("{id}:0"), no, true, !cur)];
     let zooms: Vec<Item> = ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(s.zoom, z))).collect();
-    let fonts = twelljr_core::fonts::FONT_SETS
+    // 書体は画面に同梱しているので、どれも選べる
+    let fonts = twelljr_core::fonts::BUNDLED_FONT_SETS
         .iter()
         .enumerate()
-        .map(|(i, l)| check(format!("font:{i}"), *l, twelljr_core::fonts::available(i as u8), s.font_set == i as u8))
+        .map(|(i, l)| check(format!("font:{i}"), *l, true, s.font_set == i as u8))
         .collect();
     v.push(sub(
         "オプション(O)",
