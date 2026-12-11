@@ -42,7 +42,7 @@ impl From<MissSound> for String {
 }
 
 impl MissSound {
-    pub const ALL: [MissSound; 7] = [MissSound::Pi, MissSound::Os, MissSound::Dose, MissSound::Anki, MissSound::Mine, MissSound::Sushi, MissSound::Z];
+    pub const ALL: [MissSound; 7] = [MissSound::Os, MissSound::Pi, MissSound::Dose, MissSound::Anki, MissSound::Mine, MissSound::Sushi, MissSound::Z];
 
     /// メニューなどで使う id
     pub fn id(self) -> &'static str {
@@ -64,8 +64,8 @@ impl MissSound {
     /// メニューの表示
     pub fn label(self) -> &'static str {
         match self {
-            MissSound::Pi => "Default(D)",
             MissSound::Os => "OSの警告音(S)",
+            MissSound::Pi => "Default(D)",
             MissSound::Dose => "Dose(O)",
             MissSound::Anki => "Anki(A)",
             MissSound::Mine => "Mine(M)",
