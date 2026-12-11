@@ -243,7 +243,13 @@ pub fn bar(c: &Core) -> Vec<Item> {
             act("win:settings", "その他の設定..."),
         ],
     ));
-    v.push(sub("ヘルプ(H)", !busy, vec![act("readme", "ReadMe(R)"), act("win:about", "このソフトについて")]));
+    // Web 版には ReadMe.txt を置く場所がなく、開いても「見つかりません」になるだけなので出さない
+    let mut help = Vec::new();
+    if cfg!(not(target_arch = "wasm32")) {
+        help.push(act("readme", "ReadMe(R)"));
+    }
+    help.push(act("win:about", "このソフトについて"));
+    v.push(sub("ヘルプ(H)", !busy, help));
     v
 }
 
