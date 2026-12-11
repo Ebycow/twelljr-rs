@@ -521,12 +521,15 @@ fn settings(app: &mut App, ctx: &egui::Context) {
         changed |= ui.checkbox(&mut s.save_aborted, "中断した記録も日別練習履歴に保存する").changed();
         ui.horizontal(|ui| {
             changed |= ui.checkbox(&mut s.miss_beep, "ミスしたら音を出す").changed();
-            for k in MissSound::ALL {
-                if ui.radio_value(&mut s.miss_sound, k, k.label()).changed() {
-                    shell::beep(k);
-                    changed = true;
+            // 音の種類は多いので、横に並べず選ぶ欄にする。選ぶと一度鳴らす
+            egui::ComboBox::from_id_salt("miss_sound").selected_text(s.miss_sound.label()).show_ui(ui, |ui| {
+                for k in MissSound::ALL {
+                    if ui.selectable_value(&mut s.miss_sound, k, k.label()).clicked() {
+                        shell::beep(k);
+                        changed = true;
+                    }
                 }
-            }
+            });
         });
         changed |= ui.checkbox(&mut s.key_guide, "キーのガイドを表示").changed();
         changed |= ui.checkbox(&mut s.key_guide_miss_only, "ミスした文字だけキーガイドに表示する").changed();

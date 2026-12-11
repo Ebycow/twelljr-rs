@@ -17,10 +17,36 @@ pub enum MissSound {
     Bubu,
     /// 「ポロロン」(ファ・ソ・ドと上がる柔らかい和音)
     Chime,
+    /// 「ピピッ」(短い電子音を 2 回)
+    Pipi,
+    /// 「ピコッ」(8 ビットのゲーム風に音が上がる)
+    Piko,
+    /// 「ポン」(木琴のような丸い音)
+    Pon,
+    /// 「コツッ」(木魚のような乾いた音)
+    Kotsu,
+    /// 「ブッ」(短いブザー 1 回)
+    Bu,
+    /// 「チーン」(澄んだ鈴の音)
+    Chiin,
+    /// 「ドン」(低い太鼓)
+    Don,
 }
 
 impl MissSound {
-    pub const ALL: [MissSound; 4] = [MissSound::Os, MissSound::Pi, MissSound::Bubu, MissSound::Chime];
+    pub const ALL: [MissSound; 11] = [
+        MissSound::Os,
+        MissSound::Pi,
+        MissSound::Bubu,
+        MissSound::Chime,
+        MissSound::Pipi,
+        MissSound::Piko,
+        MissSound::Pon,
+        MissSound::Kotsu,
+        MissSound::Bu,
+        MissSound::Chiin,
+        MissSound::Don,
+    ];
 
     /// メニューなどで使う id
     pub fn id(self) -> &'static str {
@@ -29,6 +55,13 @@ impl MissSound {
             MissSound::Pi => "pi",
             MissSound::Bubu => "bubu",
             MissSound::Chime => "chime",
+            MissSound::Pipi => "pipi",
+            MissSound::Piko => "piko",
+            MissSound::Pon => "pon",
+            MissSound::Kotsu => "kotsu",
+            MissSound::Bu => "bu",
+            MissSound::Chiin => "chiin",
+            MissSound::Don => "don",
         }
     }
 
@@ -43,6 +76,13 @@ impl MissSound {
             MissSound::Pi => "ピッ(P)",
             MissSound::Bubu => "ブブー(B)",
             MissSound::Chime => "ポロロン(W)",
+            MissSound::Pipi => "ピピッ(I)",
+            MissSound::Piko => "ピコッ(K)",
+            MissSound::Pon => "ポン(O)",
+            MissSound::Kotsu => "コツッ(T)",
+            MissSound::Bu => "ブッ(U)",
+            MissSound::Chiin => "チーン(C)",
+            MissSound::Don => "ドン(D)",
         }
     }
 
@@ -63,6 +103,13 @@ impl MissSound {
             MissSound::Pi => pi(),
             MissSound::Bubu => bubu(),
             MissSound::Chime => chime(),
+            MissSound::Pipi => pipi(),
+            MissSound::Piko => piko(),
+            MissSound::Pon => pon(),
+            MissSound::Kotsu => kotsu(),
+            MissSound::Bu => bu(),
+            MissSound::Chiin => chiin(),
+            MissSound::Don => don(),
         };
         Some(wav(&s))
     }
@@ -84,29 +131,41 @@ fn pi() -> Vec<f32> {
     s
 }
 
-/// 「ブッ・ブー」: 低い矩形波 (奇数倍音を 4kHz まで足す) を短く 1 回、少し空けて長く 1 回
+/// 「ブッ・ブー」: 低いブザーを短く 1 回、少し空けて長く 1 回
 fn bubu() -> Vec<f32> {
-    const F: f32 = 100.0;
     let mut s = samples(0.34);
-    for (start, len) in [(0.0, 0.07), (0.11, 0.22)] {
-        let a = (start * RATE as f32) as usize;
-        let n = (len * RATE as f32) as usize;
-        for i in 0..n {
-            let t = i as f32 / RATE as f32;
-            // 立ち上がり 5ms・切れ際 20ms で、ぷつっという音を消す
-            let env = (t / 0.005).min(1.0) * ((len - t) / 0.02).clamp(0.0, 1.0);
-            let mut v = 0.0;
-            let mut k = 1.0;
-            while F * k < 4000.0 {
-                // わずかにずらした 2 本を重ねて、ブザーらしいざらつきを出す
-                v += ((TAU * F * k * t).sin() + (TAU * F * 1.012 * k * t).sin()) / k;
-                k += 2.0;
-            }
-            s[a + i] += v * env;
-        }
-    }
+    buzz(&mut s, 0.0, 0.07);
+    buzz(&mut s, 0.11, 0.22);
     normalize(&mut s, 0.2);
     s
+}
+
+/// 「ブッ」: 「ブブー」のブザーを短く 1 回
+fn bu() -> Vec<f32> {
+    let mut s = samples(0.12);
+    buzz(&mut s, 0.0, 0.12);
+    normalize(&mut s, 0.2);
+    s
+}
+
+/// ブザー: 100Hz の矩形波 (奇数倍音を 4kHz まで足す) を start 秒から len 秒
+fn buzz(s: &mut [f32], start: f32, len: f32) {
+    const F: f32 = 100.0;
+    let a = (start * RATE as f32) as usize;
+    let n = ((len * RATE as f32) as usize).min(s.len() - a);
+    for i in 0..n {
+        let t = i as f32 / RATE as f32;
+        // 立ち上がり 5ms・切れ際 20ms で、ぷつっという音を消す
+        let env = (t / 0.005).min(1.0) * ((len - t) / 0.02).clamp(0.0, 1.0);
+        let mut v = 0.0;
+        let mut k = 1.0;
+        while F * k < 4000.0 {
+            // わずかにずらした 2 本を重ねて、ブザーらしいざらつきを出す
+            v += ((TAU * F * k * t).sin() + (TAU * F * 1.012 * k * t).sin()) / k;
+            k += 2.0;
+        }
+        s[a + i] += v * env;
+    }
 }
 
 /// 「ポロロン」: ファ (左寄りの柔らかい音)・ソ・ド (いちばん大きい) を 70ms ほどずつずらして鳴らし、
@@ -129,14 +188,120 @@ fn chime() -> Vec<f32> {
             s[i] += s[i - d] * gain;
         }
     }
-    // 最後の 0.3 秒で消しきる
+    fade_out(&mut s, 0.3);
+    normalize(&mut s, 0.25);
+    s
+}
+
+/// 「ピピッ」: 1320Hz のサイン波を 55ms ずつ、35ms 空けて 2 回
+fn pipi() -> Vec<f32> {
+    let mut s = samples(0.145);
+    for start in [0.0, 0.09] {
+        let a = (start * RATE as f32) as usize;
+        let n = (0.055 * RATE as f32) as usize;
+        for i in 0..n {
+            let t = i as f32 / RATE as f32;
+            let env = (t / 0.002).min(1.0) * ((0.055 - t) / 0.01).clamp(0.0, 1.0);
+            s[a + i] = (TAU * 1320.0 * t).sin() * env;
+        }
+    }
+    normalize(&mut s, 0.13);
+    s
+}
+
+/// 「ピコッ」: 8 ビット風の矩形波 (奇数倍音を 8kHz まで)。シ (988Hz) を 35ms、ミ (1319Hz) に上げて消す
+fn piko() -> Vec<f32> {
+    let mut s = samples(0.11);
+    let mut phase = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let f = if t < 0.035 { 987.77 } else { 1318.51 };
+        phase += f / RATE as f32;
+        let mut x = 0.0;
+        let mut k = 1.0;
+        while f * k < 8000.0 {
+            x += (TAU * k * phase).sin() / k;
+            k += 2.0;
+        }
+        let env = (t / 0.002).min(1.0) * if t < 0.035 { 1.0 } else { (-(t - 0.035) / 0.03).exp() };
+        *v = x * env;
+    }
+    normalize(&mut s, 0.1);
+    s
+}
+
+/// 「ポン」: 木琴のような音。ミ (659Hz) と、すぐ消える 3.9 倍の倍音
+fn pon() -> Vec<f32> {
+    let mut s = samples(0.4);
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let attack = (t / 0.003).min(1.0);
+        *v = attack * ((TAU * 659.25 * t).sin() * (-t / 0.09).exp() + 0.3 * (TAU * 659.25 * 3.9 * t).sin() * (-t / 0.02).exp());
+    }
+    normalize(&mut s, 0.28);
+    s
+}
+
+/// 「コツッ」: 木魚のような音。高さの違うすぐ消える音 2 つと、頭の短い雑音
+fn kotsu() -> Vec<f32> {
+    let mut s = samples(0.12);
+    let mut seed = 0x2545_f491u32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        // 擬似乱数 (xorshift) の雑音を 3ms だけ
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        let noise = (seed as f32 / u32::MAX as f32 * 2.0 - 1.0) * (-t / 0.001).exp() * 0.5;
+        let body = (TAU * 820.0 * t).sin() * (-t / 0.025).exp() + 0.5 * (TAU * 1960.0 * t).sin() * (-t / 0.012).exp();
+        *v = (t / 0.0005).min(1.0) * body + noise;
+    }
+    normalize(&mut s, 0.3);
+    s
+}
+
+/// 「チーン」: 鈴の音。ド (1047Hz) に倍音でない上の音 (2.76 倍・5.4 倍) を足し、
+/// 1Hz ずらした音を重ねてゆらす
+fn chiin() -> Vec<f32> {
+    // (周波数の倍率, 大きさ, 消える速さ 秒)
+    const PARTIALS: [(f32, f32, f32); 3] = [(1.0, 1.0, 0.5), (2.76, 0.35, 0.2), (5.4, 0.15, 0.08)];
+    let mut s = samples(1.2);
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let mut x = 0.0;
+        for (r, amp, tau) in PARTIALS {
+            let f = 1046.5 * r;
+            x += amp * (-t / tau).exp() * ((TAU * f * t).sin() + 0.6 * (TAU * (f + 1.0) * t).sin());
+        }
+        *v = (t / 0.002).min(1.0) * x;
+    }
+    fade_out(&mut s, 0.2);
+    normalize(&mut s, 0.22);
+    s
+}
+
+/// 「ドン」: 低い太鼓。180Hz から 60Hz へ下がるサイン波
+fn don() -> Vec<f32> {
+    let mut s = samples(0.3);
+    let mut phase = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let f = 60.0 + 120.0 * (-t / 0.03).exp();
+        phase += f / RATE as f32;
+        *v = (t / 0.002).min(1.0) * (TAU * phase).sin() * (-t / 0.07).exp();
+    }
+    fade_out(&mut s, 0.05);
+    normalize(&mut s, 0.45);
+    s
+}
+
+/// 最後の sec 秒で消しきる
+fn fade_out(s: &mut [f32], sec: f32) {
     let n = s.len();
-    let fade = (0.3 * RATE as f32) as usize;
+    let fade = ((sec * RATE as f32) as usize).min(n);
     for (j, v) in s[n - fade..].iter_mut().enumerate() {
         *v *= 1.0 - j as f32 / fade as f32;
     }
-    normalize(&mut s, 0.25);
-    s
 }
 
 fn normalize(s: &mut [f32], peak: f32) {
@@ -187,7 +352,18 @@ mod tests {
     #[test]
     fn wav_has_header_and_quiet_peaks() {
         assert!(MissSound::Os.wav().is_none());
-        for (k, sec, peak) in [(MissSound::Pi, 0.12, 0.15), (MissSound::Bubu, 0.34, 0.2), (MissSound::Chime, 1.4, 0.25)] {
+        for (k, sec, peak) in [
+            (MissSound::Pi, 0.12, 0.15),
+            (MissSound::Bubu, 0.34, 0.2),
+            (MissSound::Chime, 1.4, 0.25),
+            (MissSound::Pipi, 0.145, 0.13),
+            (MissSound::Piko, 0.11, 0.1),
+            (MissSound::Pon, 0.4, 0.28),
+            (MissSound::Kotsu, 0.12, 0.3),
+            (MissSound::Bu, 0.12, 0.2),
+            (MissSound::Chiin, 1.2, 0.22),
+            (MissSound::Don, 0.3, 0.45),
+        ] {
             let w = k.wav().unwrap();
             assert_eq!(&w[..4], b"RIFF");
             assert_eq!(&w[8..16], b"WAVEfmt ");

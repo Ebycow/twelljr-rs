@@ -154,7 +154,7 @@
   - [x] クロスプラットフォーム（macOS / Windows / Linux）で低遅延に鳴らせるビープ音再生手段を導入する（`shell::beep`: macOS は `NSBeep`、Windows は `MessageBeep(MB_OK)`、Linux は `canberra-gtk-play -i bell`・なければ BEL。追加クレートなし）
   - [x] オプションメニュー「ミスの音設定」→「音を出す」「音を出さない」を追加し、`settings.miss_beep` と接続する
   - [x] ミス打鍵時（BackSpace 待ち中の誤打鍵含む）に `miss_beep` が有効なら音を鳴らす（苦手語句練習 `frmNigate` のミス・BackSpace 待ち中の誤打鍵も同じ。ミス制限を超えて中断する打鍵でも鳴る＝原版どおり）
-  - [x] (移植版で追加) 音の種類を選べるようにする（`settings.miss_sound`: OSの警告音・ピッ・ブブー・ポロロン。OS の警告音以外は `sound.rs` で WAV を作り、macOS は `NSSound`、Windows は `PlaySound`、Linux は `paplay` / `aplay`、Web 版は `<audio>` で鳴らす。Web 版に OS の警告音はなく「ピッ」で鳴らす。メニューで選ぶと一度鳴らす）
+  - [x] (移植版で追加) 音の種類を選べるようにする（`settings.miss_sound`: OSの警告音・ピッ・ブブー・ポロロン・ピピッ・ピコッ・ポン・コツッ・ブッ・チーン・ドン。OS の警告音以外は `sound.rs` で WAV を作り、macOS は `NSSound`、Windows は `PlaySound`、Linux は `paplay` / `aplay`、Web 版は Web Audio で鳴らす。Web 版に OS の警告音はなく「ピッ」で鳴らす。メニューで選ぶと一度鳴らす）
 
 ### [B-07] フォント設定（ゴシック / 明朝 / UI Gothic 切替） (`mnuFont`)
 - 元解析: `../analysis/forms/forms.txt` (`mnuFont`, `mnuFontA(0..2)`), `../analysis/pseudo.txt` (L996-1035, L8363-8396)

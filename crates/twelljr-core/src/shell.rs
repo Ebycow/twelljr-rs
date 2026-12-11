@@ -94,9 +94,12 @@ mod native {
 
     /// 音ごとの WAV。一度だけ作る (Windows の PlaySound は鳴っている間このメモリを読む)
     fn wav(k: MissSound) -> &'static [u8] {
-        static CACHE: [OnceLock<Vec<u8>>; 4] = [const { OnceLock::new() }; 4];
-        let i = MissSound::ALL.iter().position(|&x| x == k).unwrap_or(0);
-        CACHE[i].get_or_init(|| k.wav().unwrap_or_default())
+        static CACHE: [OnceLock<Vec<u8>>; MissSound::ALL.len()] = [const { OnceLock::new() }; MissSound::ALL.len()];
+        CACHE[index(k)].get_or_init(|| k.wav().unwrap_or_default())
+    }
+
+    fn index(k: MissSound) -> usize {
+        MissSound::ALL.iter().position(|&x| x == k).unwrap_or(0)
     }
 
     /// macOS: NSSound で鳴らす。鳴らしている NSSound は次に鳴らすまで持っておく
@@ -167,8 +170,10 @@ mod native {
     #[cfg(all(unix, not(target_os = "macos")))]
     pub fn play(k: MissSound) {
         use std::process::{Command, Stdio};
+        /// 起動してから書いたか (前の版が書いた古い音が残っていることがあるので、起動ごとに一度書き直す)
+        static WRITTEN: [OnceLock<bool>; MissSound::ALL.len()] = [const { OnceLock::new() }; MissSound::ALL.len()];
         let path = std::env::temp_dir().join(format!("twelljr-miss-{}.wav", k.id()));
-        if !path.exists() && std::fs::write(&path, wav(k)).is_err() {
+        if !*WRITTEN[index(k)].get_or_init(|| std::fs::write(&path, wav(k)).is_ok()) {
             return super::os_beep();
         }
         std::thread::spawn(move || {
@@ -192,7 +197,7 @@ mod native {
         #[test]
         #[ignore]
         fn play_each() {
-            for k in [MissSound::Pi, MissSound::Bubu, MissSound::Chime] {
+            for k in MissSound::ALL.into_iter().filter(|&k| k != MissSound::Os) {
                 println!("{k:?}");
                 play(k);
                 std::thread::sleep(std::time::Duration::from_millis(1600));
