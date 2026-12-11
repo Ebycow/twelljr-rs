@@ -1,10 +1,50 @@
-// スキンとフォント設定を <html> のクラスにする。色・枠・書体は styles/ の CSS 変数で決まる
+// スキン (部品の形)・配色・ページの背景・フォント設定を <html> に当てる。
+// 形とフォントはクラス (styles/ の CSS)、配色と背景は CSS 変数 (skins/ で作る)
 
+import { useEffect, useState } from "preact/hooks";
 import type { Skin } from "./api";
+import { findBackdrop } from "./skins/backdrops";
+import { findPalette, paletteVars } from "./skins/palettes";
 
-export function applyLook(skin: Skin, fontSet: number) {
-  const c = document.documentElement.classList;
-  c.toggle("skin-modern", skin === "Modern");
-  c.toggle("skin-classic", skin === "Classic");
-  for (const i of [0, 1, 2]) c.toggle(`font-set-${i}`, i === fontSet);
+export interface LookArgs {
+  skin: Skin;
+  fontSet: number;
+  palette?: string;
+  pageBg?: string;
+}
+
+const SKINS: Skin[] = ["Modern", "Classic", "Flat", "Pop"];
+let last = "";
+let version = 0;
+const subs = new Set<(v: number) => void>();
+
+export function applyLook(look: LookArgs) {
+  const key = JSON.stringify([look.skin, look.fontSet, look.palette ?? "", look.pageBg ?? ""]);
+  if (key === last) return;
+  last = key;
+  const root = document.documentElement;
+  const c = root.classList;
+  // フラット・ポップはモダンの上に重ねる (skin-modern も付ける)
+  for (const s of SKINS) c.toggle(`skin-${s.toLowerCase()}`, s === look.skin || (s === "Modern" && look.skin !== "Classic"));
+  for (const i of [0, 1, 2]) c.toggle(`font-set-${i}`, i === look.fontSet);
+  const vars = paletteVars(findPalette(look.palette ?? "", look.skin));
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  root.style.colorScheme = vars["--scheme"];
+  // ページの背景 (Web 版だけ見える)。配色に合わせるときは配色のページの色
+  const b = findBackdrop(look.pageBg ?? "");
+  root.style.setProperty("--page-bg", b ? b.bg : vars["--page"]);
+  root.style.setProperty("--page-size", b?.size ?? "auto");
+  root.style.setProperty("--page-note", b ? (b.dark ? "rgb(255 255 255 / 85%)" : "#333333") : vars["--page-ink"]);
+  version++;
+  for (const f of subs) f(version);
+}
+
+/** 配色が変わるたびに変わる数 (canvas に描く画面が描き直すのに使う) */
+export function useLookVersion(): number {
+  const [v, set] = useState(version);
+  useEffect(() => {
+    subs.add(set);
+    return () => void subs.delete(set);
+  }, []);
+  return v;
 }

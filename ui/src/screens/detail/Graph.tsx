@@ -8,6 +8,8 @@ import { box, LEN, tw } from "../../main/logic";
 import { Frame, level, levelClass, localXY, Num } from "../common";
 import { avg, avgSpeed, avgTime, inst, instTime, range } from "./calc";
 import type { ReplayAt } from "./Detail";
+import { useLookVersion } from "../../look";
+import { bg, cssVar, fg, resolve } from "../../skins/ink";
 
 /** Picture2 の中 (枠の内側) の左上: 枠 (215, 300 twips) から 2px 内側 */
 const IN_L = 215 / 15 + 2;
@@ -50,6 +52,7 @@ export function Graph(props: { v: DetailView; d: DetailData; at: ReplayAt; f7: n
   const canvas = useRef<HTMLCanvasElement>(null);
   const upto = at ? at.n : LEN;
   const shownCursor = at ? null : cursor;
+  const look = useLookVersion();
 
   useEffect(() => {
     const cv = canvas.current;
@@ -74,12 +77,18 @@ export function Graph(props: { v: DetailView; d: DetailData; at: ReplayAt; f7: n
       g.fillStyle = c;
       g.fillRect(x - 0.5, a, 1, Math.max(b - a, 1));
     };
-    dots(10, 10, "#808080");
-    dots(100, 10, "#808080");
-    dots(yv(avgSpeed(d)), 19, "#c0c0c0");
+    // 色は配色の変数から (canvas は CSS の変数を読めない)
+    const mute = cssVar("--mute") || "#808080";
+    const red = cssVar("--c-red") || "#ff0000";
+    const avgLine = cssVar("--typed-kana") || "#c0c0c0";
+    // 種目の色は暗い配色では文字の色に寄せる
+    const mode = resolve(fg(v.modeColor));
+    dots(10, 10, mute);
+    dots(100, 10, mute);
+    dots(yv(avgSpeed(d)), 19, avgLine);
     for (let i = 19; i < LEN - 1 && i + 1 < upto; i++) {
-      vrun(xi(i), yv(inst(d, i)), yv(inst(d, i + 1)), "#ff0000");
-      vrun(xi(i), yv(avg(d, i)), yv(avg(d, i + 1)), v.modeColor);
+      vrun(xi(i), yv(inst(d, i)), yv(inst(d, i + 1)), red);
+      vrun(xi(i), yv(avg(d, i)), yv(avg(d, i + 1)), mode);
     }
     // F7: 予想ペースの線
     if (!at && f7 > 0) {
@@ -90,10 +99,10 @@ export function Graph(props: { v: DetailView; d: DetailData; at: ReplayAt; f7: n
     }
     // カーソル (Line10): ミスした文字なら薄い赤
     if (shownCursor != null) {
-      g.fillStyle = d.loss[shownCursor] > 0 ? "#ffc0c0" : "#c0c0ff";
+      g.fillStyle = resolve(bg(d.loss[shownCursor] > 0 ? "#ffc0c0" : "#c0c0ff"));
       g.fillRect(xi(shownCursor) - 0.5, 11, 1, 89.33);
     }
-  }, [d, upto, at == null, f7, shownCursor, v.modeColor]);
+  }, [d, upto, at == null, f7, shownCursor, v.modeColor, look]);
 
   // マウスの位置でカーソル (proc_517E14)。行の切れ目 (50 打ごとの 2px) と上下の外は外す
   const onMove = (e: MouseEvent) => {

@@ -53,6 +53,15 @@
   /* メニュー・ダイアログの枠などはフォント設定に関係なく OS の書体 */
   --ui-font: "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "MS UI Gothic", "Noto Sans CJK JP", system-ui, sans-serif;
 }
+/* 色は配色 (skins/palettes.ts) が <html> に変数で入れる。ここは入れる前の既定 (モダンと同じ) だけ */
+:root {
+  --face: #f2f3f5;
+  --paper: #fff;
+  --ink: #000;
+  --line: #d0d4da;
+  --accent: #3b6fd8;
+  --radius: 2px;
+}
 /* フォント設定 1: 明朝 */
 :root.font-set-1 {
   --gothic: "ＭＳ 明朝", "MS Mincho", "Hiragino Mincho ProN", "IPAMincho", "Noto Serif CJK JP", serif;
@@ -74,7 +83,7 @@ body {
   margin: 0;
   padding: 0;
   background: var(--face);
-  color: #000;
+  color: var(--ink);
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -108,13 +117,13 @@ body {
   color: var(--red);
 }
 .navy {
-  color: #000040;
+  color: var(--frame-cap);
 }
 .label-dim {
-  color: #404040;
+  color: var(--ink-2);
 }
 .version {
-  color: #808080;
+  color: var(--mute);
 }
 
 /* 画面: 子はすべて twips の座標で絶対配置する。
@@ -148,7 +157,7 @@ body {
   justify-content: flex-end;
 }
 .sunken.white {
-  background: #fff;
+  background: var(--paper);
 }
 .sunken.face {
   background: var(--face);
@@ -212,7 +221,7 @@ body {
   border-radius: var(--radius);
 }
 .kana-card {
-  background: #fff;
+  background: var(--paper);
 }
 .kana-rule {
   background: var(--kana-rule);
@@ -230,13 +239,13 @@ body {
 .btn {
   font-family: var(--ui-font);
   font-size: 12px;
-  color: #000;
+  color: var(--ink);
   padding: 0;
   margin: 0;
   outline: none;
 }
 .btn:disabled {
-  color: #a0a0a0;
+  color: var(--dim);
 }
 .btn.ready {
   font-family: var(--gothic);
@@ -257,7 +266,7 @@ body {
   background: var(--red);
 }
 .compact-ind .ind {
-  border: 1px solid #808080;
+  border: 1px solid var(--mute);
   border-radius: 0;
   background: var(--face);
 }
@@ -273,14 +282,14 @@ body {
 
 /* コンパクトモード */
 .band {
-  background: #fff;
+  background: var(--paper);
 }
 .lap-square {
-  background: #fff;
-  border: 1px solid #808080;
+  background: var(--paper);
+  border: 1px solid var(--mute);
 }
 .lap-square.on {
-  background: #000;
+  background: var(--ink);
 }
 
 /* ダイアログ (画面の中に重ねる) */
@@ -342,7 +351,7 @@ body {
   height: 23px;
 }
 .keikoku {
-  color: #c00000;
+  color: var(--c-red2);
 }
 .msg-bar {
   position: absolute;
@@ -362,15 +371,15 @@ body {
 }
 .memo-help {
   line-height: 1.35;
-  color: #000040;
+  color: var(--frame-cap);
 }
 .memo-help.warn {
-  color: #c00000;
+  color: var(--c-red2);
 }
 input.memo {
   padding: 1px 3px;
-  background: #fff;
-  color: #000;
+  background: var(--paper);
+  color: var(--ink);
   outline: none;
   user-select: text;
   -webkit-user-select: text;
@@ -378,7 +387,7 @@ input.memo {
 }
 input.memo:disabled {
   background: var(--face);
-  color: #808080;
+  color: var(--mute);
 }
 .group {
   position: absolute;
@@ -406,10 +415,10 @@ input.memo:disabled {
   position: static;
 }
 .r2-rank {
-  color: #0000c0;
+  color: var(--blue-word);
 }
 .r2-miss {
-  color: #ff0000;
+  color: var(--c-red);
 }
 .r2-level {
   padding: 0 3px;
@@ -442,7 +451,7 @@ input.memo:disabled {
   margin: 0;
 }
 .dim {
-  color: #666;
+  color: var(--mute);
 }
 .placeholder .btn,
 .already .btn {

@@ -6,6 +6,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { api } from "../api";
 import { box, tw } from "../main/logic";
 import { closeWindow, fontClass, Text, TipLayer, useFit, useScreen, useShrink } from "./common";
+import { bg, fg } from "../skins/ink";
 
 type Font = "gothic" | "pgothic";
 type Hi = "red" | "blue" | null;
@@ -68,7 +69,7 @@ function Flat(props: { l: number; t: number; w: number; cls?: string; c?: string
   const align = props.align ?? "right";
   return (
     <div class="flat clip" style={box(props.l, props.t, props.w, 210)}>
-      <span class={`${props.cls ?? "pg"} ${align} fit`} style={{ color: props.c, justifyContent: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start", whiteSpace: "pre" }}>
+      <span class={`${props.cls ?? "pg"} ${align} fit`} style={{ color: fg(props.c), justifyContent: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start", whiteSpace: "pre" }}>
         <span>{props.v ?? ""}</span>
       </span>
     </div>
@@ -176,7 +177,7 @@ export function Heavy() {
             データ取得
           </button>
           {Array.from({ length: 21 }, (_, i) => (
-            <div class="heavy-bar" style={{ ...box(1800 + 120 * i, 5100, 105, 255), background: fetched ? "#0000c0" : "#fff" }} />
+            <div class="heavy-bar" style={{ ...box(1800 + 120 * i, 5100, 105, 255), background: fetched ? fg("#0000c0") : bg("#fff") }} />
           ))}
           <Text l={4920} t={5130} pt={9}>
             打切り

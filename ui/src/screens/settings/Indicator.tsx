@@ -12,9 +12,9 @@ interface IndicatorView {
 }
 
 const RANGE = "0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。";
-const BLUE = "#0000ff";
-const YELLOW = "#ffff00";
-const RED = "#ff0000";
+const BLUE = "var(--ahead)";
+const YELLOW = "var(--behind)";
+const RED = "var(--red)";
 
 export function Indicator() {
   const s = useScreen<IndicatorView>();

@@ -10,7 +10,7 @@ const listen = <T>(event: string, f: (payload: T) => void) => backend.listen<T>(
 
 export type Mode = "Kihon" | "Katakana" | "Kanji" | "Kotowaza";
 export type Phase = "idle" | "countdown" | "running" | "done";
-export type Skin = "Modern" | "Classic";
+export type Skin = "Modern" | "Classic" | "Flat" | "Pop";
 /** ＭＳ ゴシック (等幅) か ＭＳ Ｐゴシック (プロポーショナル) か */
 export type Font = "gothic" | "pgothic";
 
@@ -64,6 +64,9 @@ export interface MainView {
   compact: boolean;
   zoom: number;
   skin: Skin;
+  /** 配色・Web 版のページの背景 (skins/ の id) */
+  palette: string;
+  pageBg: string;
   fontSet: number;
   keyGuide: boolean;
   keyGuideMissOnly: boolean;
@@ -118,6 +121,8 @@ export const api = {
 /** どの別窓にも共通の見た目 */
 export interface Look {
   skin: Skin;
+  palette: string;
+  pageBg: string;
   fontSet: number;
   zoom: number;
 }

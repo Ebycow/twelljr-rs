@@ -1,0 +1,126 @@
+/* ポップ: 太い枠・大きな角丸・ずらした影。モダンの上に重ねる (html に skin-modern も付く) */
+
+:root.skin-pop {
+  --radius: 6px;
+  --pop-line: color-mix(in srgb, var(--ink) 85%, var(--accent));
+}
+
+.skin-pop .sunken,
+.skin-pop .flat,
+.skin-pop .heavy-bar {
+  border: 1.5px solid var(--pop-line);
+  border-radius: var(--radius);
+}
+.skin-pop .etched {
+  border-top: 2px solid var(--pop-line);
+}
+.skin-pop .kana-card {
+  border: 2px solid var(--pop-line);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--accent);
+}
+.skin-pop .mode-face {
+  border-radius: 10px;
+}
+.skin-pop .btn {
+  background: var(--btn-face);
+  border: 2px solid var(--pop-line);
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 var(--pop-line);
+}
+.skin-pop .btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--btn-face));
+}
+.skin-pop .btn:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.skin-pop .btn:disabled {
+  box-shadow: none;
+  border-color: var(--dim);
+}
+.skin-pop .btn.default {
+  border: 2px solid var(--pop-line);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.skin-pop .screen > .ind {
+  border: 1.5px solid var(--pop-line);
+  border-radius: 4px;
+}
+.skin-pop .screen > .ind.lit {
+  border: 1.5px solid var(--pop-line);
+}
+.skin-pop .dlg {
+  border: 2px solid var(--pop-line);
+  border-radius: 14px;
+  box-shadow: 5px 5px 0 var(--pop-line);
+}
+.skin-pop .dlg-title {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-bottom: 2px solid var(--pop-line);
+  font-weight: 700;
+}
+.skin-pop .dlg.rank2 {
+  border-width: 0 0 2px;
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--pop-line);
+}
+.skin-pop .group {
+  border: 2px solid var(--pop-line);
+  border-radius: 10px;
+}
+.skin-pop .frame-line {
+  border: 2px solid var(--pop-line);
+  border-radius: 10px;
+}
+.skin-pop .wline,
+.skin-pop .gline,
+.skin-pop .bline {
+  background: var(--pop-line);
+}
+.skin-pop .screen .tb,
+.skin-pop input.memo {
+  border: 2px solid var(--pop-line);
+  border-radius: 6px;
+}
+.skin-pop .screen .tb:focus,
+.skin-pop input.memo:focus {
+  border-color: var(--accent);
+}
+.skin-pop .screen .tip {
+  border: 2px solid var(--pop-line);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 var(--pop-line);
+}
+
+/* Web 版の窓とメニュー */
+.skin-pop .web-window {
+  border: 3px solid var(--pop-line);
+  border-radius: 16px;
+  box-shadow: 8px 8px 0 var(--pop-line);
+}
+/* 窓の角を丸める。メニューが窓の外へ出るので overflow は切らず、端の子の角を丸める */
+.skin-pop .web-window > :first-child {
+  border-top-left-radius: 13px;
+  border-top-right-radius: 13px;
+}
+.skin-pop .web-window > :last-child {
+  border-bottom-left-radius: 13px;
+  border-bottom-right-radius: 13px;
+  overflow: hidden;
+}
+.skin-pop .wm-bar {
+  border-bottom: 2px solid var(--pop-line);
+  font-weight: 700;
+}
+.skin-pop .wm-list {
+  border: 2px solid var(--pop-line);
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 var(--pop-line);
+  padding: 5px 0;
+}
+.skin-pop .web-keyguide {
+  border-top: 2px solid var(--pop-line);
+}

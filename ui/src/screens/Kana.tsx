@@ -5,6 +5,7 @@
 import { useState } from "preact/hooks";
 import { box, tw } from "../main/logic";
 import { closeWindow, Frame, Text, TipLayer, useCloseKeys, useFit, useScreen, vbFixed, WLine } from "./common";
+import { bg, fg } from "../skins/ink";
 
 /** [通常タイム, ミスロス, サンプル数] */
 type Cell = [number, number, number];
@@ -46,9 +47,9 @@ function Item(props: { lx: number; lw?: number; tx: number; gx: number; y: numbe
       </Text>
       {/* Shape (BorderStyle 1・BackStyle 1)。幅 0 でも枠の 1px は残る */}
       {props.width / 15 < 2 ? (
-        <div style={{ ...box(props.gx, props.y + 15, 15, 135), background: ink }} />
+        <div style={{ ...box(props.gx, props.y + 15, 15, 135), background: fg(ink) }} />
       ) : (
-        <div style={{ ...box(props.gx, props.y + 15, props.width, 135), background: props.bg, border: `1px solid ${ink}` }} />
+        <div style={{ ...box(props.gx, props.y + 15, props.width, 135), background: bg(props.bg), border: `1px solid ${fg(ink)}` }} />
       )}
     </>
   );

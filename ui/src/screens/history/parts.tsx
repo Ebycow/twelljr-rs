@@ -3,13 +3,14 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { box } from "../../main/logic";
+import { bg, fg } from "../../skins/ink";
 
 /** BorderStyle = 1 のラベル (凹んだ枠) と、その中の文字。文字は枠で切る */
 export function Boxed(props: { l: number; t: number; w: number; h: number; bg?: string; cls?: string; pt: number; c?: string; align?: "left" | "right" | "center"; children?: ComponentChildren }) {
   const align = props.align ?? "right";
   return (
-    <div class="sunken clip" style={{ ...box(props.l, props.t, props.w, props.h), background: props.bg ?? "#fff" }}>
-      <span class={`${props.cls ?? "pg"} ${align}`} style={{ fontSize: `${props.pt}pt`, color: props.c, inset: "1px 2px 0 1px", justifyContent: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start" }}>
+    <div class="sunken clip" style={{ ...box(props.l, props.t, props.w, props.h), background: bg(props.bg ?? "#fff") }}>
+      <span class={`${props.cls ?? "pg"} ${align}`} style={{ fontSize: `${props.pt}pt`, color: fg(props.c), inset: "1px 2px 0 1px", justifyContent: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start" }}>
         {props.children}
       </span>
     </div>
@@ -19,11 +20,11 @@ export function Boxed(props: { l: number; t: number; w: number; h: number; bg?: 
 /** Style = 1 (グラフィック) の CommandButton。絵 ('#' が点) は 32×32 をボタンの中央に置く (11 行目から) */
 export function PicButton(props: { l: number; t: number; w: number; h: number; pic: string[]; enabled: boolean; tip: string; onClick: () => void }) {
   const dots = (dx: number, fill: string) =>
-    props.pic.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "#" ? [<rect x={x + dx} y={11 + y + dx} width={1} height={1} fill={fill} />] : [])));
+    props.pic.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "#" ? [<rect x={x + dx} y={11 + y + dx} width={1} height={1} style={{ fill }} />] : [])));
   return (
     <button class="btn pic-btn" style={box(props.l, props.t, props.w, props.h)} tabIndex={-1} disabled={!props.enabled} data-tip={props.tip} onClick={props.onClick}>
       <svg width={32} height={32} viewBox="0 0 32 32" shape-rendering="crispEdges">
-        {props.enabled ? dots(0, "#000") : [...dots(1, "#fff"), ...dots(0, "#a0a0a0")]}
+        {props.enabled ? dots(0, "var(--ink)") : [...dots(1, "var(--bevel-hi)"), ...dots(0, "var(--dim)")]}
       </svg>
     </button>
   );

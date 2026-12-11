@@ -1,58 +1,44 @@
-/* クラシック: 元ソフトどおりの 3D 枠と原色 */
+/* クラシック: 元ソフトどおりの 3D 枠。色は配色の変数 (配色「クラシック」で元ソフトの色になる) */
 
 :root.skin-classic {
-  --face: #f0f0f0;
-  --line: #a0a0a0;
-  --btn-line: #696969;
-  --accent: #3399ff;
   --radius: 0px;
-  --red: #ff0000;
-  --ahead: #0000ff;
-  --behind: #ffff0f;
-  --typed-kana: #c0c0c0;
-  --typed-romaji: #808080;
-  --unreach: #808080;
-  --blue-word: #0000c0;
-  --ink-text: #000;
-  --kana-rule: #e8e8e8;
-  --cur-line: #000;
 }
 
 /* BorderStyle=1 の凹み枠 */
 .skin-classic .sunken {
   border: 1px solid;
-  border-color: #a0a0a0 #fff #fff #a0a0a0;
-  box-shadow: inset 1px 1px 0 #696969;
+  border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+  box-shadow: inset 1px 1px 0 var(--bevel-dk);
 }
 /* 2 本線の彫り込み */
 .skin-classic .etched {
-  border-top: 1px solid #a0a0a0;
-  border-bottom: 1px solid #fff;
+  border-top: 1px solid var(--bevel-lo);
+  border-bottom: 1px solid var(--bevel-hi);
   height: 2px !important;
 }
 /* かな欄は上下の黒線 (Line) */
 .skin-classic .kana-card {
-  border-top: 1px solid #000;
-  border-bottom: 1px solid #000;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
 }
 .skin-classic .btn {
-  background: var(--face);
+  background: var(--btn-face);
   border: 1px solid;
-  border-color: #fff #696969 #696969 #fff;
-  box-shadow: inset -1px -1px 0 #a0a0a0;
+  border-color: var(--bevel-hi) var(--bevel-dk) var(--bevel-dk) var(--bevel-hi);
+  box-shadow: inset -1px -1px 0 var(--bevel-lo);
   border-radius: 0;
 }
 .skin-classic .btn:not(:disabled):active {
-  border-color: #696969 #fff #fff #696969;
-  box-shadow: inset 1px 1px 0 #a0a0a0;
+  border-color: var(--bevel-dk) var(--bevel-hi) var(--bevel-hi) var(--bevel-dk);
+  box-shadow: inset 1px 1px 0 var(--bevel-lo);
 }
 .skin-classic .btn.default {
-  outline: 1px solid #000;
+  outline: 1px solid var(--ink);
   outline-offset: -1px;
 }
 .skin-classic .screen > .ind {
   background: var(--face);
-  border: 1px solid #6e6e6e;
+  border: 1px solid var(--kb-line);
 }
 .skin-classic .screen > .ind.ahead {
   background: var(--ahead);
@@ -65,19 +51,19 @@
 }
 .skin-classic .dlg {
   border: 1px solid;
-  border-color: #fff #404040 #404040 #fff;
+  border-color: var(--bevel-hi) var(--bevel-xd) var(--bevel-xd) var(--bevel-hi);
   box-shadow: 1px 1px 0 #000;
 }
 .skin-classic .dlg-title {
-  background: linear-gradient(90deg, #0a246a, #a6caf0);
-  color: #fff;
+  background: linear-gradient(90deg, var(--bar-1), var(--bar-2));
+  color: var(--bar-ink);
   font-weight: 700;
 }
 .skin-classic .group {
-  border: 2px groove #f0f0f0;
+  border: 2px groove var(--face);
 }
 .skin-classic input.memo {
   border: 1px solid;
-  border-color: #a0a0a0 #fff #fff #a0a0a0;
-  box-shadow: inset 1px 1px 0 #696969;
+  border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+  box-shadow: inset 1px 1px 0 var(--bevel-dk);
 }

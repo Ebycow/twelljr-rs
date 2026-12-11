@@ -29,10 +29,12 @@ import { Top15 } from "./screens/Top15";
 import "./styles/base.css";
 import "./styles/skins/modern.css";
 import "./styles/skins/classic.css";
+import "./styles/skins/flat.css";
+import "./styles/skins/pop.css";
 import "./styles/screens.css";
 
 // 別窓はメイン画面の設定を読むまでモダン・ゴシックで描く
-applyLook("Modern", 0);
+applyLook({ skin: "Modern", fontSet: 0 });
 // WebView の既定の右クリックメニュー (再読み込み・検査) は出さない
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 

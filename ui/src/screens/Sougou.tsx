@@ -6,6 +6,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { api, type Font } from "../api";
 import { box, tw } from "../main/logic";
 import { closeWindow, fontClass, Frame, Text, useCloseKeys, useFit, useScreen, useShrink } from "./common";
+import { fg } from "../skins/ink";
 
 interface Cell {
   name: string;
@@ -172,9 +173,9 @@ function BandView({ b }: { b: Band }) {
   return (
     <>
       {/* 線と目盛り (Line1 / Line2 / Line3) */}
-      <div style={{ left: tw(1830), top: `${985 / 15 - 1}px`, width: tw(6390 - 1830), height: "2px", background: NAVY }} />
+      <div style={{ left: tw(1830), top: `${985 / 15 - 1}px`, width: tw(6390 - 1830), height: "2px", background: fg(NAVY) }} />
       {[2520, 5700].map((x) => (
-        <div style={{ left: tw(x), top: tw(870), width: "1px", height: tw(210), background: NAVY }} />
+        <div style={{ left: tw(x), top: tw(870), width: "1px", height: tw(210), background: fg(NAVY) }} />
       ))}
       <Text l={1980} t={570} w={420} cls={`${fontClass(b.upper[1])} center bold`} pt={11.25} c={DARK}>
         {b.upper[0]}

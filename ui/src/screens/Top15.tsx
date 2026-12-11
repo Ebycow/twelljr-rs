@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, type Font } from "../api";
 import { box, tw } from "../main/logic";
 import { closeWindow, fontClass, Frame, Text, TipLayer, useFit, useScreen, useShrink } from "./common";
+import { fg } from "../skins/ink";
 
 interface Lap {
   text: string;
@@ -190,7 +191,7 @@ function Body({ v }: { v: Top15View }) {
               const cell = (text: string, cls: string, col: string, extra?: { tip?: string; under?: boolean; bold?: boolean }) => (
                 <div
                   class={`${cls} t15-cell fit ${extra?.bold ? "bold" : ""}`}
-                  style={{ left: tw(cl), top: tw(225 * row), width: tw(cw), color: col, textDecoration: extra?.under ? "underline" : undefined }}
+                  style={{ left: tw(cl), top: tw(225 * row), width: tw(cw), color: fg(col), textDecoration: extra?.under ? "underline" : undefined }}
                   data-tip={extra?.tip}
                 >
                   <span>{text}</span>
@@ -245,7 +246,7 @@ function Body({ v }: { v: Top15View }) {
         const lvl = lv ? b.levels?.[i] : null;
         return (
           <div class="sunken face clip" style={box(270 + 690 * i, 5100, 690, 330)}>
-            <div class={`${lvl ? `${fontClass(lvl[1])} center` : "pg right"} t15-cell fit`} style={{ ...box(75 - 15, 75 - 15, 570, 195), fontSize: "9.75pt", color: c }}>
+            <div class={`${lvl ? `${fontClass(lvl[1])} center` : "pg right"} t15-cell fit`} style={{ ...box(75 - 15, 75 - 15, 570, 195), fontSize: "9.75pt", color: fg(c) }}>
               <span>{lvl ? lvl[0] : b.caps[i]}</span>
             </div>
           </div>
@@ -253,14 +254,14 @@ function Body({ v }: { v: Top15View }) {
       })}
       <div class="sunken face clip" style={box(7200, 5100, 795, 330)}>
         {v.possible && (
-          <div class="pg right t15-cell fit" style={{ ...box(0, 60, 735, 195), fontSize: "9.75pt", color: POSSIBLE }}>
+          <div class="pg right t15-cell fit" style={{ ...box(0, 60, 735, 195), fontSize: "9.75pt", color: fg(POSSIBLE) }}>
             <span>{v.possible[0]}</span>
           </div>
         )}
       </div>
       <div class="sunken face clip" style={box(7995, 5100, 375, 330)}>
         {v.possible && (
-          <div class={`${fontClass(v.possible[2])} center t15-cell`} style={{ ...box(45, 60, 255, 195), fontSize: "9.75pt", color: POSSIBLE }}>
+          <div class={`${fontClass(v.possible[2])} center t15-cell`} style={{ ...box(45, 60, 255, 195), fontSize: "9.75pt", color: fg(POSSIBLE) }}>
             {v.possible[1]}
           </div>
         )}

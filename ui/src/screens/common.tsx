@@ -13,7 +13,7 @@ export function useScreen<T>(): Screen<T> | null {
   useEffect(() => {
     const take = (v: Screen<T> | null) => {
       if (!v) return;
-      applyLook(v.look.skin, v.look.fontSet);
+      applyLook(v.look);
       set(v);
     };
     const un = onScreen<T>(take);
@@ -35,6 +35,7 @@ export function useFit(zoom: number | undefined) {
 }
 
 import { closeWindow } from "../api";
+import { bg, fg } from "../skins/ink";
 export { closeWindow };
 
 /** マウスの位置を el の左上からの CSS px (拡大前) にする。Web 版は画面を transform で拡大しているので割り戻す */
@@ -67,7 +68,7 @@ export function Frame(props: { l: number; t: number; w: number; h: number; capti
   // capPt: 見出しの大きさ (既定 9pt)。枠の上辺は見出しの高さの中央
   const capPx = props.capPt ? Math.round((props.capPt * 4) / 3) + 2 : 0;
   const cap: CSSProperties = {};
-  if (props.capColor) cap.color = props.capColor;
+  if (props.capColor) cap.color = fg(props.capColor);
   if (capPx) Object.assign(cap, { fontSize: `${props.capPt}pt`, lineHeight: `${capPx}px` });
   return (
     <div style={box(props.l, props.t, props.w, props.h)}>
@@ -84,7 +85,7 @@ export function Frame(props: { l: number; t: number; w: number; h: number; capti
 
 /** AutoSize のラベル (座標は twips)。w があれば幅を決める (右寄せ・中央寄せに使う) */
 export function Text(props: { l: number; t: number; w?: number; h?: number; cls?: string; pt: number; c?: string; fit?: boolean; style?: CSSProperties; children: ComponentChildren }) {
-  const style: CSSProperties = { left: tw(props.l), top: tw(props.t), fontSize: `${props.pt}pt`, color: props.c, lineHeight: 1, ...props.style };
+  const style: CSSProperties = { left: tw(props.l), top: tw(props.t), fontSize: `${props.pt}pt`, color: fg(props.c), lineHeight: 1, ...props.style };
   if (props.w != null) style.width = tw(props.w);
   if (props.h != null) style.height = tw(props.h);
   // fit: 幅が足りなければ縮める (useShrink)
@@ -129,7 +130,7 @@ export function Num(props: { b: CSSProperties; v: string; bg?: string; tip?: str
     if (over > 1) el.style.fontSize = `${9 / over}pt`;
   }, [props.v]);
   return (
-    <div class={`sunken ${props.class ?? ""}`} style={{ ...props.b, background: props.bg ?? "#fff" }} data-tip={props.tip} onClick={props.onClick}>
+    <div class={`sunken ${props.class ?? ""}`} style={{ ...props.b, background: bg(props.bg ?? "#fff") }} data-tip={props.tip} onClick={props.onClick}>
       <span ref={ref} class="pg right num">
         {props.v}
       </span>
