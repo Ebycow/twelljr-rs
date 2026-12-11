@@ -312,6 +312,9 @@ body {
 .btn.ready {
   font-family: var(--gothic);
   font-size: 12pt;
+  /* 原版の CommandButton は窓を持つので、上に重なるラベル (モード名の Label7 の左端が READY の右 3 割に重なる) より前に出る。
+     そうしないと、ボタンの右側を押してもラベルがクリックを受けて反応しない */
+  z-index: 1;
 }
 .btn.ready.small {
   font-size: 9pt;
