@@ -83,10 +83,12 @@ pub enum Skin {
     Classic,
     /// 枠を描かず、面の濃淡だけで分ける
     Flat,
+    /// 光と影で部品を浮き出させ、欄を彫り込む
+    Emboss,
 }
 
 impl Skin {
-    pub const ALL: [Skin; 3] = [Skin::Modern, Skin::Classic, Skin::Flat];
+    pub const ALL: [Skin; 4] = [Skin::Modern, Skin::Classic, Skin::Flat, Skin::Emboss];
 
     /// メニューなどで使う id (小文字)
     pub fn id(self) -> &'static str {
@@ -94,6 +96,7 @@ impl Skin {
             Skin::Modern => "modern",
             Skin::Classic => "classic",
             Skin::Flat => "flat",
+            Skin::Emboss => "emboss",
         }
     }
 
@@ -188,7 +191,8 @@ pub struct Settings {
     /// 画面の配色 (Tauri 版・Web 版)。ui/src/skins/palettes.ts の id。"" は形ごとの既定、
     /// "custom:#rrggbb:#rrggbb" は自分で選んだ地の色と差し色
     pub palette: String,
-    /// Web 版のページの背景 (画面の外)。ui/src/skins/backdrops.ts の id か "#rrggbb"。"" は配色に合わせる
+    /// Web 版のページの背景 (画面の外)。ui/src/skins/backdrops.ts の id か "#rrggbb"。"" は配色に合わせる。
+    /// "image" は自分で選んだ画像 (画像そのものはブラウザの IndexedDB に置き、設定には入れない)
     pub page_bg: String,
     /// 苦手語句の閾値 (g_6300A0): 1 位の記録の 秒/打 よりこの秒数以上遅い語を苦手語句にする (0.01〜0.50)
     pub weak_threshold: f32,

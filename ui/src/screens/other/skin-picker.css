@@ -330,3 +330,13 @@
   width: 84px;
   height: 26px;
 }
+.sp-note.sp-err {
+  color: var(--red, #c8283c);
+}
+/* 自分で選んだ画像: 見本の横にボタンを縦に並べる */
+.sp-img-btns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}

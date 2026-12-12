@@ -1,0 +1,173 @@
+/* エンボス: 左上から光が当たるように、ボタン・窓は浮き出させ、欄・入力は彫り込む。モダンの上に重ねる (html に skin-modern も付く)。
+   光と影は配色の --bevel-hi / --bevel-lo / --bevel-dk (暗い配色でも見えるように配色ごとに作られる) から作る */
+
+:root.skin-emboss {
+  --radius: 4px;
+  /* 光 (左上の縁) と影 (右下の縁・落ちる影) */
+  --em-hi: var(--bevel-hi);
+  --em-lo: color-mix(in srgb, var(--bevel-lo) 75%, transparent);
+  --em-drop: color-mix(in srgb, var(--bevel-dk) 40%, transparent);
+  --em-edge: color-mix(in srgb, var(--bevel-lo) 70%, var(--face));
+  /* 彫り込んだ欄の内側の影 */
+  --em-well: inset 2px 2px 3px color-mix(in srgb, var(--bevel-lo) 60%, transparent), inset -1px -1px 0 var(--em-hi);
+  /* 浮き出た部品の縁 */
+  --em-raise: inset 1px 1px 0 var(--em-hi), inset -1px -1px 0 var(--em-lo), 1px 2px 3px var(--em-drop);
+}
+
+/* 彫り込む: 欄・かな欄・入力 */
+.skin-emboss .sunken,
+.skin-emboss .flat,
+.skin-emboss .heavy-bar,
+.skin-emboss input.memo,
+.skin-emboss .screen .tb {
+  border: 1px solid var(--em-edge);
+  border-radius: var(--radius);
+  box-shadow: var(--em-well);
+}
+.skin-emboss input.memo:focus,
+.skin-emboss .screen .tb:focus {
+  border-color: var(--accent);
+}
+.skin-emboss .kana-card {
+  border: 1px solid var(--em-edge);
+  border-radius: 6px;
+  box-shadow: var(--em-well);
+}
+.skin-emboss .mode-face {
+  border-radius: 6px;
+}
+
+/* 彫った線: 影の線の下に光の線 */
+.skin-emboss .etched {
+  border-top: 1px solid var(--em-edge);
+  box-shadow: 0 1px 0 var(--em-hi);
+}
+.skin-emboss .frame-line,
+.skin-emboss .group {
+  border: 1px solid var(--em-edge);
+  border-radius: 6px;
+  box-shadow:
+    inset 1px 1px 0 var(--em-hi),
+    1px 1px 0 var(--em-hi);
+}
+.skin-emboss .wline,
+.skin-emboss .gline,
+.skin-emboss .bline {
+  background: var(--em-edge);
+  box-shadow: 1px 1px 0 var(--em-hi);
+}
+
+/* 浮き出す: ボタン。押すとへこむ */
+.skin-emboss .btn {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--em-hi) 45%, var(--btn-face)), var(--btn-face) 60%);
+  border: 1px solid var(--em-edge);
+  border-radius: 6px;
+  box-shadow: var(--em-raise);
+}
+.skin-emboss .btn:not(:disabled):hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--em-hi) 60%, var(--btn-hover)), var(--btn-hover) 60%);
+}
+.skin-emboss .btn:not(:disabled):active {
+  background: var(--btn-press);
+  box-shadow: var(--em-well);
+}
+.skin-emboss .btn:disabled {
+  box-shadow: inset 1px 1px 0 var(--em-hi);
+}
+.skin-emboss .btn.default {
+  border: 1.5px solid var(--accent);
+}
+
+/* インジケーター: 消えているマスは彫り込み、点いたマスは浮き出す */
+.skin-emboss .screen > .ind {
+  background: var(--paper);
+  border: 1px solid var(--em-edge);
+  border-radius: 3px;
+  box-shadow: inset 1px 1px 2px var(--em-lo);
+}
+.skin-emboss .screen > .ind.lit {
+  border: none;
+  box-shadow:
+    inset 1px 1px 0 rgb(255 255 255 / 45%),
+    inset -1px -1px 0 rgb(0 0 0 / 22%),
+    1px 1px 2px var(--em-drop);
+}
+
+/* ダイアログ・ツールチップ */
+.skin-emboss .dlg {
+  border: 1px solid var(--em-edge);
+  border-radius: 10px;
+  box-shadow:
+    inset 1px 1px 0 var(--em-hi),
+    0 8px 24px var(--shadow);
+  overflow: hidden;
+}
+.skin-emboss .dlg-title {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--em-hi) 50%, var(--title-bg)), var(--title-bg));
+  color: var(--title-ink);
+  border-bottom: 1px solid var(--em-edge);
+  box-shadow: 0 1px 0 var(--em-hi);
+  font-weight: 700;
+}
+.skin-emboss .dlg.rank2 {
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+.skin-emboss .screen .tip {
+  border-color: var(--em-edge);
+  border-radius: 6px;
+  box-shadow:
+    inset 1px 1px 0 var(--em-hi),
+    1px 2px 6px var(--shadow);
+}
+
+/* Web 版の窓とメニュー */
+.skin-emboss .web-window {
+  border: 1px solid var(--em-edge);
+  border-radius: 10px;
+  box-shadow:
+    inset 1px 1px 0 var(--em-hi),
+    0 8px 28px var(--shadow);
+}
+/* 窓の角を丸める。メニューが窓の外へ出るので overflow は切らず、端の子の角を丸める */
+.skin-emboss .web-window > :first-child {
+  border-top-left-radius: 9px;
+  border-top-right-radius: 9px;
+}
+.skin-emboss .web-window > :last-child {
+  border-bottom-left-radius: 9px;
+  border-bottom-right-radius: 9px;
+  overflow: hidden;
+}
+.skin-emboss .wm-bar {
+  padding: 0 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--em-hi) 55%, var(--face)), var(--face));
+  border-bottom: 1px solid var(--em-edge);
+  box-shadow: 0 1px 0 var(--em-hi);
+}
+/* 選んだ項目の色: 上下を 2px 空けた角丸にして、窓の丸い角からはみ出さないようにする。開いた並びはバーの下端に付ける */
+.skin-emboss .wm-top {
+  margin: 2px 0;
+  line-height: 18px;
+  border-radius: 5px;
+}
+.skin-emboss .wm-top:not(.off):hover,
+.skin-emboss .wm-top.open {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 25%),
+    inset 0 -1px 0 rgb(0 0 0 / 15%);
+}
+.skin-emboss .wm-top > .wm-list {
+  top: calc(100% + 2px);
+}
+.skin-emboss .wm-list {
+  border-color: var(--em-edge);
+  border-radius: 6px;
+  box-shadow:
+    inset 1px 1px 0 var(--em-hi),
+    2px 3px 8px var(--shadow);
+}
+.skin-emboss .web-keyguide {
+  border-top: 1px solid var(--em-edge);
+  box-shadow: inset 0 1px 0 var(--em-hi);
+}
