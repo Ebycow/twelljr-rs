@@ -1,7 +1,9 @@
 // Web 版のページの背景 (画面の外)。id は設定 (Settings::page_bg) に残るので変えない。
-// "" は配色に合わせる。"#rrggbb" は自分で選んだ単色、"#rrggbb:#rrggbb" は自分で選んだ 2 色のグラデーション
+// "" は配色に合わせる。"#rrggbb" は自分で選んだ単色、"#rrggbb:#rrggbb" は自分で選んだ 2 色のグラデーション、
+// "image" はファイル選択で選んだ画像 (画像そのものは pageImage.ts が IndexedDB に置く)
 
 import { isDark, isHex, mix } from "./color";
+import { ensurePageImage, pageImageDark, pageImageUrl } from "./pageImage";
 
 export interface Backdrop {
   id: string;
@@ -16,6 +18,10 @@ export interface Backdrop {
 }
 
 export const BACKDROP_GROUPS = ["単色", "グラデーション", "模様"] as const;
+
+/** 自分で選んだ画像の id と、一覧での組 */
+export const IMAGE_ID = "image";
+export const IMAGE_GROUP = "画像";
 
 const solid = (id: string, name: string, c: string): Backdrop => ({ id, name, group: "単色", bg: c, dark: isDark(c) });
 const grad = (id: string, name: string, bg: string, dark: boolean): Backdrop => ({ id, name, group: "グラデーション", bg, dark });
@@ -91,6 +97,13 @@ const BY_ID = new Map(BACKDROPS.map((b) => [b.id, b]));
 
 /** 設定の値から背景を引く。"" (配色に合わせる) や知らない id は null */
 export function findBackdrop(id: string): Backdrop | null {
+  if (id === IMAGE_ID) {
+    // 読み終わったら pageImage が知らせるので、それまでは配色のページの色
+    void ensurePageImage();
+    const u = pageImageUrl();
+    const bg = u ? `url("${u}") center / cover no-repeat, var(--page)` : "var(--page)";
+    return { id, name: "自分で選んだ画像", group: IMAGE_GROUP, bg, size: "cover", dark: u ? pageImageDark() : false };
+  }
   const m = /^(#[0-9a-fA-F]{6})(?::(#[0-9a-fA-F]{6}))?$/.exec(id);
   if (m) {
     const [a, b] = [m[1], m[2]];
