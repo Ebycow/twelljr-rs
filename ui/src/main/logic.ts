@@ -75,9 +75,6 @@ export function kanaColor(text: TrialText, now: TrialNow, k: number, done: boole
   return "ink";
 }
 
-/** 左寄せで出すかな (Start_Click でこれらだけ Alignment = 0 にする) */
-export const LEFT_KANA = new Set(["み", "の", "ぬ", "か", "ふ", "へ", "が", "ぶ", "べ"]);
-
 /** 太字にする「いま打っている語」の範囲 (lblMoji の FontBold, KeyPress の区切り処理) */
 export function currentWord(exp: string, pos: number): [number, number] {
   const p = Math.min(pos, LEN - 1);

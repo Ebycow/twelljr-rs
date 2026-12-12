@@ -3,7 +3,7 @@
 
 import { memo } from "preact/compat";
 import { api, type MainView, type TrialNow, type TrialText } from "../api";
-import { box, countdownText, currentWord, kanaColor, LEFT_KANA, LEN, MAX_KANA, romajiChar, secs1, targetMessage, tw } from "./logic";
+import { box, countdownText, currentWord, kanaColor, LEN, MAX_KANA, romajiChar, secs1, targetMessage, tw } from "./logic";
 import { Indicator, KanaGlyph, LapBoxes } from "./parts";
 import { session, useFrame } from "./session";
 import { fg } from "../skins/ink";
@@ -169,10 +169,12 @@ const KanaRow = memo(
       const col = kanaColor(text, now, k, done);
       if (!col) continue;
       const s = text.kana[k];
-      // 幅 240 (行末だけ 225)・中央寄せ。み・の・ぬ… だけ左寄せ
+      // 幅 240 (行末だけ 225)・中央寄せ。元ソフトは み・の・ぬ… の 9 字だけ左寄せにしているが、
+      // それは ＭＳ Ｐゴシックで幅の広いこれらの字を枠に収めるため。同梱の書体では枠に収まり、左寄せにすると
+      // その字だけ左の字に寄って字間がそろわないので、すべて中央寄せにする
       const w = c === 43 ? 225 : 240;
       cells.push(
-        <div class={`pg kana k-${col} ${LEFT_KANA.has(s) ? "" : "center"}`} style={box(300 + 210 * c, 945 + 240 * row, w, 225)}>
+        <div class={`pg kana center k-${col}`} style={box(300 + 210 * c, 945 + 240 * row, w, 225)}>
           <KanaGlyph s={s} />
         </div>,
       );
