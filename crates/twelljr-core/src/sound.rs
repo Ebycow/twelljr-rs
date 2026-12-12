@@ -23,6 +23,8 @@ pub enum MissSound {
     Sushi,
     /// 「Z」: 低く短いブザー
     Z,
+    /// 「Etai」: 低い唸りと中高音が一度に鳴って、ぷつりと切れる「ブッ」
+    Etai,
 }
 
 impl From<String> for MissSound {
@@ -42,7 +44,7 @@ impl From<MissSound> for String {
 }
 
 impl MissSound {
-    pub const ALL: [MissSound; 7] = [MissSound::Os, MissSound::Pi, MissSound::Dose, MissSound::Anki, MissSound::Mine, MissSound::Sushi, MissSound::Z];
+    pub const ALL: [MissSound; 8] = [MissSound::Os, MissSound::Pi, MissSound::Dose, MissSound::Anki, MissSound::Mine, MissSound::Sushi, MissSound::Z, MissSound::Etai];
 
     /// メニューなどで使う id
     pub fn id(self) -> &'static str {
@@ -54,6 +56,7 @@ impl MissSound {
             MissSound::Mine => "mine",
             MissSound::Sushi => "sushi",
             MissSound::Z => "z",
+            MissSound::Etai => "etai",
         }
     }
 
@@ -71,6 +74,7 @@ impl MissSound {
             MissSound::Mine => "Mine(M)",
             MissSound::Sushi => "Sushi(H)",
             MissSound::Z => "Z(Z)",
+            MissSound::Etai => "Etai(E)",
         }
     }
 
@@ -94,6 +98,7 @@ impl MissSound {
             MissSound::Mine => mine(),
             MissSound::Sushi => sushi(),
             MissSound::Z => z(),
+            MissSound::Etai => etai(),
         };
         Some(wav(&s))
     }
@@ -210,6 +215,20 @@ fn z() -> Vec<f32> {
     s
 }
 
+/// 「Etai」: 56Hz・517Hz・2048Hz のサイン波を 1 : 1 : 0.35 で重ね、80ms 同じ大きさで鳴らす。
+/// 立ち上がりと切れ際はぷつっといわない程度に 2ms だけ丸める
+fn etai() -> Vec<f32> {
+    const PARTS: [(f32, f32); 3] = [(56.2, 1.0), (517.5, 1.0), (2048.0, 0.35)];
+    let mut s = samples(0.082);
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        *v = (t / 0.002).min(1.0) * PARTS.iter().map(|&(f, a)| a * (TAU * f * t).sin()).sum::<f32>();
+    }
+    fade_out(&mut s, 0.002);
+    normalize(&mut s, 0.22);
+    s
+}
+
 /// 最後の sec 秒で消しきる
 fn fade_out(s: &mut [f32], sec: f32) {
     let n = s.len();
@@ -292,6 +311,7 @@ mod tests {
             (MissSound::Mine, 0.08, 0.3),
             (MissSound::Sushi, 0.32, 0.2),
             (MissSound::Z, 0.17, 0.18),
+            (MissSound::Etai, 0.082, 0.22),
         ] {
             let w = k.wav().unwrap();
             assert_eq!(&w[..4], b"RIFF");
