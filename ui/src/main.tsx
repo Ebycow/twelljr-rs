@@ -31,6 +31,7 @@ import "./styles/base.css";
 import "./styles/skins/modern.css";
 import "./styles/skins/classic.css";
 import "./styles/skins/flat.css";
+import "./styles/skins/emboss.css";
 import "./styles/screens.css";
 
 // 別窓はメイン画面の設定を読むまでモダン・ゴシックで描く

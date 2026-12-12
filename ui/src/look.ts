@@ -4,6 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Skin } from "./api";
 import { findBackdrop } from "./skins/backdrops";
+import { onPageImage, pageImageVersion } from "./skins/pageImage";
 import { findPalette, paletteVars } from "./skins/palettes";
 
 export interface LookArgs {
@@ -13,18 +14,20 @@ export interface LookArgs {
   pageBg?: string;
 }
 
-const SKINS: Skin[] = ["Modern", "Classic", "Flat"];
+const SKINS: Skin[] = ["Modern", "Classic", "Flat", "Emboss"];
 let last = "";
+let lastLook: LookArgs | null = null;
 let version = 0;
 const subs = new Set<(v: number) => void>();
 
 export function applyLook(look: LookArgs) {
-  const key = JSON.stringify([look.skin, look.fontSet, look.palette ?? "", look.pageBg ?? ""]);
+  const key = JSON.stringify([look.skin, look.fontSet, look.palette ?? "", look.pageBg ?? "", pageImageVersion()]);
+  lastLook = look;
   if (key === last) return;
   last = key;
   const root = document.documentElement;
   const c = root.classList;
-  // フラットはモダンの上に重ねる (skin-modern も付ける)
+  // フラット・エンボスはモダンの上に重ねる (skin-modern も付ける)
   for (const s of SKINS) c.toggle(`skin-${s.toLowerCase()}`, s === look.skin || (s === "Modern" && look.skin !== "Classic"));
   for (const i of [0, 1, 2]) c.toggle(`font-set-${i}`, i === look.fontSet);
   const vars = paletteVars(findPalette(look.palette ?? "", look.skin));
@@ -38,6 +41,11 @@ export function applyLook(look: LookArgs) {
   version++;
   for (const f of subs) f(version);
 }
+
+// 自分で選んだ画像が読めた・変わったら当て直す (背景に使っていなくても、スキンの設定の見本を描き直すため)
+onPageImage(() => {
+  if (lastLook) applyLook(lastLook);
+});
 
 /** 配色が変わるたびに変わる数 (canvas に描く画面が描き直すのに使う) */
 export function useLookVersion(): number {

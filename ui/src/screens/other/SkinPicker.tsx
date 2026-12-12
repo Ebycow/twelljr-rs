@@ -1,11 +1,13 @@
 // スキンの設定 (移植版だけの画面。原版の配置はないので 9840×6300 twips で作った)。
-// 部品の形・画面の配色・Web 版のページの背景を選ぶ。選んだらすぐ変わる (twelljr-app views::act "set")
+// 部品の形・画面の配色・Web 版のページの背景 (自分で選んだ画像も) を選ぶ。選んだらすぐ変わる (twelljr-app views::act "set")
 
 import type { JSX } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../../api";
+import { useLookVersion } from "../../look";
 import { tw } from "../../main/logic";
-import { BACKDROP_GROUPS, BACKDROPS, findBackdrop, type Backdrop } from "../../skins/backdrops";
+import { BACKDROP_GROUPS, BACKDROPS, findBackdrop, IMAGE_GROUP, IMAGE_ID, type Backdrop } from "../../skins/backdrops";
+import { ensurePageImage, pageImageUrl, removePageImage, savePageImage } from "../../skins/pageImage";
 import { customId, customPalette, findPalette, GROUPS, PALETTES, swatch, type Palette } from "../../skins/palettes";
 import { closeWindow, useFit, useScreen } from "../common";
 import "./skin-picker.css";
@@ -97,10 +99,14 @@ export function SkinPicker() {
           </>
         ) : (
           <>
-            <Groups list={[...BACKDROP_GROUPS, MINE, ALL]} cur={shownBg} onPick={setBgGroup} />
+            <Groups list={[...BACKDROP_GROUPS, MINE, IMAGE_GROUP, ALL]} cur={shownBg} onPick={setBgGroup} />
             {shownBg === MINE ? (
               <div class="sp-list">
                 <CustomBackdrop now={look.pageBg} onApply={(id) => set({ pageBg: id })} />
+              </div>
+            ) : shownBg === IMAGE_GROUP ? (
+              <div class="sp-list">
+                <ImageBackdrop on={look.pageBg === IMAGE_ID} onApply={(id) => set({ pageBg: id })} />
               </div>
             ) : (
               <Paged
@@ -265,6 +271,70 @@ function CustomBackdrop(props: { now: string; onApply: (id: string) => void }) {
           この背景にする
         </button>
       </div>
+    </div>
+  );
+}
+
+/** 自分で選んだ画像の背景: ファイル選択で画像を選ぶと、置いてすぐ背景にする。消すと背景は「配色に合わせる」に戻す */
+function ImageBackdrop(props: { on: boolean; onApply: (id: string) => void }) {
+  useLookVersion(); // 画像が読めたら描き直す
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => void ensurePageImage(), []);
+  const has = pageImageUrl() != null;
+  const choose = async (e: { currentTarget: HTMLInputElement }) => {
+    const el = e.currentTarget;
+    const f = el.files?.[0];
+    el.value = ""; // 同じファイルを選び直しても変わるように
+    if (!f) return;
+    setBusy(true);
+    setErr("");
+    try {
+      await savePageImage(f);
+      props.onApply(IMAGE_ID);
+    } catch {
+      setErr("この画像は読み込めませんでした。PNG・JPEG・WebP などの画像を選んでください。");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!confirm("選んだ画像を削除しますか？")) return;
+    setBusy(true);
+    setErr("");
+    try {
+      await removePageImage();
+      if (props.on) props.onApply("");
+    } catch {
+      setErr("画像を削除できませんでした。");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="sp-custom">
+      <input ref={input} type="file" accept="image/*" hidden onChange={choose} />
+      <div class="sp-custom-row">
+        {has && <BackdropCard b={findBackdrop(IMAGE_ID)} on={props.on} onPick={() => props.onApply(IMAGE_ID)} />}
+        <div class="sp-img-btns">
+          <button class="btn default sp-small" tabIndex={-1} disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? "読み込み中…" : has ? "別の画像を選ぶ…" : "画像を選ぶ…"}
+          </button>
+          {has && !props.on && (
+            <button class="btn sp-small" tabIndex={-1} onClick={() => props.onApply(IMAGE_ID)}>
+              この画像にする
+            </button>
+          )}
+          {has && (
+            <button class="btn sp-small" tabIndex={-1} disabled={busy} onClick={remove}>
+              画像を削除
+            </button>
+          )}
+        </div>
+      </div>
+      {err && <p class="sp-note sp-err">{err}</p>}
+      <p class="sp-note">画像はページいっぱいに広げて表示します。選んだ画像はこのブラウザの中にだけ保存され、どこにも送られません。大きな画像は縮めて保存します。</p>
     </div>
   );
 }
