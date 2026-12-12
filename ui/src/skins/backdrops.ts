@@ -52,6 +52,15 @@ export const BACKDROPS: Backdrop[] = [
   solid("lilac", "藤色", "#c9b6e8"),
   solid("brown", "茶", "#6b4a2b"),
   solid("olive", "オリーブ", "#7a7a3a"),
+  // 暗めのもの (鮮やかさを抑え、画面が浮いて見える)
+  solid("sumi", "墨", "#1c1c1e"),
+  solid("nibi", "鈍色", "#3b3d40"),
+  solid("kachi", "褐色", "#1e2433"),
+  solid("tetsu", "鉄色", "#1f3333"),
+  solid("fukamidori", "深緑", "#16291f"),
+  solid("enji", "臙脂", "#3d1418"),
+  solid("ebicha", "葡萄茶", "#3a1f2b"),
+  solid("kogecha", "焦茶", "#2a1d15"),
 
   grad("asayake", "朝焼け", "linear-gradient(160deg, #ffd1a9 0%, #ff9a8b 45%, #a18cd1 100%)", false),
   grad("yuyake", "夕焼け", "linear-gradient(180deg, #2b1055 0%, #d53369 55%, #ffb347 100%)", true),
@@ -73,6 +82,16 @@ export const BACKDROPS: Backdrop[] = [
   grad("shinkai", "深海", "linear-gradient(180deg, #0f3a5f 0%, #020b1a 100%)", true),
   grad("lemonade", "レモネード", "linear-gradient(135deg, #fdfcbf 0%, #d4fc79 50%, #96e6a1 100%)", false),
   grad("tasogare", "黄昏", "linear-gradient(180deg, #355c7d 0%, #6c5b7b 50%, #c06c84 100%)", true),
+  // 暗めのもの (鮮やかさを抑え、画面が浮いて見える)
+  grad("yozora", "夜空", "linear-gradient(180deg, #0b1229 0%, #1d2b4f 100%)", true),
+  grad("tsukiyo", "月夜", "radial-gradient(circle at 78% 18%, #4a5878 0%, transparent 28%), linear-gradient(180deg, #0b1020 0%, #18213a 100%)", true),
+  grad("mayonaka", "真夜中", "radial-gradient(ellipse at 50% 0%, #1e2a44 0%, #07090f 75%)", true),
+  grad("yoi", "宵", "linear-gradient(180deg, #1b1530 0%, #3b2846 100%)", true),
+  grad("yozakura", "夜桜", "linear-gradient(160deg, #1a1022 0%, #4a2238 100%)", true),
+  grad("yorunomori", "夜の森", "linear-gradient(180deg, #0c1a14 0%, #23402f 100%)", true),
+  grad("kokutan", "黒檀", "linear-gradient(135deg, #1a1a1a 0%, #2e2a27 100%)", true),
+  grad("nokoribi", "残り火", "radial-gradient(ellipse at 50% 110%, #5a1e0c 0%, transparent 60%), #120806", true),
+  grad("kokuban", "黒板", "radial-gradient(ellipse at 50% 40%, #2c4136 0%, #1b2a23 100%)", true),
 
   pat("mizutama", "水玉", "radial-gradient(circle, #ffffff 22%, transparent 23%) 0 0, radial-gradient(circle, #ffffff 22%, transparent 23%) 16px 16px, #ff9fb8", "32px 32px", false),
   pat("kotsubu", "小つぶ", "radial-gradient(circle, rgb(0 0 0 / 14%) 1.2px, transparent 1.6px), #f4f1ea", "12px 12px", false),
@@ -91,6 +110,13 @@ export const BACKDROPS: Backdrop[] = [
   pat("zigzag", "ジグザグ", "linear-gradient(135deg, #ffb703 25%, transparent 25%) -14px 0, linear-gradient(225deg, #ffb703 25%, transparent 25%) -14px 0, linear-gradient(315deg, #023047 25%, transparent 25%), linear-gradient(45deg, #023047 25%, transparent 25%), #219ebc", "28px 28px", true),
   pat("kiji", "木目", "repeating-linear-gradient(90deg, #8b5a2b 0 3px, #9c6a37 3px 9px, #a87440 9px 12px, #94612f 12px 20px)", "auto", true),
   pat("tatami", "畳", "repeating-linear-gradient(90deg, rgb(0 0 0 / 5%) 0 1px, transparent 1px 4px), linear-gradient(#cfd59a, #bcc483)", "auto", false),
+  // 暗めのもの (鮮やかさを抑え、画面が浮いて見える)
+  pat("yami-mizutama", "暗い水玉", "radial-gradient(circle, rgb(255 255 255 / 9%) 22%, transparent 23%) 0 0, radial-gradient(circle, rgb(255 255 255 / 9%) 22%, transparent 23%) 16px 16px, #1c1f26", "32px 32px", true),
+  pat("yami-hougan", "暗い方眼", "linear-gradient(rgb(255 255 255 / 6%) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 6%) 1px, transparent 1px), #15181d", "16px 16px", true),
+  pat("yami-stripe", "暗い縦縞", "repeating-linear-gradient(90deg, #1d2027 0 14px, #252932 14px 28px)", "auto", true),
+  pat("yami-naname", "暗いななめ縞", "repeating-linear-gradient(45deg, #1a1c22 0 10px, #22252d 10px 20px)", "auto", true),
+  pat("yami-ichimatsu", "暗い市松", "conic-gradient(#1e2128 25%, #282c35 0 50%, #1e2128 0 75%, #282c35 0)", "40px 40px", true),
+  pat("carbon", "カーボン", "linear-gradient(27deg, #151515 5px, transparent 5px) 0 5px, linear-gradient(207deg, #151515 5px, transparent 5px) 10px 0, linear-gradient(27deg, #222222 5px, transparent 5px) 0 10px, linear-gradient(207deg, #222222 5px, transparent 5px) 10px 5px, linear-gradient(90deg, #1b1b1b 10px, transparent 10px), linear-gradient(#1d1d1d 25%, #1a1a1a 25%, #1a1a1a 50%, transparent 50%, transparent 75%, #242424 75%, #242424), #131313", "20px 20px", true),
 ];
 
 const BY_ID = new Map(BACKDROPS.map((b) => [b.id, b]));
