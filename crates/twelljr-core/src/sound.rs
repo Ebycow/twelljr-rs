@@ -244,7 +244,7 @@ pub enum TypeSound {
     Pantograph,
     /// 「静音」: こもった小さな「コトッ」
     Silent,
-    /// 「タイプライター」: 活字が紙を打つ「カタッ」という音
+    /// 「タイプライター」: 電動タイプライターの、活字が紙を打つ「ジャカッ」
     Typewriter,
     /// 「ポップ」: 高さが下がりながら弾ける「ポッ」
     Pop,
@@ -344,6 +344,8 @@ pub enum LapSound {
     Pikon,
     /// 「キラキラ」: ド・ミ・ソ・ドを素早く鳴らす分散和音
     Sparkle,
+    /// 「タイプライター」: タイプライターの行の終わりのベル「チーン」
+    Typewriter,
 }
 
 impl From<String> for LapSound {
@@ -359,7 +361,7 @@ impl From<LapSound> for String {
 }
 
 impl LapSound {
-    pub const ALL: [LapSound; 7] = [LapSound::Off, LapSound::Chime, LapSound::Bell, LapSound::Marimba, LapSound::Coin, LapSound::Pikon, LapSound::Sparkle];
+    pub const ALL: [LapSound; 8] = [LapSound::Off, LapSound::Chime, LapSound::Bell, LapSound::Marimba, LapSound::Coin, LapSound::Pikon, LapSound::Sparkle, LapSound::Typewriter];
     pub fn id(self) -> &'static str {
         match self {
             LapSound::Off => "off",
@@ -369,6 +371,7 @@ impl LapSound {
             LapSound::Coin => "coin",
             LapSound::Pikon => "pikon",
             LapSound::Sparkle => "sparkle",
+            LapSound::Typewriter => "typewriter",
         }
     }
 
@@ -386,6 +389,7 @@ impl LapSound {
             LapSound::Coin => "コイン(I)",
             LapSound::Pikon => "ピコン(P)",
             LapSound::Sparkle => "キラキラ(K)",
+            LapSound::Typewriter => "タイプライター(T)",
         }
     }
 
@@ -400,6 +404,7 @@ impl LapSound {
             LapSound::Coin => coin(1046.5 * step),
             LapSound::Pikon => pikon(1046.5 * step),
             LapSound::Sparkle => sparkle(1046.5 * step),
+            LapSound::Typewriter => margin_bell(2451.0 * step),
         };
         Some(wav(&s))
     }
@@ -490,6 +495,34 @@ fn chime(f: f32) -> Vec<f32> {
     let mut s = samples(0.7);
     add_partials(&mut s, f, 0.0, 0.003, &[(1.0, 1.0, 0.25), (2.0, 0.3, 0.12), (3.0, 0.08, 0.06)]);
     finish_lap(s, 0.18)
+}
+
+/// 「タイプライター」: タイプライターのマージンベル (行の終わりが近いことを知らせる「チーン」)。録音から測った特徴に合わせた:
+/// レバーが外れる「カチッ」の 40ms 後に、ハンマーが小さなベルを打つ。f (2.45kHz あたり) と 2.54 倍 (6.2kHz あたり。いちばん強い) が
+/// 主で、4.5 倍・6.8 倍が少し乗る。f と 2.54 倍はそれぞれ少しずれた音と組になっていて、うなる。高い音は耳につくので小さめにする
+fn margin_bell(f: f32) -> Vec<f32> {
+    const STRIKE: f32 = 0.04;
+    // (倍率, 大きさ, 消える速さ 秒)
+    const PARTS: [(f32, f32, f32); 6] = [(1.0, 0.25, 0.45), (1.0065, 0.1, 0.45), (2.544, 1.0, 0.35), (2.5403, 0.45, 0.35), (4.5, 0.16, 0.08), (6.83, 0.06, 0.04)];
+    // 高くしたときに聞こえる範囲を超える音は入れない
+    let parts: Vec<(f32, f32, f32)> = PARTS.into_iter().filter(|&(k, _, _)| f * k < 19000.0).collect();
+    let mut s = samples(0.95);
+    add_partials(&mut s, f, STRIKE, 0.0005, &parts);
+    let mut n = Noise(0x0be1_1123);
+    let (mut hammer, mut lever) = (Bandpass::new(7000.0, 1.0), Bandpass::new(3500.0, 1.2));
+    let a0 = (STRIKE * RATE as f32) as usize;
+    for (i, v) in s.iter_mut().enumerate().take((0.06 * RATE as f32) as usize) {
+        let t = i as f32 / RATE as f32;
+        let x = n.next();
+        // ハンマーが当たる金属の音
+        let h = hammer.next(x);
+        if i >= a0 {
+            *v += 0.5 * h * (-(t - STRIKE) / 0.0015).exp();
+        }
+        // レバーが外れる「カチッ」
+        *v += 0.35 * lever.next(x) * (-t / 0.003).exp();
+    }
+    finish_lap(s, 0.11)
 }
 
 /// 「ベル」: 鐘のように倍音でない音 (2.0・2.76・5.4 倍) を重ね、基音を長めに残す
@@ -753,41 +786,53 @@ fn silent(p: f32, n: &mut Noise) -> Vec<f32> {
     finish_click(s, 0.16)
 }
 
-/// 「タイプライター」: 1 打で「カタッ」と 2 度鳴らす。キーを押す小さな音、7ms 後に活字が紙を打つ中音域の打音 (帯域を絞った雑音) と
-/// 台の低い鳴り、24ms 後に送り機構の高く乾いた「タ」、40ms 後に活字が戻るかすかな音。純音は使わない (ガラスのように聞こえるので)
+/// 「タイプライター」: 電動タイプライター (IBM の Selectric のような、活字が球についたもの) の「ジャカッ」。録音から測った、
+/// 帯域 (2/3 オクターブごと) ごとの大きさの移り変わりに合わせて雑音を動かす。1 打は次のように進む:
+/// * 打鍵のごく小さな「チッ」
+/// * 活字の球が回る「ジャー」(12ms。本物は 40ms ほどあるが、そのままだと打鍵から遅れて聞こえるので縮めた)
+/// * 打撃: 2〜8kHz が平らに鳴る密な雑音が 45ms ほど続き、途中で一度小さく途切れる。頭に中音域 (900Hz あたり) の短い「カッ」を
+///   足して芯を出す (帯域の平均だけだとスカスカに聞こえるので)。318Hz・425Hz・3kHz あたりがかすかに響く
+/// * 余韻: 20ms ほどで消えていく
 fn typewriter(p: f32, n: &mut Noise) -> Vec<f32> {
-    // (始まり 秒, 中心周波数, Q, 大きさ, 消える速さ 秒)
-    const HITS: [(f32, f32, f32, f32, f32); 6] = [
-        (0.0, 2000.0, 1.0, 0.25, 0.001),  // キーを押す
-        (0.007, 1600.0, 1.2, 1.0, 0.003), // 活字が紙を打つ
-        (0.007, 3200.0, 2.0, 0.45, 0.002),
-        (0.024, 3800.0, 2.5, 1.0, 0.002), // 送り機構
-        (0.024, 2400.0, 3.0, 0.4, 0.003),
-        (0.04, 1200.0, 1.5, 0.2, 0.002), // 活字が戻る
-    ];
-    let mut s = samples(0.07);
-    let mut bands: Vec<Bandpass> = HITS.iter().map(|&(_, f, q, _, _)| Bandpass::new(f * p, q)).collect();
-    let a = lp_coef(350.0);
-    let mut lo = 0.0f32;
+    // 帯域の中心周波数と、段階ごとの大きさ (dB)
+    const BANDS: [f32; 12] = [125.0, 198.0, 314.0, 500.0, 793.0, 1259.0, 2000.0, 3174.0, 5039.0, 8000.0, 12699.0, 20158.0];
+    const TICK_DB: [f32; 12] = [-60.0, -60.0, -60.0, -60.0, -50.0, -45.0, -40.0, -30.0, -22.0, -20.0, -25.0, -40.0];
+    const WHIRR_DB: [f32; 12] = [-40.0, -35.0, -29.0, -26.0, -19.0, -14.0, -14.0, -11.0, -13.0, -14.0, -20.0, -31.0];
+    const HIT_DB: [f32; 12] = [-27.0, -21.0, -14.0, -14.0, -11.0, -6.0, -5.0, -3.0, -6.0, -5.0, -10.0, -21.0];
+    const WHIRR: f32 = 0.012; // 「ジャー」の長さ
+    const HIT: f32 = 0.045; // 打撃の長さ
+    const TAIL: f32 = 0.018; // 余韻の消える速さ
+    let len = samples(WHIRR + HIT + 3.0 * TAIL).len();
+    let mut bands: Vec<Bandpass> = BANDS.iter().map(|&f| Bandpass::new((f * p).min(20000.0), 2.1)).collect();
+    let mut tones = [Bandpass::new(318.0 * p, 30.0), Bandpass::new(425.0 * p, 30.0), Bandpass::new(3023.0 * p, 40.0)];
+    let mut knock = [Bandpass::new(900.0 * p, 2.0), Bandpass::new(1440.0 * p, 2.0)];
+    let db = |d: f32| 10f32.powf(d / 20.0);
+    let mut s = vec![0.0f32; len];
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
         let x = n.next();
-        lo += a * (x - lo);
+        let th = t - WHIRR;
+        let tick = if t < 0.003 { (-t / 0.001).exp() } else { 0.0 };
+        let (whirr, hit) = if th < 0.0 {
+            // 始まりは急で、打撃まで 10dB ほど大きくなる
+            (db(-10.0 * (1.0 - t / WHIRR)) * (t / 0.002).min(1.0), 0.0)
+        } else {
+            let shape = if th < HIT { 1.0 - 0.35 * (-((th - HIT * 0.28) / (HIT * 0.06)).powi(2)).exp() } else { (-(th - HIT) / TAIL).exp() };
+            (0.0, shape * (th / 0.0015).min(1.0))
+        };
         let mut y = 0.0;
-        for (b, &(start, _, _, amp, tau)) in bands.iter_mut().zip(&HITS) {
-            let f = b.next(x);
-            if t >= start {
-                y += amp * f * (-(t - start) / tau).exp();
-            }
+        for (k, b) in bands.iter_mut().enumerate() {
+            y += (tick * db(TICK_DB[k]) + whirr * db(WHIRR_DB[k]) + hit * db(HIT_DB[k])) * b.next(x);
         }
-        // 紙を打ったときの台の鳴り
-        let tb = t - 0.007;
-        if tb >= 0.0 {
-            y += (0.9 * lo + 0.15 * (TAU * 140.0 * p * tb).sin()) * (-tb / 0.008).exp();
-        }
-        *v = y;
+        let ring: f32 = tones.iter_mut().map(|b| b.next(x)).sum();
+        // 「カッ」は短く山にした雑音で鳴らす (1 サンプルのインパルスだと鋭く飛び出てうるさい)
+        let ex = if th >= 0.0 { x * (1.0 - (-th / 0.0004).exp()) * (-th / 0.0012).exp() } else { 0.0 };
+        let k = knock[0].next(ex) + 0.5 * knock[1].next(ex);
+        let k_env = if th >= 0.0 { (-th / 0.006).exp() } else { 0.0 };
+        *v = y + 0.9 * hit * ring + 20.0 * k * k_env;
     }
-    finish_click(s, 0.2)
+    fade_out(&mut s, 0.01);
+    finish_click(s, 0.18)
 }
 
 /// 「ポップ」: サイン波を 1200Hz から 700Hz へすばやく下げながら、12ms ほどで消す
