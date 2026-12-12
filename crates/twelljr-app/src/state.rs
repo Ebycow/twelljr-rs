@@ -210,6 +210,8 @@ pub struct Core {
     pub kana_stats: Option<(twelljr_core::words::Mode, twelljr_core::kana::Stats)>,
     data_dir: PathBuf,
     shut: bool,
+    /// 戻す前に確かめたバックアップの中身 (その他の設定で ZIP を選んでから「置き換える」まで)
+    pub(crate) restore_pending: Option<twelljr_core::backup::Files>,
 }
 
 /// 補足データ (frmHeavy) の中身
@@ -261,6 +263,7 @@ impl Core {
             nigate: None,
             data_dir,
             shut: false,
+            restore_pending: None,
         }
     }
 
