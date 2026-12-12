@@ -263,18 +263,6 @@ impl App {
         }
     }
 
-    /// ヘルプの ReadMe (frmMain.mnuReadMe_Click): 実行ファイルの隣の ReadMe.txt を既定のアプリで開く。
-    /// macOS の .app では Contents/Resources、ポータブルでなければデータフォルダも探す
-    pub fn open_readme(&mut self) {
-        match twelljr_core::paths::readme(&self.data_dir) {
-            Some(p) => crate::shell::open(&p),
-            None => {
-                self.message = Some("ReadMe.txtが見つかりません。".to_string());
-                self.message_keikoku = false;
-            }
-        }
-    }
-
     pub fn save_settings(&mut self) {
         self.settings.last_mode = self.mode;
         self.settings.save(&self.data_dir);

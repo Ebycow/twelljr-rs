@@ -8,8 +8,6 @@ APP=dist/TWellJR.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/twelljr "$APP/Contents/MacOS/TWellJR"
-# ヘルプの「ReadMe」で開く (原版は実行ファイルの隣の ReadMe.txt)
-cp README.md "$APP/Contents/Resources/ReadMe.txt"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

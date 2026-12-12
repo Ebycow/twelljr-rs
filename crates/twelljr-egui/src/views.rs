@@ -383,10 +383,6 @@ pub fn menu_bar(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
             menu(ui, "ヘルプ(H)", |ui| {
-                if ui.button("ReadMe(R)").clicked() {
-                    app.open_readme();
-                    ui.close();
-                }
                 if ui.button("このソフトについて").clicked() {
                     app.windows.about = true;
                     ui.close();

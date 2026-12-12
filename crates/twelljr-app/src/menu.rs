@@ -251,7 +251,8 @@ pub fn bar(c: &Core) -> Vec<Item> {
             act("win:settings", "その他の設定..."),
         ],
     ));
-    v.push(sub("ヘルプ(H)", !busy, vec![act("readme", "ReadMe(R)"), act("win:about", "このソフトについて")]));
+    // 原版のヘルプにある「ReadMe」(mnuReadMe) は省く: 原版の ReadMe.txt は作者の文章で同梱できない
+    v.push(sub("ヘルプ(H)", !busy, vec![act("win:about", "このソフトについて")]));
     v
 }
 
@@ -373,10 +374,6 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
         "daily" => return Effect::Open(Win::Daily),
         "history" => return Effect::Open(Win::History),
         "sessions" => return Effect::Open(Win::Sessions),
-        "readme" => {
-            c.open_readme();
-            return Effect::None;
-        }
         "win" => {
             return match Win::from_label(arg) {
                 Some(w) => Effect::Open(w),

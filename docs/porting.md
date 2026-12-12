@@ -199,7 +199,7 @@
 - 元解析: `../analysis/pseudo.txt` (`Form_Load`, `Start_Click`, `mnuReadMe_Click`)
 - Rust対象: `src/main.rs`, `src/app.rs`, `src/settings.rs`, `src/views.rs`
 - 作業内容:
-  - [x] ヘルプメニューに `ReadMe` を追加し、`ReadMe.txt` を既定のアプリで開く（`App::open_readme`）。実行ファイルの隣・`.app` の `Contents/Resources`・データフォルダの順に探し、なければ原版と同じ「ReadMe.txtが見つかりません。」。`.app` には `scripts/bundle-macos.sh` が README.md を ReadMe.txt として入れる（原版の ReadMe.txt は作者の文章なので同梱しない。置けば開く）
+  - [x] ヘルプメニューの `ReadMe` は省く（原版の ReadMe.txt は作者の文章で同梱できず、どの版でも開くものがない）
   - [x] ウィンドウ位置の保存・復元を実装する（メイン画面のみ。`settings.window_pos` に拡大率 1 の座標で保存）
   - [x] 初回起動時のローマ字設定ダイアログ自動表示を実装する（原版は ComJR.twl がない = m528 が 0 のとき frmSetting を開く。Rust 版は settings.json がないとき）。架空データで開くことを確認済み
   - [x] 多重起動防止を実装する（原版は `App.PrevInstance` で「すでに起動しています。」→ End。Rust 版はデータフォルダの `twelljr.lock` を `File::try_lock` でロックし、同じデータフォルダを使うものが動いていれば同じ文言だけの小窓を出して終わる）。2 つ目を起動して確認済み
