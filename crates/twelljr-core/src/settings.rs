@@ -83,10 +83,12 @@ pub enum Skin {
     Classic,
     /// 枠を描かず、面の濃淡だけで分ける
     Flat,
+    /// 光と影で部品を浮き出させ、欄を彫り込む
+    Emboss,
 }
 
 impl Skin {
-    pub const ALL: [Skin; 3] = [Skin::Modern, Skin::Classic, Skin::Flat];
+    pub const ALL: [Skin; 4] = [Skin::Modern, Skin::Classic, Skin::Flat, Skin::Emboss];
 
     /// メニューなどで使う id (小文字)
     pub fn id(self) -> &'static str {
@@ -94,6 +96,7 @@ impl Skin {
             Skin::Modern => "modern",
             Skin::Classic => "classic",
             Skin::Flat => "flat",
+            Skin::Emboss => "emboss",
         }
     }
 
