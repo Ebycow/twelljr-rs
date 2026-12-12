@@ -267,16 +267,21 @@ let beepNow: AudioBufferSourceNode | null = null;
 function beepBuffer(id: string): AudioBuffer {
   let buf = beepBufs.get(id);
   if (!buf) {
-    const b = w.miss_sound_wav(id) as Uint8Array;
-    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    const rate = v.getUint32(24, true);
-    const n = Math.max(1, (b.byteLength - 44) >> 1);
-    const pcm = new Float32Array(n);
-    for (let i = 0; i < n && 44 + i * 2 + 1 < b.byteLength; i++) pcm[i] = v.getInt16(44 + i * 2, true) / 32768;
-    buf = new AudioBuffer({ length: n, sampleRate: rate, numberOfChannels: 1 });
-    buf.copyToChannel(pcm, 0);
+    buf = wavToBuffer(w.miss_sound_wav(id) as Uint8Array);
     beepBufs.set(id, buf);
   }
+  return buf;
+}
+
+/** WAV (モノラル 16 ビット PCM) を AudioBuffer にする */
+function wavToBuffer(b: Uint8Array): AudioBuffer {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const rate = b.byteLength >= 44 ? v.getUint32(24, true) : 44100;
+  const n = Math.max(1, (b.byteLength - 44) >> 1);
+  const pcm = new Float32Array(n);
+  for (let i = 0; i < n && 44 + i * 2 + 1 < b.byteLength; i++) pcm[i] = v.getInt16(44 + i * 2, true) / 32768;
+  const buf = new AudioBuffer({ length: n, sampleRate: rate, numberOfChannels: 1 });
+  buf.copyToChannel(pcm, 0);
   return buf;
 }
 
@@ -338,6 +343,29 @@ function beep(id: string) {
   }
 }
 
+/** タイプ音の波形 ("id:作り分け" ごと)。WAV は twelljr-core (sound.rs の TypeSound) が作る */
+const clickBufs = new Map<string, AudioBuffer>();
+
+/** タイプ音 (移植版で足した、正しく打つたびの音)。ミスの音と違い、前の音を止めずに重ねる (速く打つと続けて鳴る)。
+ *  AudioContext のないブラウザでは鳴らさない (<audio> では遅れて鳴ってかえって邪魔になる) */
+function click(id: string, variant: number) {
+  try {
+    if (typeof AudioContext === "undefined") return;
+    const ctx = audioContext();
+    const key = `${id}:${variant}`;
+    let buf = clickBufs.get(key);
+    if (!buf) {
+      buf = wavToBuffer(w.type_sound_wav(id, variant) as Uint8Array);
+      clickBufs.set(key, buf);
+    }
+    const src = new AudioBufferSourceNode(ctx, { buffer: buf });
+    src.connect(ctx.destination);
+    src.start();
+  } catch {
+    // 音を出せないブラウザでは鳴らさない
+  }
+}
+
 /** ファイルをダウンロードさせる (デスクトップ版がファイルを開くところ: TOP99 出力など) */
 function download(name: string, bytes: Uint8Array) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "text/plain" }));
@@ -351,7 +379,7 @@ function download(name: string, bytes: Uint8Array) {
 // ---- 起動 ----
 
 export async function start() {
-  (globalThis as Record<string, unknown>).twelljrHost = { beep, download };
+  (globalThis as Record<string, unknown>).twelljrHost = { beep, click, download };
   // 窓が裏に回ると Safari がページを止めて AudioContext が鳴らなくなることがある。裏に回ったら閉じておく
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") closeAudio();

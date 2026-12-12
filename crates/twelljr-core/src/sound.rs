@@ -1,5 +1,5 @@
-//! ミスの音。原版は OS の警告音 (VB の `Beep`) だけだが、移植版では音を選べる。
-//! OS の警告音以外はここで WAV を作り、鳴らすのは [`crate::shell::beep`] (Web 版は画面側) に任せる。
+//! ミスの音とタイプ音。原版は OS の警告音 (VB の `Beep`) だけだが、移植版ではミスの音を選べ、打つたびのタイプ音も足した。
+//! OS の警告音以外はここで WAV を作り、鳴らすのは [`crate::shell::beep`] / [`crate::shell::click`] (Web 版は画面側) に任せる。
 
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
@@ -229,6 +229,264 @@ fn etai() -> Vec<f32> {
     s
 }
 
+/// タイプ音 (正しく打ったキーごとに鳴らす短い音)。原版にはない移植版だけの機能で、既定は鳴らさない。
+/// 設定には [`TypeSound::id`] で書き、知らない id は [`TypeSound::Off`] で読む
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum TypeSound {
+    /// 鳴らさない (原版どおり)
+    #[default]
+    Off,
+    /// 「メカニカル」: 軸の「カチッ」と、キーが底に当たる低い「コッ」
+    Mechanical,
+    /// 「静音」: こもった小さな「コトッ」
+    Silent,
+    /// 「タイプライター」: 活字が紙を打つ「カタッ」という音
+    Typewriter,
+    /// 「ポップ」: 高さが下がりながら弾ける「ポッ」
+    Pop,
+    /// 「ウッド」: 木を叩いたような乾いた「コッ」
+    Wood,
+    /// 「ティック」: ごく小さく短い「チッ」
+    Tick,
+}
+
+impl From<String> for TypeSound {
+    fn from(s: String) -> TypeSound {
+        TypeSound::from_id(&s).unwrap_or_default()
+    }
+}
+
+impl From<TypeSound> for String {
+    fn from(k: TypeSound) -> String {
+        k.id().into()
+    }
+}
+
+impl TypeSound {
+    pub const ALL: [TypeSound; 7] = [TypeSound::Off, TypeSound::Mechanical, TypeSound::Silent, TypeSound::Typewriter, TypeSound::Pop, TypeSound::Wood, TypeSound::Tick];
+    /// 一つの音の作り分け (高さを少しずつ変える) の数。同じ音が続いても機械的に聞こえないよう、打つたびに替える
+    pub const VARIANTS: usize = 4;
+
+    /// 設定・メニューで使う id
+    pub fn id(self) -> &'static str {
+        match self {
+            TypeSound::Off => "off",
+            TypeSound::Mechanical => "mechanical",
+            TypeSound::Silent => "silent",
+            TypeSound::Typewriter => "typewriter",
+            TypeSound::Pop => "pop",
+            TypeSound::Wood => "wood",
+            TypeSound::Tick => "tick",
+        }
+    }
+
+    pub fn from_id(s: &str) -> Option<TypeSound> {
+        TypeSound::ALL.into_iter().find(|k| k.id() == s)
+    }
+
+    /// メニューの表示
+    pub fn label(self) -> &'static str {
+        match self {
+            TypeSound::Off => "鳴らさない(N)",
+            TypeSound::Mechanical => "メカニカル(M)",
+            TypeSound::Silent => "静音(S)",
+            TypeSound::Typewriter => "タイプライター(T)",
+            TypeSound::Pop => "ポップ(P)",
+            TypeSound::Wood => "ウッド(W)",
+            TypeSound::Tick => "ティック(K)",
+        }
+    }
+
+    /// variant 番目 (0..[`TypeSound::VARIANTS`]) の WAV (モノラル 16 ビット)。鳴らさないときは None
+    pub fn wav(self, variant: usize) -> Option<Vec<u8>> {
+        // 作り分けごとの高さと雑音の種
+        const PITCH: [f32; TypeSound::VARIANTS] = [1.0, 0.965, 1.035, 0.985];
+        let v = variant % TypeSound::VARIANTS;
+        let (p, mut n) = (PITCH[v], Noise(0x2545_f491 ^ (v as u32 + 1).wrapping_mul(0x9e37_79b9)));
+        let s = match self {
+            TypeSound::Off => return None,
+            TypeSound::Mechanical => mechanical(p, &mut n),
+            TypeSound::Silent => silent(p, &mut n),
+            TypeSound::Typewriter => typewriter(p, &mut n),
+            TypeSound::Pop => pop(p),
+            TypeSound::Wood => wood(p, &mut n),
+            TypeSound::Tick => tick(p, &mut n),
+        };
+        Some(wav(&s))
+    }
+}
+
+/// 白色雑音 (xorshift。作り分けごとに種を変える)
+struct Noise(u32);
+
+impl Noise {
+    fn next(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        self.0 as f32 / u32::MAX as f32 * 2.0 - 1.0
+    }
+}
+
+/// 1 次のローパスの係数 (遮断周波数 hz)
+fn lp_coef(hz: f32) -> f32 {
+    1.0 - (-TAU * hz / RATE as f32).exp()
+}
+
+/// 2 次のバンドパス (RBJ の式。中心での大きさは 1)。雑音を通して、帯域を絞った打音を作る
+struct Bandpass {
+    b0: f32,
+    a1: f32,
+    a2: f32,
+    x1: f32,
+    x2: f32,
+    y1: f32,
+    y2: f32,
+}
+
+impl Bandpass {
+    fn new(hz: f32, q: f32) -> Bandpass {
+        let w = TAU * hz / RATE as f32;
+        let alpha = w.sin() / (2.0 * q);
+        let a0 = 1.0 + alpha;
+        Bandpass { b0: alpha / a0, a1: -2.0 * w.cos() / a0, a2: (1.0 - alpha) / a0, x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0 }
+    }
+
+    fn next(&mut self, x: f32) -> f32 {
+        let y = self.b0 * (x - self.x2) - self.a1 * self.y1 - self.a2 * self.y2;
+        (self.x2, self.x1, self.y2, self.y1) = (self.x1, x, self.y1, y);
+        y
+    }
+}
+
+/// タイプ音の仕上げ: 頭の 0.5ms を丸め、最後の 3ms で消しきり、大きさをそろえる
+fn finish_click(mut s: Vec<f32>, peak: f32) -> Vec<f32> {
+    let attack = (0.0005 * RATE as f32) as usize;
+    for (i, v) in s.iter_mut().take(attack).enumerate() {
+        *v *= i as f32 / attack as f32;
+    }
+    fade_out(&mut s, 0.003);
+    normalize(&mut s, peak);
+    s
+}
+
+/// 「メカニカル」: 高い雑音の「カチッ」(1.5ms) と軸のばねの響き (3.2kHz)、8ms 遅れて底に当たる 190Hz の「コッ」
+fn mechanical(p: f32, n: &mut Noise) -> Vec<f32> {
+    let mut s = samples(0.06);
+    let (a, a2) = (lp_coef(2500.0), lp_coef(900.0));
+    let (mut lo, mut lo2) = (0.0f32, 0.0f32);
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let x = n.next();
+        lo += a * (x - lo);
+        lo2 += a2 * (x - lo2);
+        let click = (x - lo) * (-t / 0.0015).exp();
+        let spring = 0.25 * (TAU * 3200.0 * p * t).sin() * (-t / 0.006).exp();
+        let tb = t - 0.008;
+        let thock = if tb < 0.0 { 0.0 } else { 0.7 * (TAU * 190.0 * p * tb).sin() * (-tb / 0.012).exp() + 1.2 * lo2 * (-tb / 0.003).exp() };
+        *v = click + spring + thock;
+    }
+    finish_click(s, 0.13)
+}
+
+/// 「静音」: 700Hz より下だけ残した雑音の「コッ」と 260Hz の短い響き
+fn silent(p: f32, n: &mut Noise) -> Vec<f32> {
+    let mut s = samples(0.05);
+    let a = lp_coef(700.0 * p);
+    let mut lo = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        lo += a * (n.next() - lo);
+        *v = 2.0 * lo * (-t / 0.004).exp() + 0.5 * (TAU * 260.0 * p * t).sin() * (-t / 0.01).exp();
+    }
+    finish_click(s, 0.16)
+}
+
+/// 「タイプライター」: 1 打で「カタッ」と 2 度鳴らす。キーを押す小さな音、7ms 後に活字が紙を打つ中音域の打音 (帯域を絞った雑音) と
+/// 台の低い鳴り、24ms 後に送り機構の高く乾いた「タ」、40ms 後に活字が戻るかすかな音。純音は使わない (ガラスのように聞こえるので)
+fn typewriter(p: f32, n: &mut Noise) -> Vec<f32> {
+    // (始まり 秒, 中心周波数, Q, 大きさ, 消える速さ 秒)
+    const HITS: [(f32, f32, f32, f32, f32); 6] = [
+        (0.0, 2000.0, 1.0, 0.25, 0.001),  // キーを押す
+        (0.007, 1600.0, 1.2, 1.0, 0.003), // 活字が紙を打つ
+        (0.007, 3200.0, 2.0, 0.45, 0.002),
+        (0.024, 3800.0, 2.5, 1.0, 0.002), // 送り機構
+        (0.024, 2400.0, 3.0, 0.4, 0.003),
+        (0.04, 1200.0, 1.5, 0.2, 0.002), // 活字が戻る
+    ];
+    let mut s = samples(0.07);
+    let mut bands: Vec<Bandpass> = HITS.iter().map(|&(_, f, q, _, _)| Bandpass::new(f * p, q)).collect();
+    let a = lp_coef(350.0);
+    let mut lo = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let x = n.next();
+        lo += a * (x - lo);
+        let mut y = 0.0;
+        for (b, &(start, _, _, amp, tau)) in bands.iter_mut().zip(&HITS) {
+            let f = b.next(x);
+            if t >= start {
+                y += amp * f * (-(t - start) / tau).exp();
+            }
+        }
+        // 紙を打ったときの台の鳴り
+        let tb = t - 0.007;
+        if tb >= 0.0 {
+            y += (0.9 * lo + 0.15 * (TAU * 140.0 * p * tb).sin()) * (-tb / 0.008).exp();
+        }
+        *v = y;
+    }
+    finish_click(s, 0.2)
+}
+
+/// 「ポップ」: サイン波を 1200Hz から 700Hz へすばやく下げながら、12ms ほどで消す
+fn pop(p: f32) -> Vec<f32> {
+    let mut s = samples(0.045);
+    let mut phase = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        phase += (700.0 + 500.0 * (-t / 0.006).exp()) * p / RATE as f32;
+        *v = (TAU * phase).sin() * (-t / 0.012).exp();
+    }
+    finish_click(s, 0.11)
+}
+
+/// 「ウッド」: 木を叩いた乾いた「コッ」。480Hz の基音は叩いた瞬間だけ少し高く、15ms ほどで消す。
+/// 2.76 倍の上の音は 4ms で消し、こもった胴の鳴り (900Hz あたりの雑音) と低い雑音の打音を足して、全体の高音を削る
+fn wood(p: f32, n: &mut Noise) -> Vec<f32> {
+    let mut s = samples(0.06);
+    let mut body = Bandpass::new(900.0 * p, 3.0);
+    let (a, a_out) = (lp_coef(1200.0), lp_coef(2500.0));
+    let (mut lo, mut out) = (0.0f32, 0.0f32);
+    let mut phase = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let x = n.next();
+        lo += a * (x - lo);
+        phase += 480.0 * p * (1.0 + 0.06 * (-t / 0.004).exp()) / RATE as f32;
+        let tone = (TAU * phase).sin() * (-t / 0.015).exp() + 0.25 * (TAU * 2.76 * phase).sin() * (-t / 0.004).exp();
+        let knock = 1.2 * lo * (-t / 0.003).exp() + 0.6 * body.next(x) * (-t / 0.006).exp();
+        out += a_out * (tone + knock - out);
+        *v = out;
+    }
+    finish_click(s, 0.12)
+}
+
+/// 「ティック」: 5.2kHz のサイン波を 2.5ms ほどで消し、頭にごく短い高い雑音
+fn tick(p: f32, n: &mut Noise) -> Vec<f32> {
+    let mut s = samples(0.02);
+    let a = lp_coef(4000.0);
+    let mut lo = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        let x = n.next();
+        lo += a * (x - lo);
+        *v = (TAU * 5200.0 * p * t).sin() * (-t / 0.0025).exp() + 0.5 * (x - lo) * (-t / 0.0008).exp();
+    }
+    finish_click(s, 0.12)
+}
+
 /// 最後の sec 秒で消しきる
 fn fade_out(s: &mut [f32], sec: f32) {
     let n = s.len();
@@ -298,6 +556,49 @@ mod tests {
             if let Some(w) = k.wav() {
                 std::fs::write(format!("{dir}/{}.wav", k.id()), w).unwrap();
             }
+        }
+        for k in TypeSound::ALL {
+            for v in 0..TypeSound::VARIANTS {
+                if let Some(w) = k.wav(v) {
+                    std::fs::write(format!("{dir}/type-{}-{v}.wav", k.id()), w).unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn type_sound_ids_round_trip() {
+        for k in TypeSound::ALL {
+            assert_eq!(TypeSound::from_id(k.id()), Some(k));
+        }
+        assert_eq!(serde_json::to_string(&TypeSound::Wood).unwrap(), "\"wood\"");
+        assert_eq!(serde_json::from_str::<TypeSound>("\"wood\"").unwrap(), TypeSound::Wood);
+        // 知らない id は鳴らさない
+        assert_eq!(serde_json::from_str::<TypeSound>("\"nothing\"").unwrap(), TypeSound::Off);
+        assert_eq!(TypeSound::default(), TypeSound::Off);
+    }
+
+    /// タイプ音: 速く打っても重なりすぎないよう短く、ミスの音 (ピッ) より小さく、最後は消えきっている。作り分けはそれぞれ違う
+    #[test]
+    fn type_sounds_are_short_and_quiet() {
+        assert!(TypeSound::Off.wav(0).is_none());
+        for k in TypeSound::ALL.into_iter().filter(|&k| k != TypeSound::Off) {
+            let ws: Vec<Vec<u8>> = (0..TypeSound::VARIANTS).map(|v| k.wav(v).unwrap()).collect();
+            for w in &ws {
+                assert_eq!(&w[..4], b"RIFF");
+                let p = pcm(w);
+                assert!(p.len() as f32 / RATE as f32 <= 0.1, "{k:?}");
+                let m = p.iter().map(|v| v.unsigned_abs()).max().unwrap() as f32 / 32767.0;
+                assert!(m <= 0.221 && m > 0.1, "{k:?}: {m}");
+                // 平均の大きさはミスの音の「ピッ」(およそ 0.034) より小さい
+                let rms = (p.iter().map(|&x| (x as f32 / 32767.0).powi(2)).sum::<f32>() / p.len() as f32).sqrt();
+                assert!(rms < 0.031, "{k:?}: {rms}");
+                assert!(p.last().unwrap().unsigned_abs() < 200, "{k:?}");
+                assert!(p.first().unwrap().unsigned_abs() < 200, "{k:?}");
+            }
+            assert_ne!(ws[0], ws[1], "{k:?}");
+            // 同じ作り分けは何度作っても同じ
+            assert_eq!(ws[2], k.wav(2).unwrap(), "{k:?}");
         }
     }
 

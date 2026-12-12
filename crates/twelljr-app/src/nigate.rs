@@ -256,9 +256,11 @@ impl Core {
                     None => KeyIn::Backspace,
                 };
                 let (done, missed) = n.key(k, ms);
-                // frmNigate の KeyPress も g_630092 = 0 なら rtcBeep
+                // frmNigate の KeyPress も g_630092 = 0 なら rtcBeep。ほかの打鍵はタイプ音
                 if missed && self.settings.miss_beep {
                     twelljr_core::shell::beep(self.settings.miss_sound);
+                } else {
+                    twelljr_core::shell::click(self.settings.type_sound);
                 }
                 // 克服 (KeyPress の loc_1783 / proc_511590)
                 if done {

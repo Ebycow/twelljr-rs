@@ -369,9 +369,12 @@ impl Core {
         let before = t.misses;
         let o = t.key(k, ms.max(0.0).round());
         let missed = t.misses > before;
-        // ミスの音 (KeyPress: g_630092 = 0 なら rtcBeep)。BackSpace 待ちの誤打鍵やミス制限で中断する打鍵でも鳴る
+        // ミスの音 (KeyPress: g_630092 = 0 なら rtcBeep)。BackSpace 待ちの誤打鍵やミス制限で中断する打鍵でも鳴る。
+        // ほかの打鍵はタイプ音 (移植版で足したもの。ミスの音を出さない設定なら、ミスした打鍵でも鳴らす)
         if missed && self.settings.miss_beep {
             twelljr_core::shell::beep(self.settings.miss_sound);
+        } else {
+            twelljr_core::shell::click(self.settings.type_sound);
         }
         let ended = matches!(o, Outcome::Finished | Outcome::Aborted(_));
         if ended {
