@@ -238,8 +238,10 @@ pub enum TypeSound {
     /// 鳴らさない (原版どおり)
     #[default]
     Off,
-    /// 「メカニカル」: 軸の「カチッ」と、キーが底に当たる低い「コッ」
+    /// 「メカニカル」: キーが底に当たる硬い「カチャッ」と、机に響く低い「ドッ」
     Mechanical,
+    /// 「パンタグラフ」: 浅いキーで机ごと鳴らす、低く丸い「トッ」
+    Pantograph,
     /// 「静音」: こもった小さな「コトッ」
     Silent,
     /// 「タイプライター」: 活字が紙を打つ「カタッ」という音
@@ -265,7 +267,7 @@ impl From<TypeSound> for String {
 }
 
 impl TypeSound {
-    pub const ALL: [TypeSound; 7] = [TypeSound::Off, TypeSound::Mechanical, TypeSound::Silent, TypeSound::Typewriter, TypeSound::Pop, TypeSound::Wood, TypeSound::Tick];
+    pub const ALL: [TypeSound; 8] = [TypeSound::Off, TypeSound::Mechanical, TypeSound::Pantograph, TypeSound::Silent, TypeSound::Typewriter, TypeSound::Pop, TypeSound::Wood, TypeSound::Tick];
     /// 一つの音の作り分け (高さを少しずつ変える) の数。同じ音が続いても機械的に聞こえないよう、打つたびに替える
     pub const VARIANTS: usize = 4;
 
@@ -274,6 +276,7 @@ impl TypeSound {
         match self {
             TypeSound::Off => "off",
             TypeSound::Mechanical => "mechanical",
+            TypeSound::Pantograph => "pantograph",
             TypeSound::Silent => "silent",
             TypeSound::Typewriter => "typewriter",
             TypeSound::Pop => "pop",
@@ -291,6 +294,7 @@ impl TypeSound {
         match self {
             TypeSound::Off => "鳴らさない(N)",
             TypeSound::Mechanical => "メカニカル(M)",
+            TypeSound::Pantograph => "パンタグラフ(A)",
             TypeSound::Silent => "静音(S)",
             TypeSound::Typewriter => "タイプライター(T)",
             TypeSound::Pop => "ポップ(P)",
@@ -308,6 +312,7 @@ impl TypeSound {
         let s = match self {
             TypeSound::Off => return None,
             TypeSound::Mechanical => mechanical(p, &mut n),
+            TypeSound::Pantograph => pantograph(p, &mut n),
             TypeSound::Silent => silent(p, &mut n),
             TypeSound::Typewriter => typewriter(p, &mut n),
             TypeSound::Pop => pop(p),
@@ -595,23 +600,144 @@ fn finish_click(mut s: Vec<f32>, peak: f32) -> Vec<f32> {
     s
 }
 
-/// 「メカニカル」: 高い雑音の「カチッ」(1.5ms) と軸のばねの響き (3.2kHz)、8ms 遅れて底に当たる 190Hz の「コッ」
+/// 「メカニカル」: メカニカルキーボードを底まで打ち込んだ音。三つの音を混ぜる:
+/// * 硬い「カチャッ」: 2.33kHz を中心に 1.97k・2.72k・3.33kHz が並ぶ共鳴。すぐ消え、1kHz あたりの「コ」は少し長く残る。
+///   2.35k・4k・5.5kHz のチリッとした響きが少しだけあとに残る (強すぎると耳につくので控えめにした)
+/// * 雑音の「シャッ」: 2.5kHz を中心にした雑音を短く鳴らし、共鳴だけのカリカリした硬さを和らげる
+/// * 机に響く低い「ドッ」: 叩いた瞬間に音程が 145Hz から 55Hz へ落ちる打撃 ([`Thump`])
+///
+/// 85ms ほどあとに、キーが戻る音を小さく鳴らす。打つたびに雑音が変わっても混ざり具合がそろうよう、雑音と「ドッ」は
+/// カチャッの大きさ (RMS) に対する比で混ぜる。共鳴を一斉に鳴らした最初の 1ms ほどは鋭く飛び出て、速く打つとうるさいので、
+/// カチャッと雑音の出だしを 1.2ms ほどかけて丸める (「ドッ」は丸めない)
 fn mechanical(p: f32, n: &mut Noise) -> Vec<f32> {
-    let mut s = samples(0.06);
-    let (a, a2) = (lp_coef(2500.0), lp_coef(900.0));
-    let (mut lo, mut lo2) = (0.0f32, 0.0f32);
+    // 底打ちまでの間 (頭の丸めにかからないよう少しあける)
+    const DOWN: f32 = 0.001;
+    // カチャッ・コの共鳴 (中心周波数, Q, 大きさ)。Q は消える速さ (τ = Q / πf) から決めた
+    const CLACK: [(f32, f32, f32); 6] = [(2330.0, 16.0, 1.0), (1970.0, 13.0, 0.5), (2720.0, 17.0, 0.6), (3330.0, 20.0, 0.5), (1010.0, 20.0, 0.35), (4700.0, 16.0, 0.4)];
+    // あとに残る響き
+    const RING: [(f32, f32, f32); 3] = [(2350.0, 70.0, 0.8), (4030.0, 60.0, 0.9), (5550.0, 50.0, 0.7)];
+    const G: f32 = 180.0; // 共鳴の大きさ
+    const NZ: f32 = 0.5; // 共鳴を鳴らす打撃の雑音
+    const H: f32 = 0.6; // 打った瞬間の高い雑音
+    const UPA: f32 = 0.35; // 戻りの大きさ
+    const ATTACK: f32 = 0.0012; // 出だしを丸める長さ
+    const PEAK: f32 = 0.11;
+    // 混ぜる比 (カチャッは残る響きまで入れた大きさを 1 とする)
+    const MIX_CLACK: f32 = 0.75;
+    const MIX_RING: f32 = 0.5; // 残る響きはカチャッの中でさらに半分
+    const MIX_NOISE: f32 = 0.4;
+    const MIX_THUMP: f32 = 1.1;
+    let up = DOWN + 0.085 / p;
+    let len = samples(0.15).len();
+    let (mut clack, mut ring, mut noise, mut thump) = (vec![0.0f32; len], vec![0.0f32; len], vec![0.0f32; len], vec![0.0f32; len]);
+    // 戻りの共鳴は少し高めに鳴る
+    let res = |list: &[(f32, f32, f32)], k: f32| -> Vec<(Bandpass, Bandpass, f32)> { list.iter().map(|&(f, q, a)| (Bandpass::new(f * p, q), Bandpass::new(f * p * k, q), a)).collect() };
+    let (mut clack_res, mut ring_res) = (res(&CLACK, 1.03), res(&RING, 1.03));
+    let mut noise_bands = [Bandpass::new(2500.0 * p, 0.8), Bandpass::new(4500.0 * p, 1.0)];
+    let (mut thump_down, mut thump_up) = (Thump::new(p, 0.0, 0.0007, 0.035), Thump::new(p, 0.0, 0.0007, 0.035));
+    let (a_hi, a_lo) = (lp_coef(4000.0), lp_coef(250.0));
+    let (mut hi_lo, mut lo) = (0.0f32, 0.0f32);
+    let (d0, u0) = ((DOWN * RATE as f32) as usize, (up * RATE as f32) as usize);
+    for i in 0..len {
+        let t = i as f32 / RATE as f32;
+        let x = n.next();
+        hi_lo += a_hi * (x - hi_lo);
+        lo += a_lo * (x - lo);
+        let (td, tu) = (t - DOWN, t - up);
+        let hit = |t: f32, at: usize| (if i == at { 1.0 } else { 0.0 }) + if t >= 0.0 { NZ * x * (-t / 0.0004).exp() } else { 0.0 };
+        let (imp, imp_up) = (hit(td, d0), UPA * hit(tu, u0));
+        let sum = |list: &mut [(Bandpass, Bandpass, f32)]| list.iter_mut().map(|(d, u, a)| *a * (d.next(imp) + u.next(imp_up))).sum::<f32>();
+        let air = |t: f32| if t >= 0.0 { H * (x - hi_lo) * (-t / 0.0015).exp() } else { 0.0 };
+        clack[i] = G * sum(&mut clack_res) + air(td) + UPA * air(tu);
+        ring[i] = G * sum(&mut ring_res);
+        let env = |t: f32| if t >= 0.0 { (-t / 0.002).exp() + 0.2 * (-t / 0.006).exp() } else { 0.0 };
+        noise[i] = (noise_bands[0].next(x) + 0.6 * noise_bands[1].next(x)) * (env(td) + UPA * env(tu));
+        thump[i] = thump_down.next(td, lo) + 0.2 * thump_up.next(tu, lo);
+    }
+    let r = rms(&clack.iter().zip(&ring).map(|(c, g)| c + g).collect::<Vec<f32>>());
+    let (kn, kt) = (MIX_NOISE * r / rms(&noise), MIX_THUMP * r / rms(&thump));
+    let s = (0..len)
+        .map(|i| {
+            let td = i as f32 / RATE as f32 - DOWN;
+            let attack = if td < 0.0 { 0.0 } else { 1.0 - (-td / ATTACK).exp() };
+            attack * (MIX_CLACK * (clack[i] + MIX_RING * ring[i]) + kn * noise[i]) + kt * thump[i]
+        })
+        .collect();
+    // 出だしを丸めたぶん、いちばん大きいところが下がるので、ほかのタイプ音より小さい値でそろえる (平均の大きさは同じくらい)
+    finish_click(s, PEAK)
+}
+
+/// 「パンタグラフ」: ノート PC のような浅いキーを、机ごと鳴らすように打った音。音程が落ちる低い「ドッ」([`Thump`]) と
+/// 木の机の板の響き ([`Desk`]) だけで作り、カチャッは入れない。低い音だけだと鳴り始めが遅れて聞こえるので、待ちを入れず、
+/// 「ドッ」を波の山から鳴らし始める。85ms ほどあとに、キーが戻る音をごく小さく鳴らす
+fn pantograph(p: f32, n: &mut Noise) -> Vec<f32> {
+    // 机の音を低め・長めにする
+    const HEAVY: f32 = 0.8;
+    let up = 0.085 / p;
+    let mut s = samples(0.15);
+    let (mut thump_down, mut thump_up) = (Thump::new(p * HEAVY, TAU / 4.0, 0.0002, 0.06), Thump::new(p * HEAVY, 0.0, 0.0002, 0.06));
+    let (mut desk_down, mut desk_up) = (Desk::new(p * HEAVY), Desk::new(p * HEAVY));
+    let a_lo = lp_coef(250.0);
+    let mut lo = 0.0f32;
+    let u0 = (up * RATE as f32) as usize;
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
         let x = n.next();
-        lo += a * (x - lo);
-        lo2 += a2 * (x - lo2);
-        let click = (x - lo) * (-t / 0.0015).exp();
-        let spring = 0.25 * (TAU * 3200.0 * p * t).sin() * (-t / 0.006).exp();
-        let tb = t - 0.008;
-        let thock = if tb < 0.0 { 0.0 } else { 0.7 * (TAU * 190.0 * p * tb).sin() * (-tb / 0.012).exp() + 1.2 * lo2 * (-tb / 0.003).exp() };
-        *v = click + spring + thock;
+        lo += a_lo * (x - lo);
+        let tu = t - up;
+        // 机を打つ力: 1 サンプルのインパルスと短い雑音
+        let hit = |t: f32, at: usize| if t >= 0.0 { (if i == at { 1.0 } else { 0.0 }) + 0.6 * x * (-t / 0.0015).exp() } else { 0.0 };
+        let down = thump_down.next(t, lo) + 120.0 * desk_down.next(hit(t, 0));
+        let back = thump_up.next(tu, lo) + 120.0 * desk_up.next(hit(tu, u0));
+        *v = down + 0.15 * back;
     }
-    finish_click(s, 0.13)
+    // 低い音が長く続くので、ほかより少し小さく
+    finish_click(s, 0.21)
+}
+
+/// 机に響く低い「ドッ」: 叩いた瞬間に音程が 145Hz から 55Hz へすばやく落ちる打撃に、250Hz より下の雑音を短く添える
+struct Thump {
+    /// 高さの倍率
+    k: f32,
+    phase: f32,
+    /// 立ち上がりと消える速さ (秒)
+    attack: f32,
+    tau: f32,
+}
+
+impl Thump {
+    fn new(k: f32, phase: f32, attack: f32, tau: f32) -> Thump {
+        Thump { k, phase, attack, tau }
+    }
+
+    /// t は打ってからの秒 (負ならまだ鳴らさない)、lo は 250Hz より下の雑音
+    fn next(&mut self, t: f32, lo: f32) -> f32 {
+        if t < 0.0 {
+            return 0.0;
+        }
+        let f = (55.0 + 90.0 * (-t / 0.010).exp()) * self.k;
+        self.phase += TAU * f / RATE as f32;
+        (1.0 - (-t / self.attack).exp()) * (-t / self.tau).exp() * self.phase.sin() + 3.0 * lo * (-t / 0.006).exp()
+    }
+}
+
+/// 木の机の板の響き: 90〜560Hz のそろわない鳴り (中心周波数, Q, 大きさ)
+struct Desk(Vec<(Bandpass, f32)>);
+
+impl Desk {
+    fn new(k: f32) -> Desk {
+        const MODES: [(f32, f32, f32); 5] = [(90.0, 4.0, 1.0), (150.0, 5.0, 0.8), (235.0, 6.0, 0.6), (370.0, 6.0, 0.4), (560.0, 7.0, 0.25)];
+        Desk(MODES.iter().map(|&(f, q, a)| (Bandpass::new(f * k, q), a)).collect())
+    }
+
+    fn next(&mut self, x: f32) -> f32 {
+        self.0.iter_mut().map(|(b, a)| *a * b.next(x)).sum()
+    }
+}
+
+/// 二乗平均の平方根 (音の大きさ)
+fn rms(s: &[f32]) -> f32 {
+    (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt()
 }
 
 /// 「静音」: 700Hz より下だけ残した雑音の「コッ」と 260Hz の短い響き
@@ -818,7 +944,8 @@ mod tests {
             for w in &ws {
                 assert_eq!(&w[..4], b"RIFF");
                 let p = pcm(w);
-                assert!(p.len() as f32 / RATE as f32 <= 0.1, "{k:?}");
+                // メカニカル・パンタグラフはキーが戻る音まで含めるので少し長い
+                assert!(p.len() as f32 / RATE as f32 <= 0.15, "{k:?}");
                 let m = p.iter().map(|v| v.unsigned_abs()).max().unwrap() as f32 / 32767.0;
                 assert!(m <= 0.221 && m > 0.1, "{k:?}: {m}");
                 // 平均の大きさはミスの音の「ピッ」(およそ 0.034) より小さい

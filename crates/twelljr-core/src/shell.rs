@@ -171,10 +171,14 @@ mod native {
         play_ns(wav(k), &LAST);
     }
 
+    /// タイプ音は枠を 4 つ順に使い、重ねて鳴らす (速く打っても前の音の尾やキーが戻る音が切れない)
     #[cfg(target_os = "macos")]
     pub fn click(k: TypeSound, v: usize) {
-        static LAST: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
-        play_ns(click_wav(k, v), &LAST);
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static SLOTS: [std::sync::Mutex<usize>; 4] = [const { std::sync::Mutex::new(0) }; 4];
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let i = NEXT.fetch_add(1, Ordering::Relaxed) % SLOTS.len();
+        play_ns(click_wav(k, v), &SLOTS[i]);
     }
 
     #[cfg(target_os = "macos")]
