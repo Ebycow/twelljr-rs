@@ -338,9 +338,10 @@ function beep(id: string) {
   }
 }
 
-/** ファイルをダウンロードさせる (デスクトップ版がファイルを開くところ: TOP99 出力など) */
+/** ファイルをダウンロードさせる (デスクトップ版がファイルを開くところ: TOP99 出力など。記録のバックアップは ZIP) */
 function download(name: string, bytes: Uint8Array) {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "text/plain" }));
+  const type = name.toLowerCase().endsWith(".zip") ? "application/zip" : "text/plain";
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

@@ -39,6 +39,45 @@ pub fn open(p: &Path) {
     }
 }
 
+/// 作ったファイル (記録のバックアップ) を利用者に渡す。保存した場所を返す。
+/// デスクトップ版は「ダウンロード」フォルダ (なければホーム) に書き、ファイルマネージャーでその場所を見せる。
+/// Web 版はブラウザにダウンロードさせる (場所は分からないのでファイル名を返す)
+pub fn save_file(name: &str, bytes: &[u8]) -> std::io::Result<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let p = format!("/download/{name}");
+        crate::vfs::put(&p, bytes.to_vec(), None);
+        open(Path::new(&p));
+        crate::vfs::forget(&p);
+        Ok(name.to_string())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let dirs = directories::UserDirs::new();
+        let dir = dirs
+            .as_ref()
+            .and_then(|d| d.download_dir().map(Path::to_path_buf))
+            .or_else(|| dirs.as_ref().map(|d| d.home_dir().to_path_buf()))
+            .ok_or_else(|| std::io::Error::other("保存するフォルダが見つかりません"))?;
+        let p = dir.join(name);
+        std::fs::write(&p, bytes)?;
+        reveal(&p);
+        Ok(p.display().to_string())
+    }
+}
+
+/// ファイルのある場所をファイルマネージャーで開き、そのファイルを選んでおく (できない OS はフォルダを開くだけ)
+#[cfg(not(target_arch = "wasm32"))]
+fn reveal(p: &Path) {
+    #[cfg(target_os = "macos")]
+    let r = Command::new("open").arg("-R").arg(p).spawn();
+    #[cfg(target_os = "windows")]
+    let r = Command::new("explorer").arg(format!("/select,{}", p.display())).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let r = Command::new("xdg-open").arg(p.parent().unwrap_or(p)).spawn();
+    let _ = r;
+}
+
 /// ミスの音を鳴らす。待たずに戻る。前の音が鳴りきっていなければ止めて鳴らし直す。
 /// [`MissSound::Os`] は OS 標準の警告音 (原版の VB `Beep` = rtcBeep)、ほかは [`MissSound::wav`] の音
 pub fn beep(kind: MissSound) {
