@@ -40,6 +40,30 @@ mod imp {
         std::fs::metadata(p).and_then(|m| m.modified()).ok()
     }
 
+    pub fn remove_file(p: &Path) -> io::Result<()> {
+        std::fs::remove_file(p)
+    }
+
+    /// dir の下のファイル (サブフォルダの中も) を、dir からの "/" 区切りの相対パスで返す
+    pub fn list_files(dir: &Path) -> Vec<String> {
+        fn walk(base: &Path, rel: &str, out: &mut Vec<String>) {
+            let Ok(rd) = std::fs::read_dir(base.join(rel)) else { return };
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let r = if rel.is_empty() { name } else { format!("{rel}/{name}") };
+                match e.file_type() {
+                    Ok(t) if t.is_dir() => walk(base, &r, out),
+                    Ok(t) if t.is_file() => out.push(r),
+                    _ => {}
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(dir, "", &mut out);
+        out.sort();
+        out
+    }
+
     /// 読み取り専用なら外す (原版の rtcSetFileAttr(..., 0))
     pub fn clear_readonly(p: &Path) {
         if let Ok(meta) = std::fs::metadata(p) {
@@ -126,6 +150,22 @@ mod imp {
     pub fn modified(p: &Path) -> Option<SystemTime> {
         let ms = FS.with_borrow(|fs| fs.mtime.get(&key(p)).copied())?;
         Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(ms.max(0.0) as u64))
+    }
+
+    pub fn remove_file(p: &Path) -> io::Result<()> {
+        let k = key(p);
+        FS.with_borrow_mut(|fs| {
+            fs.files.remove(&k).ok_or_else(not_found)?;
+            fs.mtime.remove(&k);
+            fs.dirty.insert(k);
+            Ok(())
+        })
+    }
+
+    /// dir の下のファイルを、dir からの "/" 区切りの相対パスで返す
+    pub fn list_files(dir: &Path) -> Vec<String> {
+        let prefix = format!("{}/", key(dir).trim_end_matches('/'));
+        FS.with_borrow(|fs| fs.files.keys().filter_map(|k| k.strip_prefix(&prefix)).map(str::to_string).collect())
     }
 
     pub fn clear_readonly(_: &Path) {}

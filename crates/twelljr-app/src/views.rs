@@ -49,12 +49,14 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         Win::NigateSettei => json!({ "title": w.title(), "text": format!("{}", c.settings.weak_threshold) }),
         // 移植版だけの画面: 版と、非公式の移植であること、データの保存先
         Win::About => json!({ "title": w.title(), "version": env!("TWELLJR_VERSION"), "commit": env!("TWELLJR_COMMIT"), "dir": data_place(c) }),
-        // 移植版だけの設定: ミスで中断した記録を残すか、データの保存先 (デスクトップ版はフォルダを開ける)
+        // 移植版だけの設定: ミスで中断した記録を残すか、データの保存先 (デスクトップ版はフォルダを開ける)、
+        // 記録の引き継ぎ・バックアップ (web: ブラウザにダウンロードさせる)
         Win::Settings => json!({
             "title": w.title(),
             "saveMissAborts": c.settings.save_miss_aborts,
             "dir": data_place(c),
             "canOpen": !cfg!(target_arch = "wasm32"),
+            "web": cfg!(target_arch = "wasm32"),
         }),
         // 移植版だけ: スキンの設定。今の形・配色・背景は look にある。ページの背景は Web 版だけ
         Win::Skin => json!({
@@ -279,6 +281,31 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
         // その他の設定の「フォルダを開く」(デスクトップ版だけ)
         (Win::Settings, "openDir") => {
             twelljr_core::shell::open(c.store.dir());
+            (Effect::None, Value::Null)
+        }
+        // 記録の引き継ぎ・バックアップ: 今の記録を ZIP にして渡す。{ saved: 渡した先 } か { error }
+        (Win::Settings, "backupSave") => {
+            let out = match c.backup_save(false) {
+                Ok(p) => json!({ "saved": p }),
+                Err(e) => json!({ "error": e }),
+            };
+            (Effect::None, out)
+        }
+        // 選んだ ZIP を確かめる。arg は { data: ZIP の中身の Base64 (data: URL でもよい) }
+        (Win::Settings, "backupCheck") => {
+            let out = match arg["data"].as_str().and_then(twelljr_core::backup::decode_base64) {
+                Some(zip) => c.backup_check(&zip),
+                None => json!({ "error": "ファイルを読めませんでした。" }),
+            };
+            (Effect::None, out)
+        }
+        // 確かめた ZIP で置き換える。できたら画面を閉じ、メイン画面に知らせを出す
+        (Win::Settings, "backupRestore") => match c.backup_restore() {
+            Ok(()) => (Effect::Close(w), Value::Null),
+            Err(e) => (Effect::None, json!({ "error": e })),
+        },
+        (Win::Settings, "backupCancel") => {
+            c.restore_pending = None;
             (Effect::None, Value::Null)
         }
         // スキンの設定: 選んだらすぐ変える (形・配色・背景のうち送られてきたものだけ)

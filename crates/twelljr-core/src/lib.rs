@@ -3,6 +3,7 @@
 //! 判定エンジン・語句データ・設定・記録の保存と集計をまとめる。画面は
 //! `twelljr-tauri` (Tauri 版) と `twelljr-web` (Web 版) がそれぞれ持つ。
 
+pub mod backup;
 pub mod detail;
 pub mod dtld;
 pub mod fonts;

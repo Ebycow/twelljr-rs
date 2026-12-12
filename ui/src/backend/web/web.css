@@ -66,6 +66,12 @@ html.web body {
   line-height: 1.6;
   color: var(--page-note, #444);
 }
+/* 背景 (スキンの設定) によって文字の色が変わるので、リンクも同じ色にして下線で示す */
+.web-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 /* 終了したあと */
 .web-quit {

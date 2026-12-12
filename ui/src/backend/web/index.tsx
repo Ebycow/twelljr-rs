@@ -175,9 +175,24 @@ export function Shell(props: { children: ComponentChildren }) {
         </div>
       ) : null}
       <footer class="web-note">
-        非公式の移植であるため、原作のタイプウェル国語Ｒとは関係はありません。原作者へ絶対に問い合わせないでください。
+        タイプウェル国語Ｒの
+        {/* 別のタブで開く (このページから離れると、計測中なら中断になり、起動の記録もそこで閉じる)。
+            押したあとフォーカスが残ると、READY などの Enter でもう一度開いてしまうので外す */}
+        <a
+          href="https://x.com/w_h/status/1258745697655943168"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="非公式の移植の可否について、第三者が原作者に問い合わせた内容 (X の投稿)"
+          tabIndex={-1}
+          onClick={(e) => e.currentTarget.blur()}
+        >
+          非公式移植
+        </a>
+        ですので、原作者へ問い合わせないでください。
         <br />
         タイピングの時はIMEとCaps Lockをオフにしてください。記録はブラウザの中にだけ保存され、外部には送信されません。
+        <br />
+        利用は自己責任で。記録のバックアップは「オプション → その他の設定」から定期的に行ってください。
       </footer>
     </div>
   );
