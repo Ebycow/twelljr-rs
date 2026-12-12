@@ -8,7 +8,7 @@ use crate::win::Win;
 use twelljr_core::detail::Kind;
 use twelljr_core::records::MissFilter;
 use twelljr_core::settings::{Skin, Target};
-use twelljr_core::sound::MissSound;
+use twelljr_core::sound::{LapPitch, LapSound, MissSound, TypeSound};
 use twelljr_core::stats;
 use twelljr_core::words::Mode;
 
@@ -234,6 +234,20 @@ pub fn bar(c: &Core) -> Vec<Item> {
                 v.extend(MissSound::ALL.iter().filter(|k| k.available()).map(|&k| check(format!("miss_sound:{}", k.id()), k.label(), true, cur == k)));
                 v
             }),
+            // タイプ音は移植版で足したもの (原版にはない)。選ぶと一度鳴らす
+            sub("タイプ音設定(P)", true, {
+                let mut v = vec![check("type_sound:off", TypeSound::Off.label(), true, s.type_sound == TypeSound::Off), Item::Sep];
+                v.extend(TypeSound::ALL.iter().filter(|&&k| k != TypeSound::Off).map(|&k| check(format!("type_sound:{}", k.id()), k.label(), true, s.type_sound == k)));
+                v
+            }),
+            // ラップの音も移植版で足したもの。音の種類と高さ (5 段階) を選ぶ。選ぶと一度鳴らす
+            sub("ラップの音設定(A)", true, {
+                let mut v = vec![check("lap_sound:off", LapSound::Off.label(), true, s.lap_sound == LapSound::Off), Item::Sep];
+                v.extend(LapSound::ALL.iter().filter(|&&k| k != LapSound::Off).map(|&k| check(format!("lap_sound:{}", k.id()), k.label(), true, s.lap_sound == k)));
+                v.push(Item::Sep);
+                v.extend(LapPitch::ALL.iter().map(|&k| check(format!("lap_pitch:{}", k.id()), k.label(), s.lap_sound != LapSound::Off, s.lap_pitch == k)));
+                v
+            }),
             sub("Esc等履歴設定(E)", true, onoff("save_aborted", s.save_aborted, "中断した記録も保存する(Y)", "中断した記録は保存しない(N)")),
             sub(
                 "TOP99保存設定(T)",
@@ -394,6 +408,21 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
             s.miss_sound = k;
             s.miss_beep = true;
             twelljr_core::shell::beep(k);
+        }
+        "type_sound" => {
+            let Some(k) = TypeSound::from_id(arg) else { return Effect::None };
+            s.type_sound = k;
+            twelljr_core::shell::click(k);
+        }
+        "lap_sound" => {
+            let Some(k) = LapSound::from_id(arg) else { return Effect::None };
+            s.lap_sound = k;
+            twelljr_core::shell::lap(k, s.lap_pitch);
+        }
+        "lap_pitch" => {
+            let Some(k) = LapPitch::from_id(arg) else { return Effect::None };
+            s.lap_pitch = k;
+            twelljr_core::shell::lap(s.lap_sound, k);
         }
         "save_aborted" => s.save_aborted = arg == "1",
         "top99_by_date" => s.top99_by_date = arg == "1",
