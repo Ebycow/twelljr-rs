@@ -108,8 +108,18 @@
   overflow: hidden;
 }
 .skin-flat .wm-bar {
+  padding: 0 6px;
   border-bottom: none;
   background: var(--flat-1);
+}
+/* 選んだ項目の色: 上下を 2px 空けた角丸にして、窓の丸い角 (14px) からはみ出さないようにする。開いた並びはバーの下端に付ける */
+.skin-flat .wm-top {
+  margin: 2px 0;
+  line-height: 18px;
+  border-radius: 5px;
+}
+.skin-flat .wm-top > .wm-list {
+  top: calc(100% + 2px);
 }
 .skin-flat .wm-list {
   border: none;
