@@ -10,6 +10,8 @@ declare module "twelljr-wasm" {
   export function miss_sound_wav(id: string): Uint8Array;
   /** タイプ音の WAV (id は TypeSound::id、variant は作り分けの番号)。鳴らさない設定は空 */
   export function type_sound_wav(id: string, variant: number): Uint8Array;
+  /** ラップの音の WAV (id は LapSound::id、pitch は LapPitch::id)。鳴らさない設定は空 */
+  export function lap_sound_wav(id: string, pitch: string): Uint8Array;
   /** 設定で選んでいるミスの音の id */
   export function miss_sound(): string;
   export function take_effects(): string;

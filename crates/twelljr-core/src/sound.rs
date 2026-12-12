@@ -1,5 +1,6 @@
-//! ミスの音とタイプ音。原版は OS の警告音 (VB の `Beep`) だけだが、移植版ではミスの音を選べ、打つたびのタイプ音も足した。
-//! OS の警告音以外はここで WAV を作り、鳴らすのは [`crate::shell::beep`] / [`crate::shell::click`] (Web 版は画面側) に任せる。
+//! ミスの音・タイプ音・ラップの音。原版は OS の警告音 (VB の `Beep`) だけだが、移植版ではミスの音を選べ、
+//! 打つたびのタイプ音とラップを通過したときの音も足した。
+//! OS の警告音以外はここで WAV を作り、鳴らすのは [`crate::shell::beep`] / [`crate::shell::click`] / [`crate::shell::lap`] (Web 版は画面側) に任せる。
 
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
@@ -317,6 +318,229 @@ impl TypeSound {
     }
 }
 
+/// ラップの音 (50 打ごとの区間を通過したときに鳴らす)。原版にはない移植版だけの機能で、既定は鳴らさない。
+/// どのラップでも同じ音で、高さは [`LapPitch`] の 5 段階から選ぶ。
+/// 設定には [`LapSound::id`] で書き、知らない id は [`LapSound::Off`] で読む
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum LapSound {
+    /// 鳴らさない (原版どおり)
+    #[default]
+    Off,
+    /// 「チャイム」: 柔らかく澄んだ「ポーン」
+    Chime,
+    /// 「ベル」: 余韻の長い「チーン」
+    Bell,
+    /// 「マリンバ」: 木の鍵盤の温かい「ポン」
+    Marimba,
+    /// 「コイン」: 5 度上がる 2 つの短い音「ピロッ」
+    Coin,
+    /// 「ピコン」: すっと上がって止まる「ピコン」
+    Pikon,
+    /// 「キラキラ」: ド・ミ・ソ・ドを素早く鳴らす分散和音
+    Sparkle,
+}
+
+impl From<String> for LapSound {
+    fn from(s: String) -> LapSound {
+        LapSound::from_id(&s).unwrap_or_default()
+    }
+}
+
+impl From<LapSound> for String {
+    fn from(k: LapSound) -> String {
+        k.id().into()
+    }
+}
+
+impl LapSound {
+    pub const ALL: [LapSound; 7] = [LapSound::Off, LapSound::Chime, LapSound::Bell, LapSound::Marimba, LapSound::Coin, LapSound::Pikon, LapSound::Sparkle];
+    pub fn id(self) -> &'static str {
+        match self {
+            LapSound::Off => "off",
+            LapSound::Chime => "chime",
+            LapSound::Bell => "bell",
+            LapSound::Marimba => "marimba",
+            LapSound::Coin => "coin",
+            LapSound::Pikon => "pikon",
+            LapSound::Sparkle => "sparkle",
+        }
+    }
+
+    pub fn from_id(s: &str) -> Option<LapSound> {
+        LapSound::ALL.into_iter().find(|k| k.id() == s)
+    }
+
+    /// メニューの表示
+    pub fn label(self) -> &'static str {
+        match self {
+            LapSound::Off => "鳴らさない(N)",
+            LapSound::Chime => "チャイム(C)",
+            LapSound::Bell => "ベル(B)",
+            LapSound::Marimba => "マリンバ(M)",
+            LapSound::Coin => "コイン(I)",
+            LapSound::Pikon => "ピコン(P)",
+            LapSound::Sparkle => "キラキラ(K)",
+        }
+    }
+
+    /// 高さ pitch の WAV (モノラル 16 ビット)。鳴らさないときは None
+    pub fn wav(self, pitch: LapPitch) -> Option<Vec<u8>> {
+        let step = 2f32.powf(pitch.semitones() / 12.0);
+        let s = match self {
+            LapSound::Off => return None,
+            LapSound::Chime => chime(1046.5 * step),
+            LapSound::Bell => bell(784.0 * step),
+            LapSound::Marimba => marimba(523.25 * step),
+            LapSound::Coin => coin(1046.5 * step),
+            LapSound::Pikon => pikon(1046.5 * step),
+            LapSound::Sparkle => sparkle(1046.5 * step),
+        };
+        Some(wav(&s))
+    }
+}
+
+/// ラップの音の高さ (5 段階。半音 4 つずつ)。設定には [`LapPitch::id`] で書き、知らない id は [`LapPitch::Normal`] で読む
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum LapPitch {
+    VeryLow,
+    Low,
+    #[default]
+    Normal,
+    High,
+    VeryHigh,
+}
+
+impl From<String> for LapPitch {
+    fn from(s: String) -> LapPitch {
+        LapPitch::from_id(&s).unwrap_or_default()
+    }
+}
+
+impl From<LapPitch> for String {
+    fn from(k: LapPitch) -> String {
+        k.id().into()
+    }
+}
+
+impl LapPitch {
+    pub const ALL: [LapPitch; 5] = [LapPitch::VeryLow, LapPitch::Low, LapPitch::Normal, LapPitch::High, LapPitch::VeryHigh];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            LapPitch::VeryLow => "very_low",
+            LapPitch::Low => "low",
+            LapPitch::Normal => "normal",
+            LapPitch::High => "high",
+            LapPitch::VeryHigh => "very_high",
+        }
+    }
+
+    pub fn from_id(s: &str) -> Option<LapPitch> {
+        LapPitch::ALL.into_iter().find(|k| k.id() == s)
+    }
+
+    /// メニューの表示
+    pub fn label(self) -> &'static str {
+        match self {
+            LapPitch::VeryLow => "とても低い(1)",
+            LapPitch::Low => "低い(2)",
+            LapPitch::Normal => "ふつう(3)",
+            LapPitch::High => "高い(4)",
+            LapPitch::VeryHigh => "とても高い(5)",
+        }
+    }
+
+    /// 0..5 の番号 (低い順)
+    pub fn index(self) -> usize {
+        LapPitch::ALL.iter().position(|&k| k == self).unwrap_or(2)
+    }
+
+    /// 「ふつう」からの半音の数 (-8, -4, 0, 4, 8)
+    fn semitones(self) -> f32 {
+        (self.index() as f32 - 2.0) * 4.0
+    }
+}
+
+/// 減衰するサイン波の和。parts は (周波数の倍率, 大きさ, 消える速さ 秒)。start 秒から鳴らす
+fn add_partials(s: &mut [f32], f: f32, start: f32, attack: f32, parts: &[(f32, f32, f32)]) {
+    let a = (start * RATE as f32) as usize;
+    for i in 0..s.len().saturating_sub(a) {
+        let t = i as f32 / RATE as f32;
+        let env = (t / attack).min(1.0);
+        s[a + i] += env * parts.iter().map(|&(k, amp, tau)| amp * (TAU * f * k * t).sin() * (-t / tau).exp()).sum::<f32>();
+    }
+}
+
+/// ラップの音の仕上げ: 最後の 30ms で消しきり、大きさをそろえる
+fn finish_lap(mut s: Vec<f32>, peak: f32) -> Vec<f32> {
+    fade_out(&mut s, 0.03);
+    normalize(&mut s, peak);
+    s
+}
+
+/// 「チャイム」: 基音に 2 倍・3 倍の音を少し足し、0.25 秒ほどで柔らかく消す
+fn chime(f: f32) -> Vec<f32> {
+    let mut s = samples(0.7);
+    add_partials(&mut s, f, 0.0, 0.003, &[(1.0, 1.0, 0.25), (2.0, 0.3, 0.12), (3.0, 0.08, 0.06)]);
+    finish_lap(s, 0.18)
+}
+
+/// 「ベル」: 鐘のように倍音でない音 (2.0・2.76・5.4 倍) を重ね、基音を長めに残す
+fn bell(f: f32) -> Vec<f32> {
+    let mut s = samples(0.9);
+    add_partials(&mut s, f, 0.0, 0.001, &[(1.0, 1.0, 0.45), (2.0, 0.5, 0.25), (2.76, 0.35, 0.15), (5.4, 0.15, 0.05)]);
+    finish_lap(s, 0.17)
+}
+
+/// 「マリンバ」: 基音と、木の鍵盤らしい 4 倍・10 倍の音をすぐ消す。頭にばちの低い雑音
+fn marimba(f: f32) -> Vec<f32> {
+    let mut s = samples(0.45);
+    add_partials(&mut s, f, 0.0, 0.002, &[(1.0, 1.0, 0.13), (4.0, 0.25, 0.025), (10.0, 0.05, 0.006)]);
+    let mut n = Noise(0x5eed_1234);
+    let a = lp_coef(900.0);
+    let mut lo = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate().take((0.01 * RATE as f32) as usize) {
+        let t = i as f32 / RATE as f32;
+        lo += a * (n.next() - lo);
+        *v += 0.6 * lo * (-t / 0.002).exp();
+    }
+    finish_lap(s, 0.2)
+}
+
+/// 「コイン」: 矩形波に近い音 (奇数倍音を 1/n で 7 倍まで) を 2 つ。2 つ目は 5 度上で、70ms 遅れて鳴らし長めに残す
+fn coin(f: f32) -> Vec<f32> {
+    let square = [(1.0, 1.0, 0.0), (3.0, 1.0 / 3.0, 0.0), (5.0, 0.2, 0.0), (7.0, 1.0 / 7.0, 0.0)];
+    let mut s = samples(0.4);
+    let with = |tau: f32| square.map(|(k, a, _)| (k, a, tau));
+    add_partials(&mut s, f, 0.0, 0.001, &with(0.04));
+    add_partials(&mut s, f * 1.5, 0.07, 0.001, &with(0.12));
+    finish_lap(s, 0.13)
+}
+
+/// 「ピコン」: サイン波を 3/4 の高さから 25ms で上げ、そのまま 80ms ほどで消す。2 倍の音を少し足す
+fn pikon(f: f32) -> Vec<f32> {
+    let mut s = samples(0.35);
+    let mut phase = 0.0f32;
+    for (i, v) in s.iter_mut().enumerate() {
+        let t = i as f32 / RATE as f32;
+        phase += f * (1.0 - 0.25 * (-t / 0.008).exp()) / RATE as f32;
+        *v = (t / 0.002).min(1.0) * ((TAU * phase).sin() + 0.2 * (TAU * 2.0 * phase).sin()) * (-t / 0.08).exp();
+    }
+    finish_lap(s, 0.17)
+}
+
+/// 「キラキラ」: ド・ミ・ソ・ド (基音から) を 35ms ずつずらして鳴らし、最後の音を長めに残す
+fn sparkle(f: f32) -> Vec<f32> {
+    let mut s = samples(0.6);
+    for (j, k) in [1.0, 1.26, 1.498, 2.0].into_iter().enumerate() {
+        let tau = if j == 3 { 0.2 } else { 0.08 };
+        add_partials(&mut s, f * k, 0.035 * j as f32, 0.002, &[(1.0, 0.7, tau), (3.0, 0.08, tau / 3.0)]);
+    }
+    finish_lap(s, 0.17)
+}
+
 /// 白色雑音 (xorshift。作り分けごとに種を変える)
 struct Noise(u32);
 
@@ -557,6 +781,13 @@ mod tests {
                 std::fs::write(format!("{dir}/{}.wav", k.id()), w).unwrap();
             }
         }
+        for k in LapSound::ALL {
+            for p in LapPitch::ALL {
+                if let Some(w) = k.wav(p) {
+                    std::fs::write(format!("{dir}/lap-{}-{}.wav", k.id(), p.index() + 1), w).unwrap();
+                }
+            }
+        }
         for k in TypeSound::ALL {
             for v in 0..TypeSound::VARIANTS {
                 if let Some(w) = k.wav(v) {
@@ -599,6 +830,44 @@ mod tests {
             assert_ne!(ws[0], ws[1], "{k:?}");
             // 同じ作り分けは何度作っても同じ
             assert_eq!(ws[2], k.wav(2).unwrap(), "{k:?}");
+        }
+    }
+
+    #[test]
+    fn lap_sound_ids_round_trip() {
+        for k in LapSound::ALL {
+            assert_eq!(LapSound::from_id(k.id()), Some(k));
+        }
+        assert_eq!(serde_json::from_str::<LapSound>("\"bell\"").unwrap(), LapSound::Bell);
+        assert_eq!(serde_json::from_str::<LapSound>("\"nothing\"").unwrap(), LapSound::Off);
+        assert_eq!(LapSound::default(), LapSound::Off);
+        for k in LapPitch::ALL {
+            assert_eq!(LapPitch::from_id(k.id()), Some(k));
+        }
+        assert_eq!(serde_json::from_str::<LapPitch>("\"very_high\"").unwrap(), LapPitch::VeryHigh);
+        assert_eq!(serde_json::from_str::<LapPitch>("\"nothing\"").unwrap(), LapPitch::Normal);
+    }
+
+    /// ラップの音: 1 秒未満で、ミスの音と同じくらいの大きさで、最後は消えきっている。高さの段階が上がると高くなる
+    #[test]
+    fn lap_sounds_by_pitch() {
+        for p in LapPitch::ALL {
+            assert!(LapSound::Off.wav(p).is_none());
+        }
+        for k in LapSound::ALL.into_iter().filter(|&k| k != LapSound::Off) {
+            let mut crossings = Vec::new();
+            for pitch in LapPitch::ALL {
+                let w = k.wav(pitch).unwrap();
+                assert_eq!(&w[..4], b"RIFF");
+                let p = pcm(&w);
+                assert!((p.len() as f32) < RATE as f32, "{k:?}");
+                let m = p.iter().map(|v| v.unsigned_abs()).max().unwrap() as f32 / 32767.0;
+                assert!(m <= 0.201 && m > 0.1, "{k:?}: {m}");
+                assert!(p.last().unwrap().unsigned_abs() < 200, "{k:?}");
+                // 最初の 50ms で 0 をまたぐ回数 (高さの目安)
+                crossings.push(p[..(0.05 * RATE as f32) as usize].windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count());
+            }
+            assert!(crossings.windows(2).all(|c| c[0] < c[1]), "{k:?}: {crossings:?}");
         }
     }
 

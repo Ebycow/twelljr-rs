@@ -343,20 +343,19 @@ function beep(id: string) {
   }
 }
 
-/** タイプ音の波形 ("id:作り分け" ごと)。WAV は twelljr-core (sound.rs の TypeSound) が作る */
-const clickBufs = new Map<string, AudioBuffer>();
+/** タイプ音・ラップの音の波形 ("種類:id:番号" ごと)。WAV は twelljr-core (sound.rs の TypeSound / LapSound) が作る */
+const extraBufs = new Map<string, AudioBuffer>();
 
-/** タイプ音 (移植版で足した、正しく打つたびの音)。ミスの音と違い、前の音を止めずに重ねる (速く打つと続けて鳴る)。
+/** 移植版で足した音 (タイプ音・ラップの音) を鳴らす。ミスの音と違い、前の音を止めずに重ねる。
  *  AudioContext のないブラウザでは鳴らさない (<audio> では遅れて鳴ってかえって邪魔になる) */
-function click(id: string, variant: number) {
+function playExtra(key: string, wav: () => Uint8Array) {
   try {
     if (typeof AudioContext === "undefined") return;
     const ctx = audioContext();
-    const key = `${id}:${variant}`;
-    let buf = clickBufs.get(key);
+    let buf = extraBufs.get(key);
     if (!buf) {
-      buf = wavToBuffer(w.type_sound_wav(id, variant) as Uint8Array);
-      clickBufs.set(key, buf);
+      buf = wavToBuffer(wav());
+      extraBufs.set(key, buf);
     }
     const src = new AudioBufferSourceNode(ctx, { buffer: buf });
     src.connect(ctx.destination);
@@ -364,6 +363,16 @@ function click(id: string, variant: number) {
   } catch {
     // 音を出せないブラウザでは鳴らさない
   }
+}
+
+/** タイプ音 (正しく打つたびの音。速く打つと重なって鳴る)。variant は作り分けの番号 */
+function click(id: string, variant: number) {
+  playExtra(`type:${id}:${variant}`, () => w.type_sound_wav(id, variant) as Uint8Array);
+}
+
+/** ラップの音 (50 打ごとのラップを通過したときの音)。pitch は高さ (LapPitch::id) */
+function lap(id: string, pitch: string) {
+  playExtra(`lap:${id}:${pitch}`, () => w.lap_sound_wav(id, pitch) as Uint8Array);
 }
 
 /** ファイルをダウンロードさせる (デスクトップ版がファイルを開くところ: TOP99 出力など) */
@@ -379,7 +388,7 @@ function download(name: string, bytes: Uint8Array) {
 // ---- 起動 ----
 
 export async function start() {
-  (globalThis as Record<string, unknown>).twelljrHost = { beep, click, download };
+  (globalThis as Record<string, unknown>).twelljrHost = { beep, click, lap, download };
   // 窓が裏に回ると Safari がページを止めて AudioContext が鳴らなくなることがある。裏に回ったら閉じておく
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") closeAudio();

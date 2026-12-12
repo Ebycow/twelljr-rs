@@ -13,7 +13,7 @@ use twelljr_app::menu;
 use twelljr_app::state::{Core, Effect, KeyReply, Press};
 use twelljr_app::views;
 use twelljr_app::win::Win;
-use twelljr_core::sound::{MissSound, TypeSound};
+use twelljr_core::sound::{LapPitch, LapSound, MissSound, TypeSound};
 use twelljr_core::vfs;
 use wasm_bindgen::prelude::*;
 
@@ -25,6 +25,9 @@ extern "C" {
     /// タイプ音 (id は TypeSound::id、variant は作り分けの番号)。音の中身は [`type_sound_wav`] で取る
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = click)]
     fn host_click(id: &str, variant: usize);
+    /// ラップの音 (id は LapSound::id、pitch は LapPitch::id)。音の中身は [`lap_sound_wav`] で取る
+    #[wasm_bindgen(js_namespace = twelljrHost, js_name = lap)]
+    fn host_lap(id: &str, pitch: &str);
     /// ファイルをダウンロードさせる (TOP99 出力など、デスクトップ版がファイルを開くところ)
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = download)]
     fn host_download(name: &str, bytes: &[u8]);
@@ -92,6 +95,16 @@ fn click(k: TypeSound, variant: usize) {
     host_click(k.id(), variant);
 }
 
+fn lap(k: LapSound, p: LapPitch) {
+    host_lap(k.id(), p.id());
+}
+
+/// ラップの音の WAV (画面側が音・高さごとに一度だけ取って持っておく)。鳴らさない設定は空
+#[wasm_bindgen]
+pub fn lap_sound_wav(id: &str, pitch: &str) -> Vec<u8> {
+    LapSound::from_id(id).and_then(|k| k.wav(LapPitch::from_id(pitch).unwrap_or_default())).unwrap_or_default()
+}
+
 /// タイプ音の WAV (画面側が音・作り分けごとに一度だけ取って持っておく)。鳴らさない設定は空
 #[wasm_bindgen]
 pub fn type_sound_wav(id: &str, variant: usize) -> Vec<u8> {
@@ -138,7 +151,7 @@ pub fn take_dirty() -> js_sys::Array {
 /// デスクトップ版は終了するときに設定を書くが、ブラウザはページを閉じるときの書き込みが残らないことがあるので、ここで書いておく
 #[wasm_bindgen]
 pub fn boot() {
-    twelljr_core::shell::set_web_hooks(twelljr_core::shell::WebHooks { beep, click, open });
+    twelljr_core::shell::set_web_hooks(twelljr_core::shell::WebHooks { beep, click, lap, open });
     let mut core = Core::new(twelljr_core::paths::data_dir());
     if core.first_run {
         core.save_settings();

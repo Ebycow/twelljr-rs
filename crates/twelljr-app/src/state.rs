@@ -376,6 +376,10 @@ impl Core {
         } else {
             twelljr_core::shell::click(self.settings.type_sound);
         }
+        // ラップの音 (移植版で足したもの)。8 つ目のラップは打ち終わり (Finished) になる
+        if matches!(o, Outcome::Lap(_) | Outcome::Finished) {
+            twelljr_core::shell::lap(self.settings.lap_sound, self.settings.lap_pitch);
+        }
         let ended = matches!(o, Outcome::Finished | Outcome::Aborted(_));
         if ended {
             self.finish_trial(Some(ms));
