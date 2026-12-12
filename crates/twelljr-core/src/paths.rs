@@ -27,7 +27,6 @@ pub fn data_dir() -> PathBuf {
 
 /// 同じデータフォルダを使う TWellJR がもう動いていれば None。動いている間は返したファイルのロックを持ち続ける
 /// (原版は App.PrevInstance で調べる。移植版は記録ファイルを守るためデータフォルダ単位にする)。
-/// egui 版と Tauri 版も同じロックを使うので、同時には動かない
 #[cfg(not(target_arch = "wasm32"))]
 pub fn single_instance(dir: &std::path::Path) -> Option<Option<std::fs::File>> {
     let _ = std::fs::create_dir_all(dir);

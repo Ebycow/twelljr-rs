@@ -72,7 +72,7 @@ impl Target {
 }
 
 /// 画面の見た目 (スキン) のうち部品の形。配置・フォント・判定は共通で、部品の描き方だけが変わる。
-/// 色は [`Settings::palette`] で別に選ぶ (Tauri 版・Web 版)。egui 版はモダンとクラシックだけを描き分ける
+/// 色は [`Settings::palette`] で別に選ぶ
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Skin {
     /// 細枠・角丸・落ち着いた配色 (既定)。試作でなくした「ポップ」(Pop) はこれとして読む

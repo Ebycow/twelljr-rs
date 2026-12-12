@@ -1,9 +1,8 @@
 # TWellJR for Rust (Rust 版タイプウェル国語Ｒ)
 
 タイプウェル国語Ｒ ver2.2.3 (TWellJR.exe, VB6 / P-code) を Rust で作り直したクロスプラットフォーム版です (macOS / Windows / Linux)。
-画面は 3 通りあり、判定・記録・集計は共通です。
+画面は 2 通りあり、判定・記録・集計は共通です。
 
-* **egui 版** (`crates/twelljr-egui`): Rust だけで動くデスクトップ版
 * **Tauri 版** (`src-tauri` + `ui`): 画面を Web の技術 (Preact) で描くデスクトップ版。別の画面は OS の窓で開く
 * **Web 版** (`crates/twelljr-web` + `ui`): ブラウザで動く版。判定は WebAssembly。<https://ebycow.github.io/twelljr-rs/> で公開
 本家の全国ランキング機能は配信終了に伴い省いています。（場合によって作成予定）
@@ -14,20 +13,12 @@
 
 ## ビルドと起動
 
-### egui 版
+### テスト
 
 ```sh
-cargo run --release            # そのまま起動
-./scripts/bundle-macos.sh      # macOS: dist/TWellJR.app を作る
 cargo test                     # 判定ロジックのテスト
 cargo test -- --ignored        # 全語 × ローマ字設定 288 通りの受理テスト (約1分)
 ```
-
-日本語フォントは同梱せず、OS のフォント (ヒラギノ / メイリオ・游ゴシック / Noto Sans CJK など) を使います。
-見つからない場合は環境変数 `TWELLJR_FONT` か、データフォルダの `font.ttf` で指定できます。
-
-記録はユーザーのデータフォルダ (macOS: `~/Library/Application Support/TWellJR`) に JSON で保存します。
-実行ファイルの隣に `TWellJR-data` フォルダを作ると、そちらを使います (ポータブル運用)。
 
 ### Tauri 版・Web 版
 
@@ -57,7 +48,9 @@ main に入ってすべて通ったときだけ Web 版を GitHub Pages に置�
 Tauri 版・Web 版は「オプション → スキン → スキンの設定」で、部品の形 (3 種) と画面の配色 (80 種あまりと自分で選ぶ色) を、
 Web 版はさらに画面の外の背景 (単色・グラデーション・模様と自分で選ぶ色) を選べます。一覧は `ui/src/skins/` にあります。
 
-Tauri 版の記録は egui 版と同じデータフォルダに、Web 版の記録はブラウザの中 (IndexedDB) に保存します。
+Tauri 版の記録はユーザーのデータフォルダ (macOS: `~/Library/Application Support/TWellJR`) に JSON で保存します。
+実行ファイルの隣に `TWellJR-data` フォルダを作ると、そちらを使います (ポータブル運用)。
+Web 版の記録はブラウザの中 (IndexedDB) に保存します。
 移植の進み具合は [docs/tauri-roadmap.md](docs/tauri-roadmap.md) にあります。
 
 ## 使うときの注意 (原版の ReadMe より)

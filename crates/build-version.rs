@@ -1,5 +1,5 @@
 // 画面に出す版を、Cargo.toml の版と HEAD のコミットから作るビルドスクリプト。
-// twelljr-app と twelljr (egui 版) が `build = "../build-version.rs"` で共用する。
+// twelljr-app が `build = "../build-version.rs"` で使う。
 //
 // TWELLJR_VERSION: 「0.1.0 Dec.12.2026」(原版の「ver2.2.3 Jan.13.2014」に合わせ、日付はコミット日)
 // TWELLJR_COMMIT:  「ad07d10」(短いハッシュ)

@@ -3,7 +3,7 @@
 原版 `TWellJR.exe`（VB6 / P-code, ver2.2.3）と `twelljr-rs` の突き合わせに基づく、未移植・近似実装・細部差分の作業一覧です。  
 各項目はそのまま1作業（チケット／コミット単位）として進められる粒度でまとめています。
 
-> **パスの読み替え**: A〜E 節の `src/…` はクレートを分ける前のパスです。今は、画面に依らない処理（`engine` `stats` `records` `settings` `detail` `ranking` `history` `kana` `nigate` `heavy` `reference` `top99` など）が `crates/twelljr-core/src/`、egui 版の画面が `crates/twelljr-egui/src/`、Tauri 版が `src-tauri/src/`（Rust 側）と `ui/src/`（画面）にあります。  
+> **パスの読み替え**: A〜E 節の `src/…` はクレートを分ける前のパスです。今は、画面に依らない処理（`engine` `stats` `records` `settings` `detail` `ranking` `history` `kana` `nigate` `heavy` `reference` `top99` など）が `crates/twelljr-core/src/`、egui 版の画面が `crates/twelljr-egui/src/`（削除済み。git の履歴にある）、Tauri 版が `src-tauri/src/`（Rust 側）と `ui/src/`（画面）にあります。  
 > **Tauri 版の進み具合**は F 節、移植版だけの機能は G 節、原版の手続きとの突き合わせの記録は H 節にあります。
 
 ## ステータスの書き方

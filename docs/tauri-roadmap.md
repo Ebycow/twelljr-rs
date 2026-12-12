@@ -110,14 +110,14 @@
   - macOS の .app は `npm run tauri build -- --bundles app` で作れた (12 MiB)。起動と .dmg・ほかの OS はまだ。
 - [x] CI に Tauri のジョブを足す (Linux は WebKitGTK)
   - `npm ci` → `npx tsc --noEmit` → `vite build` → `cargo build -p twelljr-tauri`。
-  - `.github/workflows/ci.yml` の `test` (Linux だけ)。egui 版のテストと一緒に回す。
+  - `.github/workflows/ci.yml` の `test` (Linux だけ)。共通部分のテストと一緒に回す。
 - [x] CI で Web 版をビルドして置く
   - `vite build` と WebAssembly のビルドをして、静的なページとして置く。
   - `.github/workflows/ci.yml` の `publish`: main に入ってテストとビルドが全部通ったとき (と手動) に GitHub Pages へ置く。
 - [x] README
   - Tauri 版・Web 版の起動とビルドの方法。
-- [ ] `scripts/bundle-macos.sh` を置き換える
-  - egui 版の .app を作るスクリプト。`tauri build` に置き換えるか、Tauri 版に合わせて直す。
+- [x] `scripts/bundle-macos.sh` を置き換える
+  - egui 版と一緒に削除した。.app は `npm run tauri build` で作る。
 - [x] ReadMe.txt の置き場所
   - 置かない。ヘルプの「ReadMe」ごと省いた (原版の ReadMe.txt は作者の文章で同梱できない)。
 
@@ -136,8 +136,8 @@
 ## 決めること
 
 - [x] 別の画面の出し方: デスクトップは OS の窓、Web は画面の切り替え (仮想ウインドウにしない)
-- [ ] egui 版を残すか
-  - 残すなら、コアを変えるたびに両方でテストする。
+- [x] egui 版を残すか
+  - 残さない。`crates/twelljr-egui` と `scripts/bundle-macos.sh` は削除した (以前のコードは git の履歴にある)。
 - [x] Web 版を置く場所
   - GitHub Pages (https://ebycow.github.io/twelljr-rs/)。非公式の移植である旨は起動時の注意書きに出す。
 - [ ] Web 版のコンパクトモード
