@@ -11,7 +11,6 @@ export function Placeholder() {
   return (
     <div class="placeholder">
       <p class="pg">「{title}」の画面は、まだ移していません。</p>
-      <p class="pg dim">egui 版 (cargo run -p twelljr) では使えます。</p>
       <button class="btn default" onClick={closeWindow}>
         閉じる
       </button>

@@ -58,7 +58,7 @@ pub fn beep(kind: MissSound) {
 fn os_beep() {
     #[cfg(target_os = "macos")]
     {
-        // AppKit は eframe (winit) / Tauri がすでにリンクしている
+        // AppKit は Tauri がすでにリンクしている
         #[link(name = "AppKit", kind = "framework")]
         unsafe extern "C" {
             fn NSBeep();

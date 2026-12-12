@@ -15,7 +15,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # egui 版・共通部分のテストと Tauri 版のビルド・テスト。
+  # 共通部分のテストと Tauri 版のビルド・テスト。
   # Tauri 版は画面 (ui/dist) を同梱するので、先に npm で型チェックとビルドをする (Linux は WebKitGTK が要る)
   test:
     runs-on: ubuntu-latest
@@ -29,8 +29,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Linux の依存ライブラリ (egui・WebKitGTK)
-        run: sudo apt-get update && sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - name: Linux の依存ライブラリ (WebKitGTK)
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
       - run: cargo test
       - run: npm ci
       - run: npm run build
@@ -46,7 +46,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
       - run: cargo test --release -- --ignored
 
   # Web 版: WebAssembly と画面をビルドして、静的なページ (ui/dist-web) を Pages 用の成果物に残す

@@ -1,7 +1,7 @@
 //! TWellJR (タイプウェル国語Ｒ ver2.2.3 の移植) の画面を持たない部分。
 //!
 //! 判定エンジン・語句データ・設定・記録の保存と集計をまとめる。画面は
-//! `twelljr` (eframe/egui 版) と `twelljr-tauri` (Tauri 版) がそれぞれ持つ。
+//! `twelljr-tauri` (Tauri 版) と `twelljr-web` (Web 版) がそれぞれ持つ。
 
 pub mod detail;
 pub mod dtld;

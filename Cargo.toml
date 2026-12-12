@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/twelljr-core", "crates/twelljr-app", "crates/twelljr-egui", "crates/twelljr-web", "src-tauri"]
-# `cargo test` / `cargo run` を引数なしで実行したときの対象 (Tauri 版・Web 版はフロントエンドと一緒に npm からビルドする)
-default-members = ["crates/twelljr-core", "crates/twelljr-app", "crates/twelljr-egui"]
+members = ["crates/twelljr-core", "crates/twelljr-app", "crates/twelljr-web", "src-tauri"]
+# `cargo test` を引数なしで実行したときの対象 (Tauri 版・Web 版はフロントエンドと一緒に npm からビルドする)
+default-members = ["crates/twelljr-core", "crates/twelljr-app"]
 
 [workspace.package]
 version = "0.1.0"

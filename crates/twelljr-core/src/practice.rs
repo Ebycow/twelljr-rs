@@ -1,4 +1,4 @@
-//! 1 回の練習を終えたときの処理 (順位・保存・時計の確認)。画面に依らないので egui 版と Tauri 版で共通にする。
+//! 1 回の練習を終えたときの処理 (順位・保存・時計の確認)。画面に依らないので Tauri 版と Web 版で共通にする。
 
 use crate::engine::{AbortReason, State, Trial};
 use crate::history::{DayFile, write_day_file};
