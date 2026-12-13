@@ -33,6 +33,8 @@ export function applyLook(look: LookArgs) {
   const vars = paletteVars(findPalette(look.palette ?? "", look.skin));
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.style.colorScheme = vars["--scheme"];
+  // 明るい配色と暗い配色で形の CSS を分けたいとき用 (エンボスの光と影など)
+  c.toggle("scheme-dark", vars["--scheme"] === "dark");
   // ページの背景 (Web 版だけ見える)。配色に合わせるときは配色のページの色
   const b = findBackdrop(look.pageBg ?? "");
   root.style.setProperty("--page-bg", b ? b.bg : vars["--page"]);
