@@ -7,7 +7,7 @@ use crate::state::{Core, Effect};
 use crate::win::Win;
 use twelljr_core::detail::Kind;
 use twelljr_core::records::MissFilter;
-use twelljr_core::settings::{Skin, Target};
+use twelljr_core::settings::{Settings, Skin, Target};
 use twelljr_core::sound::{LapSound, MissSound, TypeSound};
 use twelljr_core::stats;
 use twelljr_core::words::Mode;
@@ -103,6 +103,19 @@ fn same_zoom(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-3
 }
 
+/// 文字・画面サイズ設定の並び。Web 版だけ、ブラウザの窓の横幅・縦幅に合わせる項目を足す (選ぶと倍率の印は消える)
+fn zoom_items(s: &Settings) -> Vec<Item> {
+    let web = cfg!(target_arch = "wasm32");
+    let ratio = !web || s.web_fit == 0;
+    let mut v: Vec<Item> = ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, ratio && same_zoom(s.zoom, z))).collect();
+    if web {
+        v.push(Item::Sep);
+        v.push(check("zoom:fitw", "ウインドウ横幅に合わせる(W)", true, s.web_fit == 1));
+        v.push(check("zoom:fith", "ウインドウ縦幅に合わせる(H)", true, s.web_fit == 2));
+    }
+    v
+}
+
 /// 目標設定のレベルの表記 (原版: "レベル - ZS   (&S)"。アクセスキーは最後の文字)
 pub(crate) fn level_caption(name: &str) -> String {
     format!("レベル - {name}\u{3000}({})", name.chars().last().unwrap_or(' '))
@@ -191,7 +204,7 @@ pub fn bar(c: &Core) -> Vec<Item> {
     ));
 
     let onoff = |id: &str, cur: bool, yes: &str, no: &str| vec![check(format!("{id}:1"), yes, true, cur), check(format!("{id}:0"), no, true, !cur)];
-    let zooms: Vec<Item> = ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(s.zoom, z))).collect();
+    let zooms = zoom_items(s);
     // 書体は画面に同梱しているので、どれも選べる
     let fonts = twelljr_core::fonts::BUNDLED_FONT_SETS
         .iter()
@@ -326,7 +339,7 @@ pub fn context(c: &Core) -> Option<Vec<Item>> {
         sub("結果表示(K)", true, results),
         Item::Sep,
         // mnuPointP(1〜5)
-        sub("文字・画面サイズ設定(S)", true, ZOOMS.iter().map(|&(z, l)| check(format!("zoom:{z}"), l, true, same_zoom(c.settings.zoom, z))).collect()),
+        sub("文字・画面サイズ設定(S)", true, zoom_items(&c.settings)),
     ])
 }
 
@@ -402,7 +415,14 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
         }
         "keyguide" => s.key_guide = !s.key_guide,
         "keyguide_miss" => s.key_guide_miss_only = arg == "1",
-        "zoom" => s.zoom = arg.parse().unwrap_or(1.0),
+        "zoom" => match arg {
+            "fitw" => s.web_fit = 1,
+            "fith" => s.web_fit = 2,
+            _ => {
+                s.zoom = arg.parse().unwrap_or(1.0);
+                s.web_fit = 0;
+            }
+        },
         "font" => s.font_set = arg.parse().unwrap_or(0),
         "skin" => s.skin = Skin::from_id(arg).unwrap_or_default(),
         "flow" => s.flow_box = arg == "1",
@@ -442,6 +462,26 @@ mod tests {
     #[test]
     fn level_caption_like_original() {
         assert_eq!(level_caption("ZS"), "レベル - ZS\u{3000}(S)");
+    }
+
+    #[test]
+    fn zoom_fit_and_ratio_replace_each_other() {
+        let d = std::env::temp_dir().join(format!("twelljr-menu-zoom-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let mut c = Core::new(d.clone());
+        run(&mut c, "zoom:0.931");
+        assert!(c.settings.is_smallest());
+        // 窓に合わせると倍率は残したまま使わない (「最小」の制限も外れる)
+        run(&mut c, "zoom:fitw");
+        assert_eq!((c.settings.web_fit, c.settings.zoom), (1, 0.931));
+        assert!(!c.settings.is_smallest());
+        run(&mut c, "zoom:fith");
+        assert_eq!(c.settings.web_fit, 2);
+        // 倍率を選ぶと合わせるのをやめる
+        run(&mut c, "zoom:1.143");
+        assert_eq!((c.settings.web_fit, c.settings.zoom), (0, 1.143));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

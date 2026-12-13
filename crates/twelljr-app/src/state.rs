@@ -100,6 +100,8 @@ pub struct MainView {
     pub compact: bool,
     /// 文字・画面サイズ (WebView の拡大率)
     pub zoom: f32,
+    /// Web 版の画面の大きさの決め方 (Settings::web_fit)
+    pub web_fit: u8,
     pub skin: Skin,
     /// 配色・Web 版のページの背景 (Settings::palette / page_bg)
     pub palette: String,
@@ -889,6 +891,7 @@ impl Core {
             reveal: self.reveal,
             compact: s.compact,
             zoom: s.zoom.clamp(0.9, 3.0),
+            web_fit: s.web_fit,
             skin: s.skin,
             palette: s.palette.clone(),
             page_bg: s.page_bg.clone(),

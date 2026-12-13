@@ -209,6 +209,9 @@ pub struct Settings {
     pub show_detail: bool,
     /// 画面の拡大率
     pub zoom: f32,
+    /// Web 版の画面の大きさの決め方 (移植版だけ): 0 = 文字・画面サイズの割合でブラウザの窓に収める、
+    /// 1 = 窓の横幅に合わせる、2 = 窓の縦幅に合わせる。0 のほかは zoom を使わない (デスクトップ版では使わない)
+    pub web_fit: u8,
     /// コンパクトモード (g_6300D0(103) = 1)
     pub compact: bool,
     /// メイン画面の位置 (前回終了したときの左上。拡大率 1 の論理座標)。元の frmMain は Left / Top を保存する
@@ -267,6 +270,7 @@ impl Default for Settings {
             flow_box: true,
             show_detail: true,
             zoom: 1.0,
+            web_fit: 0,
             compact: false,
             window_pos: None,
             detail_view: 0,
@@ -296,9 +300,9 @@ impl Settings {
     }
 
     /// 文字・画面サイズが原版の「最小」(93.1%) か。
-    /// 窓の大きさを変えて決まった倍率では当てはめない (メニューで「最小」を選んだときの倍率だけ)
+    /// 窓の大きさを変えて決まった倍率や、Web 版で窓の横幅・縦幅に合わせているときは当てはめない (メニューで「最小」を選んだときの倍率だけ)
     pub fn is_smallest(&self) -> bool {
-        (self.zoom - 0.931).abs() < 1e-3
+        self.web_fit == 0 && (self.zoom - 0.931).abs() < 1e-3
     }
 
     /// データフォルダの settings.json を読む (なければ既定値)

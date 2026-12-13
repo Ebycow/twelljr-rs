@@ -38,33 +38,67 @@ const LARGEST_ZOOM = 1.357;
 const PAGE_PAD_Y = 24 + 12 + 16;
 const PAGE_PAD_X = 12 * 2;
 
+/** スクロールバーの太さ (重ねて出す環境では 0)。一度だけ測る */
+let scrollbarSize: number | null = null;
+function scrollbar(): number {
+  if (scrollbarSize == null) {
+    const d = document.createElement("div");
+    d.style.cssText = "position:absolute;top:-999px;width:100px;height:100px;overflow:scroll";
+    document.body.appendChild(d);
+    scrollbarSize = d.offsetWidth - d.clientWidth;
+    d.remove();
+  }
+  return scrollbarSize;
+}
+
 /**
- * ブラウザの窓に収まる倍率。メイン画面 (とキーのガイド) を基準にし、今の画面 (TOP15 など) がそれより大きければその画面も収める。
- * 窓の大きさのうち、メニューバー・注意書き・枠の分は拡大しないので先に引く。off のあいだは測らない
+ * ブラウザの窓に合わせる倍率。メイン画面 (とキーのガイド) を基準にし、今の画面 (TOP15 など) がそれより大きければその画面も収める。
+ * 窓の大きさのうち、メニューバー・注意書き・枠の分は拡大しないので先に引く。off のあいだは測らない。
+ * fit (Settings::web_fit): 0 = 縦横とも収める、1 = 横幅に合わせる、2 = 縦幅に合わせる。
+ * 合わせないほうの辺ははみ出してページがスクロールするので、そのスクロールバーの分も引く。
+ * 横幅に合わせるときは縦のスクロールバーの場所をいつも空けておく (出たり消えたりで横幅が変わり、倍率が揺れないように)。
+ * 右だけ空けると左右の余白がずれるので、左にも同じだけ空ける (both-edges)
  */
-function useFitZoom(size: [number, number], keyGuide: boolean, off: boolean): number | null {
+function useFitZoom(size: [number, number], keyGuide: boolean, off: boolean, fit: number): number | null {
   const [z, setZ] = useState<number | null>(null);
   useLayoutEffect(() => {
     if (off) return;
+    document.documentElement.style.scrollbarGutter = fit === 1 ? "stable both-edges" : "";
     const calc = () => {
       const win = document.querySelector<HTMLElement>(".web-window");
       const stage = document.querySelector<HTMLElement>(".web-stage");
       const guide = document.querySelector<HTMLElement>(".web-keyguide");
       const note = document.querySelector<HTMLElement>(".web-note");
       if (!win || !stage) return;
-      // 窓の枠とメニューバー (拡大しない部分) の高さ・幅
+      // 窓の枠とメニューバー (拡大しない部分) の高さ・幅。幅は枠だけ (画面がメニューバーより狭いと窓はメニューバーの幅になるので、
+      // 窓と画面の差では測らない。測ると小さくした画面ほど枠が広く見え、倍率がさらに小さくなっていく)
       const fixedH = win.offsetHeight - stage.offsetHeight - (guide?.offsetHeight ?? 0);
-      const fixedW = win.offsetWidth - stage.offsetWidth;
+      const fixedW = win.offsetWidth - win.clientWidth;
       const w = Math.max(MAIN_W, size[0]);
       const h = Math.max(MAIN_H, size[1]) + (keyGuide ? KG_H : 0);
       const availW = window.innerWidth - PAGE_PAD_X - fixedW;
       const availH = window.innerHeight - PAGE_PAD_Y - (note?.offsetHeight ?? 0) - fixedH;
-      setZ(Math.max(0.5, Math.min(availW / w, availH / h)));
+      let r: number;
+      let cut = 0;
+      if (fit === 1) r = (availW - scrollbar() * 2) / w;
+      else if (fit === 2) {
+        r = availH / h;
+        if (r * w > availW) {
+          cut = scrollbar();
+          r = (availH - cut) / h;
+        }
+      } else r = Math.min(availW / w, availH / h);
+      document.documentElement.style.setProperty("--page-cut", `${cut}px`);
+      setZ(Math.max(0.5, r));
     };
     calc();
     window.addEventListener("resize", calc);
-    return () => window.removeEventListener("resize", calc);
-  }, [size[0], size[1], keyGuide, off]);
+    return () => {
+      window.removeEventListener("resize", calc);
+      document.documentElement.style.scrollbarGutter = "";
+      document.documentElement.style.removeProperty("--page-cut");
+    };
+  }, [size[0], size[1], keyGuide, off, fit]);
   return off ? null : z;
 }
 
@@ -91,9 +125,11 @@ export function Shell(props: { children: ComponentChildren }) {
   const keyGuide = !!(v?.keyGuide && !compact && label === "main");
   // 大きさ: ブラウザの窓に収まる倍率 × 文字・画面サイズの割合。文字・画面サイズは窓に対する画面の大きさ (まわりの余白) で、
   // 「最大」で窓いっぱい、ほかは原版の倍率の比 (「小」は最大の 74%)。窓の大きさを変えると、その割合のまま拡大縮小する。
+  // 「ウインドウ横幅 (縦幅) に合わせる」は、その辺いっぱいにして、はみ出したもう一方の辺はページをスクロールする。
   // コンパクトモードは小さく使うものなので、窓には合わせずメニューの倍率
-  const fit = useFitZoom(size, keyGuide, compact);
-  const share = Math.min((v?.zoom ?? 1) / LARGEST_ZOOM, 1);
+  const webFit = v?.webFit ?? 0;
+  const fit = useFitZoom(size, keyGuide, compact, webFit);
+  const share = webFit ? 1 : Math.min((v?.zoom ?? 1) / LARGEST_ZOOM, 1);
   const zoom = compact || fit == null ? (v?.zoom ?? 1) : fit * share;
 
   // 画面の大きさ (拡大前) を測り、拡大した分だけ場所を取る
