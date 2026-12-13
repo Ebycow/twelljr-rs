@@ -126,11 +126,13 @@ export function Shell(props: { children: ComponentChildren }) {
   // 大きさ: ブラウザの窓に収まる倍率 × 文字・画面サイズの割合。文字・画面サイズは窓に対する画面の大きさ (まわりの余白) で、
   // 「最大」で窓いっぱい、ほかは原版の倍率の比 (「小」は最大の 74%)。窓の大きさを変えると、その割合のまま拡大縮小する。
   // 「ウインドウ横幅 (縦幅) に合わせる」は、その辺いっぱいにして、はみ出したもう一方の辺はページをスクロールする。
+  // 「幅 ○px で固定」は窓に関係なく、メイン画面がその幅になる倍率 (ほかの画面も同じ倍率)。
   // コンパクトモードは小さく使うものなので、窓には合わせずメニューの倍率
   const webFit = v?.webFit ?? 0;
-  const fit = useFitZoom(size, keyGuide, compact, webFit);
+  const fixed = webFit === 3;
+  const fit = useFitZoom(size, keyGuide, compact || fixed, webFit);
   const share = webFit ? 1 : Math.min((v?.zoom ?? 1) / LARGEST_ZOOM, 1);
-  const zoom = compact || fit == null ? (v?.zoom ?? 1) : fit * share;
+  const zoom = compact ? (v?.zoom ?? 1) : fixed ? (v?.webWidth ?? MAIN_W) / MAIN_W : fit == null ? (v?.zoom ?? 1) : fit * share;
 
   // 画面の大きさ (拡大前) を測り、拡大した分だけ場所を取る
   useLayoutEffect(() => {

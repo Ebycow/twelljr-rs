@@ -14,6 +14,7 @@ import { Indicator } from "./screens/settings/Indicator";
 import { Keika } from "./screens/settings/Keika";
 import { Miss } from "./screens/settings/Miss";
 import { NigaSettei } from "./screens/settings/NigaSettei";
+import { WebSize } from "./screens/settings/WebSize";
 import { Romaji } from "./screens/settings/Romaji";
 import { Sound } from "./screens/settings/Sound";
 import { About } from "./screens/other/About";
@@ -100,6 +101,8 @@ function screen(label: string) {
       return <SkinPicker key="skin" />;
     case "sound":
       return <Sound key="sound" />;
+    case "web_size":
+      return <WebSize key="web_size" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:

@@ -63,8 +63,10 @@ export interface MainView {
   reveal: boolean;
   compact: boolean;
   zoom: number;
-  /** Web 版の画面の大きさの決め方: 0 = zoom の割合でブラウザの窓に収める、1 = 窓の横幅に合わせる、2 = 窓の縦幅に合わせる */
+  /** Web 版の画面の大きさの決め方: 0 = zoom の割合でブラウザの窓に収める、1 = 窓の横幅に合わせる、2 = 窓の縦幅に合わせる、3 = 幅を webWidth に固定 */
   webFit: number;
+  /** Web 版で幅を固定するときのメイン画面の幅 (px) */
+  webWidth: number;
   skin: Skin;
   /** 配色・Web 版のページの背景 (skins/ の id) */
   palette: string;

@@ -103,7 +103,11 @@ fn same_zoom(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-3
 }
 
-/// 文字・画面サイズ設定の並び。Web 版だけ、ブラウザの窓の横幅・縦幅に合わせる項目を足す (選ぶと倍率の印は消える)
+/// Web 版で幅を固定するときの決まった幅 (px)
+const WEB_WIDTHS: [u32; 4] = [800, 1024, 1280, 1600];
+
+/// 文字・画面サイズ設定の並び。Web 版だけ、ブラウザの窓の横幅・縦幅に合わせる項目と、幅を固定する項目を足す
+/// (どれかを選ぶと倍率の印は消える)
 fn zoom_items(s: &Settings) -> Vec<Item> {
     let web = cfg!(target_arch = "wasm32");
     let ratio = !web || s.web_fit == 0;
@@ -112,6 +116,15 @@ fn zoom_items(s: &Settings) -> Vec<Item> {
         v.push(Item::Sep);
         v.push(check("zoom:fitw", "ウインドウ横幅に合わせる(W)", true, s.web_fit == 1));
         v.push(check("zoom:fith", "ウインドウ縦幅に合わせる(H)", true, s.web_fit == 2));
+        v.push(Item::Sep);
+        let fixed = s.web_fit == 3;
+        for px in WEB_WIDTHS {
+            v.push(check(format!("zoom:px:{px}"), format!("幅 {px}px で固定"), true, fixed && s.web_width == px));
+        }
+        // 決まった幅でない固定は、数値で指定の項目に今の幅を出して印を付ける
+        let custom = fixed && !WEB_WIDTHS.contains(&s.web_width);
+        let text = if custom { format!("幅を数値で指定(N)...  {}px", s.web_width) } else { "幅を数値で指定(N)...".to_string() };
+        v.push(check("win:web_size", text, true, custom));
     }
     v
 }
@@ -418,6 +431,11 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
         "zoom" => match arg {
             "fitw" => s.web_fit = 1,
             "fith" => s.web_fit = 2,
+            _ if arg.starts_with("px:") => {
+                let Ok(px) = arg[3..].parse::<u32>() else { return Effect::None };
+                s.web_width = px.clamp(twelljr_core::settings::WEB_WIDTH_MIN, twelljr_core::settings::WEB_WIDTH_MAX);
+                s.web_fit = 3;
+            }
             _ => {
                 s.zoom = arg.parse().unwrap_or(1.0);
                 s.web_fit = 0;
@@ -478,6 +496,9 @@ mod tests {
         assert!(!c.settings.is_smallest());
         run(&mut c, "zoom:fith");
         assert_eq!(c.settings.web_fit, 2);
+        run(&mut c, "zoom:px:1280");
+        assert_eq!((c.settings.web_fit, c.settings.web_width), (3, 1280));
+        assert!(!c.settings.is_smallest());
         // 倍率を選ぶと合わせるのをやめる
         run(&mut c, "zoom:1.143");
         assert_eq!((c.settings.web_fit, c.settings.zoom), (0, 1.143));
