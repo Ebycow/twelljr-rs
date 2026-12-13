@@ -13,21 +13,22 @@ use twelljr_app::menu;
 use twelljr_app::state::{Core, Effect, KeyReply, Press};
 use twelljr_app::views;
 use twelljr_app::win::Win;
-use twelljr_core::sound::{LapPitch, LapSound, MissSound, TypeSound};
+use twelljr_core::sound::{LapSound, Level, MissSound, Tone, TypeSound};
 use twelljr_core::vfs;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 extern "C" {
-    /// ミスの音 (画面側が globalThis.twelljrHost に置く)。id は MissSound::id。音の中身は [`miss_sound_wav`] で取る
+    /// ミスの音 (画面側が globalThis.twelljrHost に置く)。id は MissSound::id、pitch・volume (高さ・大きさ) は Level::id。
+    /// 音の中身は [`miss_sound_wav`] で取る
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = beep)]
-    fn host_beep(id: &str);
+    fn host_beep(id: &str, pitch: &str, volume: &str);
     /// タイプ音 (id は TypeSound::id、variant は作り分けの番号)。音の中身は [`type_sound_wav`] で取る
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = click)]
-    fn host_click(id: &str, variant: usize);
-    /// ラップの音 (id は LapSound::id、pitch は LapPitch::id)。音の中身は [`lap_sound_wav`] で取る
+    fn host_click(id: &str, pitch: &str, volume: &str, variant: usize);
+    /// ラップの音 (id は LapSound::id)。音の中身は [`lap_sound_wav`] で取る
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = lap)]
-    fn host_lap(id: &str, pitch: &str);
+    fn host_lap(id: &str, pitch: &str, volume: &str);
     /// ファイルをダウンロードさせる (TOP99 出力など、デスクトップ版がファイルを開くところ)
     #[wasm_bindgen(js_namespace = twelljrHost, js_name = download)]
     fn host_download(name: &str, bytes: &[u8]);
@@ -87,40 +88,48 @@ fn run(f: impl FnOnce(&mut Core) -> Effect) -> String {
     })
 }
 
-fn beep(k: MissSound) {
-    host_beep(k.id());
+fn beep(k: MissSound, t: Tone) {
+    host_beep(k.id(), t.pitch.id(), t.volume.id());
 }
 
-fn click(k: TypeSound, variant: usize) {
-    host_click(k.id(), variant);
+fn click(k: TypeSound, t: Tone, variant: usize) {
+    host_click(k.id(), t.pitch.id(), t.volume.id(), variant);
 }
 
-fn lap(k: LapSound, p: LapPitch) {
-    host_lap(k.id(), p.id());
+fn lap(k: LapSound, t: Tone) {
+    host_lap(k.id(), t.pitch.id(), t.volume.id());
 }
 
-/// ラップの音の WAV (画面側が音・高さごとに一度だけ取って持っておく)。鳴らさない設定は空
+/// 高さ・大きさの id (Level::id。知らない id は「ふつう」)
+fn tone(pitch: &str, volume: &str) -> Tone {
+    Tone { pitch: Level::from_id(pitch).unwrap_or_default(), volume: Level::from_id(volume).unwrap_or_default() }
+}
+
+/// ラップの音の WAV (画面側が音・高さ・大きさごとに一度だけ取って持っておく)。鳴らさない設定は空
 #[wasm_bindgen]
-pub fn lap_sound_wav(id: &str, pitch: &str) -> Vec<u8> {
-    LapSound::from_id(id).and_then(|k| k.wav(LapPitch::from_id(pitch).unwrap_or_default())).unwrap_or_default()
+pub fn lap_sound_wav(id: &str, pitch: &str, volume: &str) -> Vec<u8> {
+    LapSound::from_id(id).and_then(|k| k.wav(tone(pitch, volume))).unwrap_or_default()
 }
 
-/// タイプ音の WAV (画面側が音・作り分けごとに一度だけ取って持っておく)。鳴らさない設定は空
+/// タイプ音の WAV (画面側が音・高さ・大きさ・作り分けごとに一度だけ取って持っておく)。鳴らさない設定は空
 #[wasm_bindgen]
-pub fn type_sound_wav(id: &str, variant: usize) -> Vec<u8> {
-    TypeSound::from_id(id).and_then(|k| k.wav(variant)).unwrap_or_default()
+pub fn type_sound_wav(id: &str, pitch: &str, volume: &str, variant: usize) -> Vec<u8> {
+    TypeSound::from_id(id).and_then(|k| k.wav(tone(pitch, volume), variant)).unwrap_or_default()
 }
 
-/// 設定で選んでいるミスの音の id (画面側が起動時に読み込んでおく)
+/// 設定で選んでいるミスの音 ([id, 高さ, 大きさ]。画面側が起動時に読み込んでおく)
 #[wasm_bindgen]
-pub fn miss_sound() -> String {
-    with(|c| c.settings.miss_sound.effective().id().to_string())
+pub fn miss_sound() -> Vec<String> {
+    with(|c| {
+        let t = c.settings.miss_tone();
+        vec![c.settings.miss_sound.effective().id().to_string(), t.pitch.id().to_string(), t.volume.id().to_string()]
+    })
 }
 
-/// ミスの音の WAV (画面側が音ごとに一度だけ取って持っておく)。Web 版にない音 (OS の警告音) は「ピッ」
+/// ミスの音の WAV (画面側が音・高さ・大きさごとに一度だけ取って持っておく)。Web 版にない音 (OS の警告音) は「ピッ」
 #[wasm_bindgen]
-pub fn miss_sound_wav(id: &str) -> Vec<u8> {
-    MissSound::from_id(id).unwrap_or(MissSound::Pi).effective().wav().unwrap_or_default()
+pub fn miss_sound_wav(id: &str, pitch: &str, volume: &str) -> Vec<u8> {
+    MissSound::from_id(id).unwrap_or(MissSound::Pi).effective().wav(tone(pitch, volume)).unwrap_or_default()
 }
 
 fn open(p: &Path) {

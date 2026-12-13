@@ -159,8 +159,14 @@ pub struct Settings {
     pub type_sound: crate::sound::TypeSound,
     /// ラップの音 (移植版で足した設定。50 打ごとのラップを通過したときに鳴らす)。既定は鳴らさない
     pub lap_sound: crate::sound::LapSound,
-    /// ラップの音の高さ (5 段階)
-    pub lap_pitch: crate::sound::LapPitch,
+    /// ミスの音・タイプ音・ラップの音の高さと大きさ (5 段階。移植版で足した設定。「音の設定」の窓で選ぶ)。
+    /// ラップの音の高さ (lap_pitch) だけは前の版からある
+    pub miss_pitch: crate::sound::Level,
+    pub miss_volume: crate::sound::Level,
+    pub type_pitch: crate::sound::Level,
+    pub type_volume: crate::sound::Level,
+    pub lap_pitch: crate::sound::Level,
+    pub lap_volume: crate::sound::Level,
     /// フォント設定 (g_6300EC): 0 = ゴシック、1 = 明朝、2 = UI Gothic
     #[serde(default)]
     pub font_set: u8,
@@ -234,7 +240,12 @@ impl Default for Settings {
             miss_sound: Default::default(),
             type_sound: Default::default(),
             lap_sound: Default::default(),
+            miss_pitch: Default::default(),
+            miss_volume: Default::default(),
+            type_pitch: Default::default(),
+            type_volume: Default::default(),
             lap_pitch: Default::default(),
+            lap_volume: Default::default(),
             font_set: 0,
             targets: BTreeMap::new(),
             legacy_target_label: String::new(),
@@ -269,6 +280,21 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// ミスの音の高さと大きさ
+    pub fn miss_tone(&self) -> crate::sound::Tone {
+        crate::sound::Tone { pitch: self.miss_pitch, volume: self.miss_volume }
+    }
+
+    /// タイプ音の高さと大きさ
+    pub fn type_tone(&self) -> crate::sound::Tone {
+        crate::sound::Tone { pitch: self.type_pitch, volume: self.type_volume }
+    }
+
+    /// ラップの音の高さと大きさ
+    pub fn lap_tone(&self) -> crate::sound::Tone {
+        crate::sound::Tone { pitch: self.lap_pitch, volume: self.lap_volume }
+    }
+
     /// 文字・画面サイズが原版の「最小」(93.1%) か。
     /// 窓の大きさを変えて決まった倍率では当てはめない (メニューで「最小」を選んだときの倍率だけ)
     pub fn is_smallest(&self) -> bool {
@@ -332,6 +358,19 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"skin":"Pop","miss_limit":5}"#).unwrap();
         assert_eq!(s.skin, Skin::Modern);
         assert_eq!(s.miss_limit, 5);
+    }
+
+    /// 前の版の設定 (ラップの音の高さだけがある) も読め、ほかの高さ・大きさはふつう
+    #[test]
+    fn sound_tones_from_older_settings() {
+        use crate::sound::{Level, Tone};
+        let s: Settings = serde_json::from_str(r#"{"lap_sound":"bell","lap_pitch":"high"}"#).unwrap();
+        assert_eq!(s.lap_tone(), Tone { pitch: Level::High, volume: Level::Normal });
+        assert_eq!(s.miss_tone(), Tone::NORMAL);
+        assert_eq!(s.type_tone(), Tone::NORMAL);
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["lap_pitch"], "high");
+        assert_eq!(v["miss_volume"], "normal");
     }
 
     #[test]

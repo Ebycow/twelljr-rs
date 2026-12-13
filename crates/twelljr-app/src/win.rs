@@ -42,12 +42,14 @@ pub enum Win {
     Settings,
     /// 移植版だけ: スキン (部品の形・配色・Web 版のページの背景) を選ぶ
     Skin,
+    /// 移植版だけ: ミスの音・タイプ音・ラップの音の種類・高さ・大きさを選ぶ
+    Sound,
     /// このソフトについて
     About,
 }
 
 impl Win {
-    pub const ALL: [Win; 19] = [
+    pub const ALL: [Win; 20] = [
         Win::Detail,
         Win::Top15,
         Win::Sougou,
@@ -66,6 +68,7 @@ impl Win {
         Win::Reference,
         Win::Settings,
         Win::Skin,
+        Win::Sound,
         Win::About,
     ];
 
@@ -90,6 +93,7 @@ impl Win {
             Win::Reference => "reference",
             Win::Settings => "settings",
             Win::Skin => "skin",
+            Win::Sound => "sound",
             Win::About => "about",
         }
     }
@@ -118,6 +122,7 @@ impl Win {
             Win::Reference => "Reference",
             Win::Settings => "その他の設定",
             Win::Skin => "スキンの設定",
+            Win::Sound => "音の設定",
             Win::About => "このソフトについて",
         }
     }
@@ -142,6 +147,7 @@ impl Win {
             Win::Reference => (6225.0 / 15.0, 4125.0 / 15.0),
             Win::Settings => (6600.0 / 15.0, 4995.0 / 15.0),
             Win::Skin => (9840.0 / 15.0, 6300.0 / 15.0),
+            Win::Sound => (6600.0 / 15.0, 4875.0 / 15.0),
         }
     }
 }

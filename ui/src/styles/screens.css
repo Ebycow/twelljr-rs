@@ -250,6 +250,21 @@
 .screen .tb:focus {
   border-color: var(--accent);
 }
+/* 音の設定の音の種類 (ComboBox) */
+.screen select.dd {
+  position: absolute;
+  font-size: 9pt;
+  margin: 0;
+  padding: 0 2px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  outline: none;
+}
+.screen select.dd:focus {
+  border-color: var(--accent);
+}
 .skin-classic .screen .tb {
   border: 1px solid;
   border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);

@@ -64,6 +64,8 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
             "web": cfg!(target_arch = "wasm32"),
             "skins": Skin::ALL.iter().map(|&k| json!([k.id(), crate::menu::skin_label(k)])).collect::<Vec<_>>(),
         }),
+        // 移植版だけ: 音の設定 (ミスの音・タイプ音・ラップの音の種類・高さ・大きさ)
+        Win::Sound => sound_view(&c.settings, w),
         // 参考指標一覧 (frmReference)。開いたあとに開けない状態になったら中身なし
         Win::Reference => match twelljr_core::reference::Reference::new(&c.store, c.mode) {
             None => Value::Null,
@@ -314,7 +316,125 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
             c.save_settings();
             (Effect::None, Value::Null)
         }
+        // 音の設定: 選んでいる途中の音を (保存せずに) 一度鳴らす。arg は { which: "miss" | "type" | "lap", sound, pitch, volume }
+        (Win::Sound, "play") => {
+            let mut s = c.settings.clone();
+            if let Some(which) = arg["which"].as_str() {
+                set_sound(&mut s, which, arg);
+                match which {
+                    "miss" if s.miss_beep => twelljr_core::shell::beep(s.miss_sound, s.miss_tone()),
+                    "type" => twelljr_core::shell::click(s.type_sound, s.type_tone()),
+                    "lap" => twelljr_core::shell::lap(s.lap_sound, s.lap_tone()),
+                    _ => {}
+                }
+            }
+            (Effect::None, Value::Null)
+        }
+        // 音の設定の OK。arg は { miss, type, lap }、それぞれ { sound, pitch, volume }
+        (Win::Sound, "ok") => {
+            for which in ["miss", "type", "lap"] {
+                set_sound(&mut c.settings, which, &arg[which]);
+            }
+            c.save_settings();
+            (Effect::Close(w), Value::Null)
+        }
         _ => (Effect::None, Value::Null),
+    }
+}
+
+/// 音の設定の窓の中身: 音ごとに { sound, pitch, volume } と、選べる音 [id, 表示] の一覧。
+/// ミスの音を出さない設定は sound = "off" (原版の「音を出さない」。音の種類は覚えておく)
+fn sound_view(s: &twelljr_core::settings::Settings, w: Win) -> Value {
+    use twelljr_core::sound::{LapSound, MissSound, Tone, TypeSound};
+    // メニューのアクセスキー「(N)」は外す
+    let name = |l: &str| l.rsplit_once('(').map_or(l, |(a, _)| a).to_string();
+    let one = |id: &str, t: Tone| json!({ "sound": id, "pitch": t.pitch.id(), "volume": t.volume.id() });
+    let mut miss = vec![json!(["off", name(TypeSound::Off.label())])];
+    miss.extend(MissSound::ALL.iter().filter(|k| k.available()).map(|k| json!([k.id(), name(k.label())])));
+    json!({
+        "title": w.title(),
+        "miss": one(if s.miss_beep { s.miss_sound.effective().id() } else { "off" }, s.miss_tone()),
+        "type": one(s.type_sound.id(), s.type_tone()),
+        "lap": one(s.lap_sound.id(), s.lap_tone()),
+        "sounds": {
+            "miss": miss,
+            "type": TypeSound::ALL.iter().map(|k| json!([k.id(), name(k.label())])).collect::<Vec<_>>(),
+            "lap": LapSound::ALL.iter().map(|k| json!([k.id(), name(k.label())])).collect::<Vec<_>>(),
+        },
+        // 高さも大きさも変えられない音 (OS の警告音)
+        "fixed": MissSound::ALL.iter().filter(|k| k.available() && k.wav(Tone::NORMAL).is_none()).map(|k| k.id()).collect::<Vec<_>>(),
+    })
+}
+
+/// 音の設定の値 (which = "miss" | "type" | "lap" の { sound, pitch, volume }) を設定に入れる。知らない id や欠けた値はそのまま。
+/// ミスの音の "off" は「音を出さない」(種類は変えない)
+fn set_sound(s: &mut twelljr_core::settings::Settings, which: &str, arg: &Value) {
+    use twelljr_core::sound::{LapSound, Level, MissSound, TypeSound};
+    let id = arg["sound"].as_str().unwrap_or("");
+    let level = |k: &str| arg[k].as_str().and_then(Level::from_id);
+    let (pitch, volume) = match which {
+        "miss" => {
+            if id == "off" {
+                s.miss_beep = false;
+            } else if let Some(k) = MissSound::from_id(id) {
+                s.miss_sound = k;
+                s.miss_beep = true;
+            }
+            (&mut s.miss_pitch, &mut s.miss_volume)
+        }
+        "type" => {
+            if let Some(k) = TypeSound::from_id(id) {
+                s.type_sound = k;
+            }
+            (&mut s.type_pitch, &mut s.type_volume)
+        }
+        "lap" => {
+            if let Some(k) = LapSound::from_id(id) {
+                s.lap_sound = k;
+            }
+            (&mut s.lap_pitch, &mut s.lap_volume)
+        }
+        _ => return,
+    };
+    if let Some(p) = level("pitch") {
+        *pitch = p;
+    }
+    if let Some(v) = level("volume") {
+        *volume = v;
+    }
+}
+
+#[cfg(test)]
+mod sound_tests {
+    use super::*;
+    use twelljr_core::settings::Settings;
+    use twelljr_core::sound::{LapSound, Level, MissSound, Tone, TypeSound};
+
+    #[test]
+    fn sound_view_and_set() {
+        let mut s = Settings::default();
+        let v = sound_view(&s, Win::Sound);
+        assert_eq!(v["miss"], json!({ "sound": "pi", "pitch": "normal", "volume": "normal" }));
+        assert_eq!(v["sounds"]["miss"][0], json!(["off", "鳴らさない"]));
+        assert_eq!(v["sounds"]["lap"][1], json!(["chime", "チャイム"]));
+        assert_eq!(v["sounds"]["miss"][2], json!(["pi", "Default"]));
+        set_sound(&mut s, "lap", &json!({ "sound": "bell", "pitch": "very_high", "volume": "low" }));
+        assert_eq!(s.lap_sound, LapSound::Bell);
+        assert_eq!(s.lap_tone(), Tone { pitch: Level::VeryHigh, volume: Level::Low });
+        set_sound(&mut s, "type", &json!({ "sound": "wood", "pitch": "low" }));
+        assert_eq!(s.type_sound, TypeSound::Wood);
+        assert_eq!(s.type_tone(), Tone { pitch: Level::Low, volume: Level::Normal });
+        // ミスの音の「鳴らさない」は音を出さない設定にし、種類は覚えておく
+        set_sound(&mut s, "miss", &json!({ "sound": "dose" }));
+        set_sound(&mut s, "miss", &json!({ "sound": "off", "volume": "very_low" }));
+        assert!(!s.miss_beep);
+        assert_eq!(s.miss_sound, MissSound::Dose);
+        assert_eq!(s.miss_volume, Level::VeryLow);
+        assert_eq!(sound_view(&s, Win::Sound)["miss"]["sound"], "off");
+        // 知らない id は変えない
+        set_sound(&mut s, "lap", &json!({ "sound": "nothing", "pitch": "nothing" }));
+        assert_eq!(s.lap_sound, LapSound::Bell);
+        assert_eq!(s.lap_pitch, Level::VeryHigh);
     }
 }
 

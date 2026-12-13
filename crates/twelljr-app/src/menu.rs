@@ -8,7 +8,7 @@ use crate::win::Win;
 use twelljr_core::detail::Kind;
 use twelljr_core::records::MissFilter;
 use twelljr_core::settings::{Skin, Target};
-use twelljr_core::sound::{LapPitch, LapSound, MissSound, TypeSound};
+use twelljr_core::sound::{LapSound, MissSound, TypeSound};
 use twelljr_core::stats;
 use twelljr_core::words::Mode;
 
@@ -78,6 +78,9 @@ pub fn skin_label(k: Skin) -> &'static str {
         Skin::Emboss => "エンボス(E)",
     }
 }
+
+/// 音の種類・高さ・大きさをまとめて選ぶ窓 (移植版だけ)。オプションの窓の並びと、音の設定のサブメニューの最後に出す
+const SOUND_SETTINGS: &str = "音の設定(V)...";
 
 const MODES: [(Mode, &str, &str, &str); 4] = [
     (Mode::Kihon, "kihon", "基本常用語(1)", "Ctrl+F1"),
@@ -233,20 +236,21 @@ pub fn bar(c: &Core) -> Vec<Item> {
                 v.push(Item::Sep);
                 let cur = s.miss_sound.effective();
                 v.extend(MissSound::ALL.iter().filter(|k| k.available()).map(|&k| check(format!("miss_sound:{}", k.id()), k.label(), true, cur == k)));
+                v.extend([Item::Sep, act("win:sound", SOUND_SETTINGS)]);
                 v
             }),
             // タイプ音は移植版で足したもの (原版にはない)。選ぶと一度鳴らす
             sub("タイプ音設定(P)", true, {
                 let mut v = vec![check("type_sound:off", TypeSound::Off.label(), true, s.type_sound == TypeSound::Off), Item::Sep];
                 v.extend(TypeSound::ALL.iter().filter(|&&k| k != TypeSound::Off).map(|&k| check(format!("type_sound:{}", k.id()), k.label(), true, s.type_sound == k)));
+                v.extend([Item::Sep, act("win:sound", SOUND_SETTINGS)]);
                 v
             }),
-            // ラップの音も移植版で足したもの。音の種類と高さ (5 段階) を選ぶ。選ぶと一度鳴らす
+            // ラップの音も移植版で足したもの。選ぶと一度鳴らす。高さ・大きさはどの音も「音の設定」の窓で選ぶ
             sub("ラップの音設定(A)", true, {
                 let mut v = vec![check("lap_sound:off", LapSound::Off.label(), true, s.lap_sound == LapSound::Off), Item::Sep];
                 v.extend(LapSound::ALL.iter().filter(|&&k| k != LapSound::Off).map(|&k| check(format!("lap_sound:{}", k.id()), k.label(), true, s.lap_sound == k)));
-                v.push(Item::Sep);
-                v.extend(LapPitch::ALL.iter().map(|&k| check(format!("lap_pitch:{}", k.id()), k.label(), s.lap_sound != LapSound::Off, s.lap_pitch == k)));
+                v.extend([Item::Sep, act("win:sound", SOUND_SETTINGS)]);
                 v
             }),
             sub("Esc等履歴設定(E)", true, onoff("save_aborted", s.save_aborted, "中断した記録も保存する(Y)", "中断した記録は保存しない(N)")),
@@ -261,6 +265,7 @@ pub fn bar(c: &Core) -> Vec<Item> {
             act("win:indicator", "目標インジケーター設定(M)..."),
             act("win:nigate_settei", "苦手語句設定(N)..."),
             act("win:miss", "ミス制限設定(U)..."),
+            act("win:sound", SOUND_SETTINGS),
             // 移植版だけの項目 (データの保存先・ミス中断の専用保存など) をまとめた画面
             Item::Sep,
             act("win:settings", "その他の設定..."),
@@ -408,22 +413,17 @@ pub fn run(c: &mut Core, id: &str) -> Effect {
             let Some(k) = MissSound::from_id(arg) else { return Effect::None };
             s.miss_sound = k;
             s.miss_beep = true;
-            twelljr_core::shell::beep(k);
+            twelljr_core::shell::beep(k, s.miss_tone());
         }
         "type_sound" => {
             let Some(k) = TypeSound::from_id(arg) else { return Effect::None };
             s.type_sound = k;
-            twelljr_core::shell::click(k);
+            twelljr_core::shell::click(k, s.type_tone());
         }
         "lap_sound" => {
             let Some(k) = LapSound::from_id(arg) else { return Effect::None };
             s.lap_sound = k;
-            twelljr_core::shell::lap(k, s.lap_pitch);
-        }
-        "lap_pitch" => {
-            let Some(k) = LapPitch::from_id(arg) else { return Effect::None };
-            s.lap_pitch = k;
-            twelljr_core::shell::lap(s.lap_sound, k);
+            twelljr_core::shell::lap(k, s.lap_tone());
         }
         "save_aborted" => s.save_aborted = arg == "1",
         "top99_by_date" => s.top99_by_date = arg == "1",

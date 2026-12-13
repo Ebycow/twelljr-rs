@@ -257,18 +257,19 @@ export function invoke(cmd: string, a: Args = {}): unknown {
  * AudioContext のないブラウザだけ <audio> で鳴らす。
  */
 
-/** 音の id ごとの波形 (一度だけ作る。AudioBuffer は AudioContext に縛られないので作り直しても使える) */
+/** 音の id・高さ・大きさごとの波形 (一度だけ作る。AudioBuffer は AudioContext に縛られないので作り直しても使える) */
 const beepBufs = new Map<string, AudioBuffer>();
 let audio: AudioContext | null = null;
 /** いま鳴っている (最後に鳴らした) 音 */
 let beepNow: AudioBufferSourceNode | null = null;
 
-/** WAV (モノラル 16 ビット PCM、sound.rs の wav) を AudioBuffer にする */
-function beepBuffer(id: string): AudioBuffer {
-  let buf = beepBufs.get(id);
+/** ミスの音の波形 (id は MissSound::id、pitch・volume は高さ・大きさの Level::id) */
+function beepBuffer(id: string, pitch: string, volume: string): AudioBuffer {
+  const key = `${id}:${pitch}:${volume}`;
+  let buf = beepBufs.get(key);
   if (!buf) {
-    buf = wavToBuffer(w.miss_sound_wav(id) as Uint8Array);
-    beepBufs.set(id, buf);
+    buf = wavToBuffer(w.miss_sound_wav(id, pitch, volume) as Uint8Array);
+    beepBufs.set(key, buf);
   }
   return buf;
 }
@@ -312,21 +313,22 @@ function wakeAudio() {
 
 /** AudioContext のないブラウザ: <audio> で鳴らす */
 const beepEls = new Map<string, HTMLAudioElement>();
-function beepByElement(id: string) {
-  let el = beepEls.get(id);
+function beepByElement(id: string, pitch: string, volume: string) {
+  const key = `${id}:${pitch}:${volume}`;
+  let el = beepEls.get(key);
   if (!el) {
-    el = new Audio(URL.createObjectURL(new Blob([w.miss_sound_wav(id) as BlobPart], { type: "audio/wav" })));
-    beepEls.set(id, el);
+    el = new Audio(URL.createObjectURL(new Blob([w.miss_sound_wav(id, pitch, volume) as BlobPart], { type: "audio/wav" })));
+    beepEls.set(key, el);
   }
   for (const e of beepEls.values()) if (e !== el) e.pause();
   el.currentTime = 0;
   el.play().catch(() => {});
 }
 
-/** ミスの音 (原版の Beep)。id は MissSound::id */
-function beep(id: string) {
+/** ミスの音 (原版の Beep)。id は MissSound::id、pitch・volume は高さ・大きさ (Level::id) */
+function beep(id: string, pitch: string, volume: string) {
   try {
-    if (typeof AudioContext === "undefined") return beepByElement(id);
+    if (typeof AudioContext === "undefined") return beepByElement(id, pitch, volume);
     const ctx = audioContext();
     // 前の音が鳴りきっていなくても止めて頭から鳴らす (原版の Beep と同じく重ねない)
     try {
@@ -334,7 +336,7 @@ function beep(id: string) {
     } catch {
       // もう止まっている
     }
-    const src = new AudioBufferSourceNode(ctx, { buffer: beepBuffer(id) });
+    const src = new AudioBufferSourceNode(ctx, { buffer: beepBuffer(id, pitch, volume) });
     src.connect(ctx.destination);
     src.start();
     beepNow = src;
@@ -343,7 +345,7 @@ function beep(id: string) {
   }
 }
 
-/** タイプ音・ラップの音の波形 ("種類:id:番号" ごと)。WAV は twelljr-core (sound.rs の TypeSound / LapSound) が作る */
+/** タイプ音・ラップの音の波形 ("種類:id:高さ:大きさ:番号" ごと)。WAV は twelljr-core (sound.rs の TypeSound / LapSound) が作る */
 const extraBufs = new Map<string, AudioBuffer>();
 
 /** 移植版で足した音 (タイプ音・ラップの音) を鳴らす。ミスの音と違い、前の音を止めずに重ねる。
@@ -365,14 +367,14 @@ function playExtra(key: string, wav: () => Uint8Array) {
   }
 }
 
-/** タイプ音 (正しく打つたびの音。速く打つと重なって鳴る)。variant は作り分けの番号 */
-function click(id: string, variant: number) {
-  playExtra(`type:${id}:${variant}`, () => w.type_sound_wav(id, variant) as Uint8Array);
+/** タイプ音 (正しく打つたびの音。速く打つと重なって鳴る)。pitch・volume は高さ・大きさ (Level::id)、variant は作り分けの番号 */
+function click(id: string, pitch: string, volume: string, variant: number) {
+  playExtra(`type:${id}:${pitch}:${volume}:${variant}`, () => w.type_sound_wav(id, pitch, volume, variant) as Uint8Array);
 }
 
-/** ラップの音 (50 打ごとのラップを通過したときの音)。pitch は高さ (LapPitch::id) */
-function lap(id: string, pitch: string) {
-  playExtra(`lap:${id}:${pitch}`, () => w.lap_sound_wav(id, pitch) as Uint8Array);
+/** ラップの音 (50 打ごとのラップを通過したときの音)。pitch・volume は高さ・大きさ (Level::id) */
+function lap(id: string, pitch: string, volume: string) {
+  playExtra(`lap:${id}:${pitch}:${volume}`, () => w.lap_sound_wav(id, pitch, volume) as Uint8Array);
 }
 
 /** ファイルをダウンロードさせる (デスクトップ版がファイルを開くところ: TOP99 出力など。記録のバックアップは ZIP) */
@@ -415,7 +417,8 @@ export async function start() {
   for (const [path, bytes] of all) if (bytes) w.put_file(path, bytes);
   w.boot();
   try {
-    beepBuffer(w.miss_sound());
+    const [id, pitch, volume] = w.miss_sound();
+    beepBuffer(id, pitch, volume);
   } catch {
     // AudioBuffer のないブラウザ
   }

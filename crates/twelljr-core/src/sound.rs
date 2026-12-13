@@ -1,5 +1,6 @@
 //! ミスの音・タイプ音・ラップの音。原版は OS の警告音 (VB の `Beep`) だけだが、移植版ではミスの音を選べ、
 //! 打つたびのタイプ音とラップを通過したときの音も足した。
+//! どの音も高さと大きさを 5 段階 ([`Level`]。二つ合わせて [`Tone`]) から選べる。
 //! OS の警告音以外はここで WAV を作り、鳴らすのは [`crate::shell::beep`] / [`crate::shell::click`] / [`crate::shell::lap`] (Web 版は画面側) に任せる。
 
 use serde::{Deserialize, Serialize};
@@ -89,19 +90,20 @@ impl MissSound {
         if self.available() { self } else { MissSound::Pi }
     }
 
-    /// WAV (モノラル 16 ビット)。OS の警告音は None
-    pub fn wav(self) -> Option<Vec<u8>> {
+    /// 高さと大きさ tone の WAV (モノラル 16 ビット)。OS の警告音は None (高さも大きさも変えられない)
+    pub fn wav(self, tone: Tone) -> Option<Vec<u8>> {
+        let p = tone.pitch.ratio(Level::MISS_STEP);
         let s = match self {
             MissSound::Os => return None,
-            MissSound::Pi => pi(),
-            MissSound::Dose => dose(),
-            MissSound::Anki => anki(),
-            MissSound::Mine => mine(),
-            MissSound::Sushi => sushi(),
-            MissSound::Z => z(),
-            MissSound::Etai => etai(),
+            MissSound::Pi => pi(p),
+            MissSound::Dose => dose(p),
+            MissSound::Anki => anki(p),
+            MissSound::Mine => mine(p),
+            MissSound::Sushi => sushi(p),
+            MissSound::Z => z(p),
+            MissSound::Etai => etai(p),
         };
-        Some(wav(&s))
+        Some(wav(&s, tone.volume.gain()))
     }
 }
 
@@ -111,19 +113,20 @@ fn samples(sec: f32) -> Vec<f32> {
     vec![0.0; (sec * RATE as f32).round() as usize]
 }
 
-/// 880Hz のサイン波を 0.12 秒、音量 0.15 から 0.001 へ指数で下げる (Web 版の元の音)
-fn pi() -> Vec<f32> {
+/// 880Hz のサイン波を 0.12 秒、音量 0.15 から 0.001 へ指数で下げる (Web 版の元の音)。
+/// ミスの音の作り方はどれも、p を周波数の倍率 (高さ。1 がふつう) にとる
+fn pi(p: f32) -> Vec<f32> {
     let mut s = samples(0.12);
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
-        *v = (TAU * 880.0 * t).sin() * 0.15 * (0.001f32 / 0.15).powf(t / 0.12);
+        *v = (TAU * 880.0 * p * t).sin() * 0.15 * (0.001f32 / 0.15).powf(t / 0.12);
     }
     s
 }
 
 /// 「Dose」: ファ (ゆっくり立ち上がる柔らかい音)・ソ (小さい)・ド (いちばん大きい) を 50ms ずつ
 /// ずらして鳴らし、それぞれ指数で消す。2 倍音を少し足し、短い反響を 2 つ重ねる
-fn dose() -> Vec<f32> {
+fn dose(p: f32) -> Vec<f32> {
     // (周波数, 鳴り始め 秒, 大きさ, 立ち上がり 秒, 消える速さ 秒)
     const NOTES: [(f32, f32, f32, f32, f32); 3] = [(349.23, 0.0, 0.45, 0.05, 0.5), (392.0, 0.05, 0.18, 0.02, 0.4), (523.25, 0.1, 1.0, 0.015, 0.38)];
     let mut s = samples(1.6);
@@ -132,7 +135,7 @@ fn dose() -> Vec<f32> {
         for i in 0..s.len() - a {
             let t = i as f32 / RATE as f32;
             let env = amp * (t / attack).min(1.0) * (-t / tau).exp();
-            s[a + i] += env * ((TAU * f * t).sin() + 0.04 * (TAU * 2.0 * f * t).sin());
+            s[a + i] += env * ((TAU * f * p * t).sin() + 0.04 * (TAU * 2.0 * f * p * t).sin());
         }
     }
     for (delay, gain) in [(0.061, 0.22), (0.133, 0.12)] {
@@ -148,14 +151,14 @@ fn dose() -> Vec<f32> {
 
 /// 「Anki」: 900Hz のサイン波。35ms でぷつりと落ち、あとは小さく残って 0.15 秒で消える。
 /// 頭の数 ms に倍音でない高い音 (1.2kHz〜2.6kHz) を重ねて、金属を叩いたような「チッ」にする
-fn anki() -> Vec<f32> {
+fn anki(p: f32) -> Vec<f32> {
     const TICK: [(f32, f32); 4] = [(1206.0, 0.09), (1610.0, 0.07), (1897.0, 0.06), (2592.0, 0.05)];
     let mut s = samples(0.16);
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
         let head = (-t / 0.033).exp() * if t < 0.035 { 1.0 } else { (-(t - 0.035) / 0.006).exp() };
-        let body = (TAU * 900.0 * t).sin() * (head + 0.06 * (-t / 0.12).exp());
-        let tick: f32 = TICK.iter().map(|&(f, a)| a * (TAU * f * t).sin()).sum::<f32>() * (-t / 0.004).exp();
+        let body = (TAU * 900.0 * p * t).sin() * (head + 0.06 * (-t / 0.12).exp());
+        let tick: f32 = TICK.iter().map(|&(f, a)| a * (TAU * f * p * t).sin()).sum::<f32>() * (-t / 0.004).exp();
         *v = (t / 0.001).min(1.0) * (body + tick);
     }
     fade_out(&mut s, 0.03);
@@ -164,13 +167,13 @@ fn anki() -> Vec<f32> {
 }
 
 /// 「Mine」: 512Hz のサイン波を 30ms ほど保ってから 10ms ほどで消す。頭に 155Hz の低い打音と 3 倍音を足す
-fn mine() -> Vec<f32> {
+fn mine(p: f32) -> Vec<f32> {
     let mut s = samples(0.08);
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
-        let body = (TAU * 512.0 * t).sin() * (-t / 0.054).exp() * if t < 0.03 { 1.0 } else { (-(t - 0.03) / 0.01).exp() };
-        let thump = 0.3 * (TAU * 155.0 * t).sin() * (-t / 0.01).exp();
-        let click = 0.16 * (TAU * 1536.0 * t).sin() * (-t / 0.008).exp();
+        let body = (TAU * 512.0 * p * t).sin() * (-t / 0.054).exp() * if t < 0.03 { 1.0 } else { (-(t - 0.03) / 0.01).exp() };
+        let thump = 0.3 * (TAU * 155.0 * p * t).sin() * (-t / 0.01).exp();
+        let click = 0.16 * (TAU * 1536.0 * p * t).sin() * (-t / 0.008).exp();
         *v = (t / 0.001).min(1.0) * (body + thump + click);
     }
     fade_out(&mut s, 0.01);
@@ -179,12 +182,12 @@ fn mine() -> Vec<f32> {
 }
 
 /// 「Sushi」: サイン波を 665Hz から 780Hz へ上げながら、0.3 秒で消す
-fn sushi() -> Vec<f32> {
+fn sushi(p: f32) -> Vec<f32> {
     let mut s = samples(0.32);
     let mut phase = 0.0f32;
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
-        phase += (665.0 + 115.0 * (t / 0.3).min(1.0)) / RATE as f32;
+        phase += (665.0 + 115.0 * (t / 0.3).min(1.0)) * p / RATE as f32;
         *v = (t / 0.002).min(1.0) * (TAU * phase).sin() * (-t / 0.13).exp();
     }
     fade_out(&mut s, 0.07);
@@ -193,16 +196,16 @@ fn sushi() -> Vec<f32> {
 }
 
 /// 「Z」: 90Hz ののこぎり波 (倍音を 6kHz まで 1/n で足す) を 0.12 秒保ち、40ms で消す。頭に短い雑音
-fn z() -> Vec<f32> {
-    const F: f32 = 90.5;
+fn z(p: f32) -> Vec<f32> {
+    let f = 90.5 * p;
     let mut s = samples(0.17);
     let mut seed = 0x9e37_79b9u32;
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
         let mut x = 0.0;
         let mut k = 1.0;
-        while F * k < 6000.0 {
-            x += (TAU * F * k * t).sin() / k;
+        while f * k < 6000.0 {
+            x += (TAU * f * k * t).sin() / k;
             k += 1.0;
         }
         seed ^= seed << 13;
@@ -218,12 +221,12 @@ fn z() -> Vec<f32> {
 
 /// 「Etai」: 56Hz・517Hz・2048Hz のサイン波を 1 : 1 : 0.35 で重ね、80ms 同じ大きさで鳴らす。
 /// 立ち上がりと切れ際はぷつっといわない程度に 2ms だけ丸める
-fn etai() -> Vec<f32> {
+fn etai(p: f32) -> Vec<f32> {
     const PARTS: [(f32, f32); 3] = [(56.2, 1.0), (517.5, 1.0), (2048.0, 0.35)];
     let mut s = samples(0.082);
     for (i, v) in s.iter_mut().enumerate() {
         let t = i as f32 / RATE as f32;
-        *v = (t / 0.002).min(1.0) * PARTS.iter().map(|&(f, a)| a * (TAU * f * t).sin()).sum::<f32>();
+        *v = (t / 0.002).min(1.0) * PARTS.iter().map(|&(f, a)| a * (TAU * f * p * t).sin()).sum::<f32>();
     }
     fade_out(&mut s, 0.002);
     normalize(&mut s, 0.22);
@@ -303,28 +306,29 @@ impl TypeSound {
         }
     }
 
-    /// variant 番目 (0..[`TypeSound::VARIANTS`]) の WAV (モノラル 16 ビット)。鳴らさないときは None
-    pub fn wav(self, variant: usize) -> Option<Vec<u8>> {
+    /// 高さと大きさ tone の、variant 番目 (0..[`TypeSound::VARIANTS`]) の WAV (モノラル 16 ビット)。鳴らさないときは None
+    pub fn wav(self, tone: Tone, variant: usize) -> Option<Vec<u8>> {
         // 作り分けごとの高さと雑音の種
         const PITCH: [f32; TypeSound::VARIANTS] = [1.0, 0.965, 1.035, 0.985];
         let v = variant % TypeSound::VARIANTS;
-        let (p, mut n) = (PITCH[v], Noise(0x2545_f491 ^ (v as u32 + 1).wrapping_mul(0x9e37_79b9)));
+        let (pv, mut n) = (PITCH[v], Noise(0x2545_f491 ^ (v as u32 + 1).wrapping_mul(0x9e37_79b9)));
+        let p = pv * tone.pitch.ratio(Level::TYPE_STEP);
         let s = match self {
             TypeSound::Off => return None,
-            TypeSound::Mechanical => mechanical(p, &mut n),
-            TypeSound::Pantograph => pantograph(p, &mut n),
+            TypeSound::Mechanical => mechanical(p, pv, &mut n),
+            TypeSound::Pantograph => pantograph(p, pv, &mut n),
             TypeSound::Silent => silent(p, &mut n),
             TypeSound::Typewriter => typewriter(p, &mut n),
             TypeSound::Pop => pop(p),
             TypeSound::Wood => wood(p, &mut n),
             TypeSound::Tick => tick(p, &mut n),
         };
-        Some(wav(&s))
+        Some(wav(&s, tone.volume.gain()))
     }
 }
 
 /// ラップの音 (50 打ごとの区間を通過したときに鳴らす)。原版にはない移植版だけの機能で、既定は鳴らさない。
-/// どのラップでも同じ音で、高さは [`LapPitch`] の 5 段階から選ぶ。
+/// どのラップでも同じ音で、高さと大きさは [`Tone`] で選ぶ。
 /// 設定には [`LapSound::id`] で書き、知らない id は [`LapSound::Off`] で読む
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
@@ -393,9 +397,9 @@ impl LapSound {
         }
     }
 
-    /// 高さ pitch の WAV (モノラル 16 ビット)。鳴らさないときは None
-    pub fn wav(self, pitch: LapPitch) -> Option<Vec<u8>> {
-        let step = 2f32.powf(pitch.semitones() / 12.0);
+    /// 高さと大きさ tone の WAV (モノラル 16 ビット)。鳴らさないときは None
+    pub fn wav(self, tone: Tone) -> Option<Vec<u8>> {
+        let step = tone.pitch.ratio(Level::LAP_STEP);
         let s = match self {
             LapSound::Off => return None,
             LapSound::Chime => chime(1046.5 * step),
@@ -406,14 +410,15 @@ impl LapSound {
             LapSound::Sparkle => sparkle(1046.5 * step),
             LapSound::Typewriter => margin_bell(2451.0 * step),
         };
-        Some(wav(&s))
+        Some(wav(&s, tone.volume.gain()))
     }
 }
 
-/// ラップの音の高さ (5 段階。半音 4 つずつ)。設定には [`LapPitch::id`] で書き、知らない id は [`LapPitch::Normal`] で読む
+/// 音の高さ・大きさの段階 (1〜5。3 が「ふつう」で、作った音のまま)。設定には [`Level::id`] で書き、知らない id は [`Level::Normal`] で読む。
+/// 前の版のラップの音の高さ (`lap_pitch`) もこの id で書いていた
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
-pub enum LapPitch {
+pub enum Level {
     VeryLow,
     Low,
     #[default]
@@ -422,54 +427,71 @@ pub enum LapPitch {
     VeryHigh,
 }
 
-impl From<String> for LapPitch {
-    fn from(s: String) -> LapPitch {
-        LapPitch::from_id(&s).unwrap_or_default()
+impl From<String> for Level {
+    fn from(s: String) -> Level {
+        Level::from_id(&s).unwrap_or_default()
     }
 }
 
-impl From<LapPitch> for String {
-    fn from(k: LapPitch) -> String {
+impl From<Level> for String {
+    fn from(k: Level) -> String {
         k.id().into()
     }
 }
 
-impl LapPitch {
-    pub const ALL: [LapPitch; 5] = [LapPitch::VeryLow, LapPitch::Low, LapPitch::Normal, LapPitch::High, LapPitch::VeryHigh];
+impl Level {
+    pub const ALL: [Level; 5] = [Level::VeryLow, Level::Low, Level::Normal, Level::High, Level::VeryHigh];
+    /// 高さの 1 段の半音の数。ミスの音・タイプ音は 3 つ (いちばん低いものから高いものまで 1 オクターブ)。
+    /// ラップの音は前の版 (ラップの音だけ高さを選べた) と同じ 4 つ
+    pub const MISS_STEP: f32 = 3.0;
+    pub const TYPE_STEP: f32 = 3.0;
+    pub const LAP_STEP: f32 = 4.0;
+    /// 大きさの段階ごとの倍率。1 段で 6dB ほど (いちばん大きくしても割れないよう、上の 2 段は少し控えめ)
+    const GAIN: [f32; 5] = [0.25, 0.5, 1.0, 1.6, 2.5];
 
     pub fn id(self) -> &'static str {
         match self {
-            LapPitch::VeryLow => "very_low",
-            LapPitch::Low => "low",
-            LapPitch::Normal => "normal",
-            LapPitch::High => "high",
-            LapPitch::VeryHigh => "very_high",
+            Level::VeryLow => "very_low",
+            Level::Low => "low",
+            Level::Normal => "normal",
+            Level::High => "high",
+            Level::VeryHigh => "very_high",
         }
     }
 
-    pub fn from_id(s: &str) -> Option<LapPitch> {
-        LapPitch::ALL.into_iter().find(|k| k.id() == s)
-    }
-
-    /// メニューの表示
-    pub fn label(self) -> &'static str {
-        match self {
-            LapPitch::VeryLow => "とても低い(1)",
-            LapPitch::Low => "低い(2)",
-            LapPitch::Normal => "ふつう(3)",
-            LapPitch::High => "高い(4)",
-            LapPitch::VeryHigh => "とても高い(5)",
-        }
+    pub fn from_id(s: &str) -> Option<Level> {
+        Level::ALL.into_iter().find(|k| k.id() == s)
     }
 
     /// 0..5 の番号 (低い順)
     pub fn index(self) -> usize {
-        LapPitch::ALL.iter().position(|&k| k == self).unwrap_or(2)
+        Level::ALL.iter().position(|&k| k == self).unwrap_or(2)
     }
 
-    /// 「ふつう」からの半音の数 (-8, -4, 0, 4, 8)
-    fn semitones(self) -> f32 {
-        (self.index() as f32 - 2.0) * 4.0
+    /// 1 段 step 半音で数えた、「ふつう」からの周波数の倍率
+    pub fn ratio(self, step: f32) -> f32 {
+        2f32.powf((self.index() as f32 - 2.0) * step / 12.0)
+    }
+
+    /// 大きさの倍率
+    pub fn gain(self) -> f32 {
+        Level::GAIN[self.index()]
+    }
+}
+
+/// 音の高さと大きさ
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tone {
+    pub pitch: Level,
+    pub volume: Level,
+}
+
+impl Tone {
+    pub const NORMAL: Tone = Tone { pitch: Level::Normal, volume: Level::Normal };
+
+    /// 25 通りの番号 (作った WAV を持っておく枠)
+    pub fn index(self) -> usize {
+        self.pitch.index() * Level::ALL.len() + self.volume.index()
     }
 }
 
@@ -641,8 +663,9 @@ fn finish_click(mut s: Vec<f32>, peak: f32) -> Vec<f32> {
 ///
 /// 85ms ほどあとに、キーが戻る音を小さく鳴らす。打つたびに雑音が変わっても混ざり具合がそろうよう、雑音と「ドッ」は
 /// カチャッの大きさ (RMS) に対する比で混ぜる。共鳴を一斉に鳴らした最初の 1ms ほどは鋭く飛び出て、速く打つとうるさいので、
-/// カチャッと雑音の出だしを 1.2ms ほどかけて丸める (「ドッ」は丸めない)
-fn mechanical(p: f32, n: &mut Noise) -> Vec<f32> {
+/// カチャッと雑音の出だしを 1.2ms ほどかけて丸める (「ドッ」は丸めない)。
+/// p は高さの倍率、pv は作り分けだけの高さの倍率 (キーが戻るまでの間は、高さの段階では変えない)
+fn mechanical(p: f32, pv: f32, n: &mut Noise) -> Vec<f32> {
     // 底打ちまでの間 (頭の丸めにかからないよう少しあける)
     const DOWN: f32 = 0.001;
     // カチャッ・コの共鳴 (中心周波数, Q, 大きさ)。Q は消える速さ (τ = Q / πf) から決めた
@@ -660,7 +683,7 @@ fn mechanical(p: f32, n: &mut Noise) -> Vec<f32> {
     const MIX_RING: f32 = 0.5; // 残る響きはカチャッの中でさらに半分
     const MIX_NOISE: f32 = 0.4;
     const MIX_THUMP: f32 = 1.1;
-    let up = DOWN + 0.085 / p;
+    let up = DOWN + 0.085 / pv;
     let len = samples(0.15).len();
     let (mut clack, mut ring, mut noise, mut thump) = (vec![0.0f32; len], vec![0.0f32; len], vec![0.0f32; len], vec![0.0f32; len]);
     // 戻りの共鳴は少し高めに鳴る
@@ -702,11 +725,11 @@ fn mechanical(p: f32, n: &mut Noise) -> Vec<f32> {
 
 /// 「パンタグラフ」: ノート PC のような浅いキーを、机ごと鳴らすように打った音。音程が落ちる低い「ドッ」([`Thump`]) と
 /// 木の机の板の響き ([`Desk`]) だけで作り、カチャッは入れない。低い音だけだと鳴り始めが遅れて聞こえるので、待ちを入れず、
-/// 「ドッ」を波の山から鳴らし始める。85ms ほどあとに、キーが戻る音をごく小さく鳴らす
-fn pantograph(p: f32, n: &mut Noise) -> Vec<f32> {
+/// 「ドッ」を波の山から鳴らし始める。85ms ほどあとに、キーが戻る音をごく小さく鳴らす。p・pv は [`mechanical`] と同じ
+fn pantograph(p: f32, pv: f32, n: &mut Noise) -> Vec<f32> {
     // 机の音を低め・長めにする
     const HEAVY: f32 = 0.8;
-    let up = 0.085 / p;
+    let up = 0.085 / pv;
     let mut s = samples(0.15);
     let (mut thump_down, mut thump_up) = (Thump::new(p * HEAVY, TAU / 4.0, 0.0002, 0.06), Thump::new(p * HEAVY, 0.0, 0.0002, 0.06));
     let (mut desk_down, mut desk_up) = (Desk::new(p * HEAVY), Desk::new(p * HEAVY));
@@ -898,8 +921,8 @@ fn normalize(s: &mut [f32], peak: f32) {
     }
 }
 
-/// モノラル 16 ビット PCM の WAV にする
-fn wav(s: &[f32]) -> Vec<u8> {
+/// モノラル 16 ビット PCM の WAV にする。gain は大きさの倍率
+fn wav(s: &[f32], gain: f32) -> Vec<u8> {
     let data = (s.len() * 2) as u32;
     let mut b = Vec::with_capacity(44 + data as usize);
     b.extend_from_slice(b"RIFF");
@@ -915,7 +938,7 @@ fn wav(s: &[f32]) -> Vec<u8> {
     b.extend_from_slice(b"data");
     b.extend_from_slice(&data.to_le_bytes());
     for v in s {
-        b.extend_from_slice(&((v.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
+        b.extend_from_slice(&(((v * gain).clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
     }
     b
 }
@@ -947,22 +970,28 @@ mod tests {
     #[ignore]
     fn write_wavs() {
         let Ok(dir) = std::env::var("TWELLJR_WAV_DIR") else { return };
+        // 高さは 5 段階すべて、大きさはふつう
+        let tones = Level::ALL.map(|pitch| Tone { pitch, ..Tone::NORMAL });
         for k in MissSound::ALL {
-            if let Some(w) = k.wav() {
-                std::fs::write(format!("{dir}/{}.wav", k.id()), w).unwrap();
+            for t in tones {
+                if let Some(w) = k.wav(t) {
+                    std::fs::write(format!("{dir}/miss-{}-{}.wav", k.id(), t.pitch.index() + 1), w).unwrap();
+                }
             }
         }
         for k in LapSound::ALL {
-            for p in LapPitch::ALL {
-                if let Some(w) = k.wav(p) {
-                    std::fs::write(format!("{dir}/lap-{}-{}.wav", k.id(), p.index() + 1), w).unwrap();
+            for t in tones {
+                if let Some(w) = k.wav(t) {
+                    std::fs::write(format!("{dir}/lap-{}-{}.wav", k.id(), t.pitch.index() + 1), w).unwrap();
                 }
             }
         }
         for k in TypeSound::ALL {
-            for v in 0..TypeSound::VARIANTS {
-                if let Some(w) = k.wav(v) {
-                    std::fs::write(format!("{dir}/type-{}-{v}.wav", k.id()), w).unwrap();
+            for t in tones {
+                for v in 0..TypeSound::VARIANTS {
+                    if let Some(w) = k.wav(t, v) {
+                        std::fs::write(format!("{dir}/type-{}-{}-{v}.wav", k.id(), t.pitch.index() + 1), w).unwrap();
+                    }
                 }
             }
         }
@@ -983,9 +1012,9 @@ mod tests {
     /// タイプ音: 速く打っても重なりすぎないよう短く、ミスの音 (ピッ) より小さく、最後は消えきっている。作り分けはそれぞれ違う
     #[test]
     fn type_sounds_are_short_and_quiet() {
-        assert!(TypeSound::Off.wav(0).is_none());
+        assert!(TypeSound::Off.wav(Tone::NORMAL, 0).is_none());
         for k in TypeSound::ALL.into_iter().filter(|&k| k != TypeSound::Off) {
-            let ws: Vec<Vec<u8>> = (0..TypeSound::VARIANTS).map(|v| k.wav(v).unwrap()).collect();
+            let ws: Vec<Vec<u8>> = (0..TypeSound::VARIANTS).map(|v| k.wav(Tone::NORMAL, v).unwrap()).collect();
             for w in &ws {
                 assert_eq!(&w[..4], b"RIFF");
                 let p = pcm(w);
@@ -1001,7 +1030,7 @@ mod tests {
             }
             assert_ne!(ws[0], ws[1], "{k:?}");
             // 同じ作り分けは何度作っても同じ
-            assert_eq!(ws[2], k.wav(2).unwrap(), "{k:?}");
+            assert_eq!(ws[2], k.wav(Tone::NORMAL, 2).unwrap(), "{k:?}");
         }
     }
 
@@ -1013,23 +1042,81 @@ mod tests {
         assert_eq!(serde_json::from_str::<LapSound>("\"bell\"").unwrap(), LapSound::Bell);
         assert_eq!(serde_json::from_str::<LapSound>("\"nothing\"").unwrap(), LapSound::Off);
         assert_eq!(LapSound::default(), LapSound::Off);
-        for k in LapPitch::ALL {
-            assert_eq!(LapPitch::from_id(k.id()), Some(k));
+    }
+
+    #[test]
+    fn level_ids_round_trip() {
+        for k in Level::ALL {
+            assert_eq!(Level::from_id(k.id()), Some(k));
         }
-        assert_eq!(serde_json::from_str::<LapPitch>("\"very_high\"").unwrap(), LapPitch::VeryHigh);
-        assert_eq!(serde_json::from_str::<LapPitch>("\"nothing\"").unwrap(), LapPitch::Normal);
+        assert_eq!(serde_json::from_str::<Level>("\"very_high\"").unwrap(), Level::VeryHigh);
+        assert_eq!(serde_json::from_str::<Level>("\"nothing\"").unwrap(), Level::Normal);
+        assert_eq!(Level::Normal.ratio(Level::LAP_STEP), 1.0);
+        assert_eq!(Level::Normal.gain(), 1.0);
+        // ラップの音の高さは前の版と同じ (半音 4 つずつ)
+        assert!((Level::VeryHigh.ratio(Level::LAP_STEP) - 2f32.powf(8.0 / 12.0)).abs() < 1e-6);
+        assert_eq!(serde_json::to_value(Tone::NORMAL).unwrap(), serde_json::json!({ "pitch": "normal", "volume": "normal" }));
+        let all: std::collections::HashSet<usize> = Level::ALL.iter().flat_map(|&pitch| Level::ALL.map(|volume| Tone { pitch, volume }.index())).collect();
+        assert_eq!(all, (0..25).collect());
+    }
+
+    /// 0 をまたぐ回数 (高さの目安)
+    fn crossings(p: &[i16]) -> usize {
+        p.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count()
+    }
+
+    fn peak(p: &[i16]) -> f32 {
+        p.iter().map(|v| v.unsigned_abs()).max().unwrap() as f32 / 32767.0
+    }
+
+    /// ミスの音・タイプ音も、高さの段階が上がると高くなり、長さは変わらない
+    #[test]
+    fn miss_and_type_sounds_by_pitch() {
+        for k in MissSound::ALL.into_iter().filter(|&k| k != MissSound::Os) {
+            let ps: Vec<Vec<i16>> = Level::ALL.iter().map(|&pitch| pcm(&k.wav(Tone { pitch, ..Tone::NORMAL }).unwrap())).collect();
+            assert!(ps.windows(2).all(|w| w[0].len() == w[1].len()), "{k:?}");
+            let c: Vec<usize> = ps.iter().map(|p| crossings(p)).collect();
+            assert!(c.windows(2).all(|c| c[0] < c[1]), "{k:?}: {c:?}");
+            assert!(ps.iter().all(|p| p.last().unwrap().unsigned_abs() < 200), "{k:?}");
+        }
+        for k in TypeSound::ALL.into_iter().filter(|&k| k != TypeSound::Off) {
+            let ps: Vec<Vec<i16>> = Level::ALL.iter().map(|&pitch| pcm(&k.wav(Tone { pitch, ..Tone::NORMAL }, 0).unwrap())).collect();
+            assert!(ps.windows(2).all(|w| w[0].len() == w[1].len()), "{k:?}");
+            assert_ne!(ps[0], ps[4], "{k:?}");
+            assert!(ps.iter().all(|p| p.last().unwrap().unsigned_abs() < 200 && p.first().unwrap().unsigned_abs() < 200), "{k:?}");
+        }
+    }
+
+    /// 大きさの段階が上がると大きくなり、いちばん大きくしても割れない (形は同じ)
+    #[test]
+    fn sounds_by_volume() {
+        let check = |name: String, make: &dyn Fn(Level) -> Vec<u8>| {
+            let peaks: Vec<f32> = Level::ALL.iter().map(|&v| peak(&pcm(&make(v)))).collect();
+            assert!(peaks.windows(2).all(|w| w[0] < w[1]), "{name}: {peaks:?}");
+            assert!(peaks[4] < 0.99, "{name}: {peaks:?}");
+            assert!((peaks[0] / peaks[2] - 0.25).abs() < 0.01, "{name}: {peaks:?}");
+        };
+        for k in MissSound::ALL.into_iter().filter(|&k| k != MissSound::Os) {
+            check(format!("{k:?}"), &|volume| k.wav(Tone { volume, ..Tone::NORMAL }).unwrap());
+        }
+        for k in TypeSound::ALL.into_iter().filter(|&k| k != TypeSound::Off) {
+            check(format!("{k:?}"), &|volume| k.wav(Tone { volume, ..Tone::NORMAL }, 1).unwrap());
+        }
+        for k in LapSound::ALL.into_iter().filter(|&k| k != LapSound::Off) {
+            check(format!("{k:?}"), &|volume| k.wav(Tone { volume, ..Tone::NORMAL }).unwrap());
+        }
     }
 
     /// ラップの音: 1 秒未満で、ミスの音と同じくらいの大きさで、最後は消えきっている。高さの段階が上がると高くなる
     #[test]
     fn lap_sounds_by_pitch() {
-        for p in LapPitch::ALL {
-            assert!(LapSound::Off.wav(p).is_none());
+        for pitch in Level::ALL {
+            assert!(LapSound::Off.wav(Tone { pitch, ..Tone::NORMAL }).is_none());
         }
         for k in LapSound::ALL.into_iter().filter(|&k| k != LapSound::Off) {
             let mut crossings = Vec::new();
-            for pitch in LapPitch::ALL {
-                let w = k.wav(pitch).unwrap();
+            for pitch in Level::ALL {
+                let w = k.wav(Tone { pitch, ..Tone::NORMAL }).unwrap();
                 assert_eq!(&w[..4], b"RIFF");
                 let p = pcm(&w);
                 assert!((p.len() as f32) < RATE as f32, "{k:?}");
@@ -1045,7 +1132,7 @@ mod tests {
 
     #[test]
     fn wav_has_header_and_quiet_peaks() {
-        assert!(MissSound::Os.wav().is_none());
+        assert!(MissSound::Os.wav(Tone::NORMAL).is_none());
         for (k, sec, peak) in [
             (MissSound::Pi, 0.12, 0.15),
             (MissSound::Dose, 1.6, 0.25),
@@ -1055,7 +1142,7 @@ mod tests {
             (MissSound::Z, 0.17, 0.18),
             (MissSound::Etai, 0.082, 0.22),
         ] {
-            let w = k.wav().unwrap();
+            let w = k.wav(Tone::NORMAL).unwrap();
             assert_eq!(&w[..4], b"RIFF");
             assert_eq!(&w[8..16], b"WAVEfmt ");
             assert_eq!(u32::from_le_bytes(w[4..8].try_into().unwrap()) as usize, w.len() - 8);
