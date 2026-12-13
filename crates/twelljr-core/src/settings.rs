@@ -139,6 +139,10 @@ impl Default for RomajiPrefs {
     }
 }
 
+/// Web 版で固定できるメイン画面の幅 (px)
+pub const WEB_WIDTH_MIN: u32 = 400;
+pub const WEB_WIDTH_MAX: u32 = 3840;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -210,8 +214,11 @@ pub struct Settings {
     /// 画面の拡大率
     pub zoom: f32,
     /// Web 版の画面の大きさの決め方 (移植版だけ): 0 = 文字・画面サイズの割合でブラウザの窓に収める、
-    /// 1 = 窓の横幅に合わせる、2 = 窓の縦幅に合わせる。0 のほかは zoom を使わない (デスクトップ版では使わない)
+    /// 1 = 窓の横幅に合わせる、2 = 窓の縦幅に合わせる、3 = 幅を web_width に固定する。
+    /// 0 のほかは zoom を使わない (デスクトップ版では使わない)
     pub web_fit: u8,
+    /// Web 版で幅を固定するときのメイン画面の幅 (px。WEB_WIDTH_MIN〜WEB_WIDTH_MAX)
+    pub web_width: u32,
     /// コンパクトモード (g_6300D0(103) = 1)
     pub compact: bool,
     /// メイン画面の位置 (前回終了したときの左上。拡大率 1 の論理座標)。元の frmMain は Left / Top を保存する
@@ -271,6 +278,7 @@ impl Default for Settings {
             show_detail: true,
             zoom: 1.0,
             web_fit: 0,
+            web_width: 1024,
             compact: false,
             window_pos: None,
             detail_view: 0,

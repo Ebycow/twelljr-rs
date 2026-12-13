@@ -66,6 +66,8 @@ pub fn screen(c: &mut Core, w: Win) -> Option<Value> {
         }),
         // 移植版だけ: 音の設定 (ミスの音・タイプ音・ラップの音の種類・高さ・大きさ)
         Win::Sound => sound_view(&c.settings, w),
+        // 移植版だけ: Web 版のメイン画面の幅 (px) を数値で固定する
+        Win::WebSize => json!({ "title": w.title(), "text": c.settings.web_width.to_string() }),
         // 参考指標一覧 (frmReference)。開いたあとに開けない状態になったら中身なし
         Win::Reference => match twelljr_core::reference::Reference::new(&c.store, c.mode) {
             None => Value::Null,
@@ -251,6 +253,21 @@ pub fn act(c: &mut Core, w: Win, what: &str, arg: &Value) -> (Effect, Value) {
                 (Effect::Close(w), Value::Null)
             }
         },
+        // 画面の幅の OK: 整数の px (WEB_WIDTH_MIN〜WEB_WIDTH_MAX)。決めると幅を固定する
+        (Win::WebSize, "ok") => {
+            use twelljr_core::settings::{WEB_WIDTH_MAX, WEB_WIDTH_MIN};
+            let t = arg["text"].as_str().unwrap_or("").trim();
+            match check_num(t, 4, WEB_WIDTH_MIN as f64, WEB_WIDTH_MAX as f64, WEB_WIDTH_RANGE) {
+                Ok(v) if v.fract() == 0.0 => {
+                    c.settings.web_width = v as u32;
+                    c.settings.web_fit = 3;
+                    c.save_settings();
+                    (Effect::Close(w), Value::Null)
+                }
+                Ok(_) => (Effect::None, json!({ "error": WEB_WIDTH_RANGE, "field": 0 })),
+                Err(e) => (Effect::None, json!({ "error": e, "field": 0 })),
+            }
+        }
         // ローマ字表示設定の OK: 選べるカナの表記と大文字 / 小文字
         (Win::Romaji, "ok") => {
             if let Ok(r) = serde_json::from_value(arg["romaji"].clone()) {
@@ -465,6 +482,7 @@ pub fn check_num(t: &str, max_len: usize, lo: f64, hi: f64, range_msg: &'static 
 
 pub const INDICATOR_RANGE: &str = "0.1秒 ～ 2.0秒（小数点第１位まで）の間で設定してください。";
 pub const MISS_RANGE: &str = "0回 ～ 99回の間で設定してください。";
+pub const WEB_WIDTH_RANGE: &str = "400px ～ 3840px（整数）の間で設定してください。";
 
 #[cfg(test)]
 mod check_num_tests {
@@ -480,6 +498,24 @@ mod check_num_tests {
         // 3 文字を超える (小数第 2 位) は範囲外の扱い
         assert_eq!(check_num("0.55", 3, 0.1, 2.0, INDICATOR_RANGE), Err(INDICATOR_RANGE));
         assert_eq!(check_num("2.1", 3, 0.1, 2.0, INDICATOR_RANGE), Err(INDICATOR_RANGE));
+    }
+
+    #[test]
+    fn web_size_ok_fixes_width() {
+        let d = std::env::temp_dir().join(format!("twelljr-web-size-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let mut c = Core::new(d.clone());
+        let ok = |c: &mut Core, t: &str| act(c, Win::WebSize, "ok", &json!({ "text": t })).1;
+        // 範囲外・小数・数値でないものは窓を閉じずにエラー
+        assert_eq!(ok(&mut c, "300")["error"], WEB_WIDTH_RANGE);
+        assert_eq!(ok(&mut c, "3841")["error"], WEB_WIDTH_RANGE);
+        assert_eq!(ok(&mut c, "1000.5")["error"], WEB_WIDTH_RANGE);
+        assert_eq!(ok(&mut c, "abc")["error"], "数値を入れてください。");
+        assert_eq!(c.settings.web_fit, 0);
+        assert_eq!(ok(&mut c, " 1100 "), Value::Null);
+        assert_eq!((c.settings.web_fit, c.settings.web_width), (3, 1100));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
 

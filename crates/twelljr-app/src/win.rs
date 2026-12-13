@@ -44,12 +44,14 @@ pub enum Win {
     Skin,
     /// 移植版だけ: ミスの音・タイプ音・ラップの音の種類・高さ・大きさを選ぶ
     Sound,
+    /// 移植版だけ: Web 版のメイン画面の幅を数値で固定する
+    WebSize,
     /// このソフトについて
     About,
 }
 
 impl Win {
-    pub const ALL: [Win; 20] = [
+    pub const ALL: [Win; 21] = [
         Win::Detail,
         Win::Top15,
         Win::Sougou,
@@ -69,6 +71,7 @@ impl Win {
         Win::Settings,
         Win::Skin,
         Win::Sound,
+        Win::WebSize,
         Win::About,
     ];
 
@@ -94,6 +97,7 @@ impl Win {
             Win::Settings => "settings",
             Win::Skin => "skin",
             Win::Sound => "sound",
+            Win::WebSize => "web_size",
             Win::About => "about",
         }
     }
@@ -123,6 +127,7 @@ impl Win {
             Win::Settings => "その他の設定",
             Win::Skin => "スキンの設定",
             Win::Sound => "音の設定",
+            Win::WebSize => "画面の幅",
             Win::About => "このソフトについて",
         }
     }
@@ -142,7 +147,7 @@ impl Win {
             Win::Miss => (4545.0 / 15.0, 2625.0 / 15.0),
             Win::Indicator => (4575.0 / 15.0, 4665.0 / 15.0),
             Win::Keika => (3600.0 / 15.0, 3390.0 / 15.0),
-            Win::NigateSettei => (4575.0 / 15.0, 2850.0 / 15.0),
+            Win::NigateSettei | Win::WebSize => (4575.0 / 15.0, 2850.0 / 15.0),
             Win::About => (6600.0 / 15.0, 3000.0 / 15.0),
             Win::Reference => (6225.0 / 15.0, 4125.0 / 15.0),
             Win::Settings => (6600.0 / 15.0, 4995.0 / 15.0),
