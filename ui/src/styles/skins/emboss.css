@@ -1,5 +1,7 @@
 /* エンボス: 左上から光が当たるように、ボタン・窓は浮き出させ、欄・入力は彫り込む。モダンの上に重ねる (html に skin-modern も付く)。
-   光と影は配色の --bevel-hi / --bevel-lo / --bevel-dk (暗い配色でも見えるように配色ごとに作られる) から作る */
+   暗い配色: 光と影は配色の --bevel-hi / --bevel-lo / --bevel-dk から作る (明るい縁が光って見える)。
+   明るい配色 (html に scheme-dark が付かない): 地が白に近いと白い光の縁が見えず、灰色の影と縁ばかりが目立つので、
+   影は薄い半透明の黒でぼかし、縁は細枠の色にそろえ、ボタンは上を明るく下を少し暗くして光を出す */
 
 :root.skin-emboss {
   --radius: 4px;
@@ -12,6 +14,31 @@
   --em-well: inset 2px 2px 3px color-mix(in srgb, var(--bevel-lo) 60%, transparent), inset -1px -1px 0 var(--em-hi);
   /* 浮き出た部品の縁 */
   --em-raise: inset 1px 1px 0 var(--em-hi), inset -1px -1px 0 var(--em-lo), 1px 2px 3px var(--em-drop);
+  /* ボタンの面 (上から下へ) と縁 */
+  --em-btn-top: color-mix(in srgb, var(--em-hi) 45%, var(--btn-face));
+  --em-btn-bot: var(--btn-face);
+  --em-btn-hover-top: color-mix(in srgb, var(--em-hi) 60%, var(--btn-hover));
+  --em-btn-hover-bot: var(--btn-hover);
+  --em-btn-edge: var(--em-edge);
+}
+
+/* 明るい配色: 影は半透明の黒で薄く広く、縁は細枠の色 */
+:root.skin-emboss:not(.scheme-dark) {
+  --em-hi: rgb(255 255 255 / 90%);
+  --em-lo: rgb(0 0 0 / 14%);
+  --em-drop: rgb(0 0 0 / 9%);
+  --em-edge: color-mix(in srgb, var(--line) 70%, var(--btn-line));
+  --em-well: inset 1px 2px 4px rgb(0 0 0 / 15%), inset 0 1px 0 rgb(0 0 0 / 5%);
+  --em-raise:
+    inset 0 1px 0 rgb(255 255 255 / 95%),
+    inset 0 -1px 0 rgb(0 0 0 / 5%),
+    0 1px 1px rgb(0 0 0 / 10%),
+    1px 2px 5px rgb(0 0 0 / 10%);
+  --em-btn-top: color-mix(in srgb, #ffffff 70%, var(--btn-face));
+  --em-btn-bot: color-mix(in srgb, #000000 7%, var(--btn-face));
+  --em-btn-hover-top: #ffffff;
+  --em-btn-hover-bot: color-mix(in srgb, #000000 4%, var(--btn-hover));
+  --em-btn-edge: var(--btn-line);
 }
 
 /* 彫り込む: 欄・かな欄・入力 */
@@ -59,13 +86,13 @@
 
 /* 浮き出す: ボタン。押すとへこむ */
 .skin-emboss .btn {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--em-hi) 45%, var(--btn-face)), var(--btn-face) 60%);
-  border: 1px solid var(--em-edge);
+  background: linear-gradient(180deg, var(--em-btn-top), var(--em-btn-bot) 60%);
+  border: 1px solid var(--em-btn-edge);
   border-radius: 6px;
   box-shadow: var(--em-raise);
 }
 .skin-emboss .btn:not(:disabled):hover {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--em-hi) 60%, var(--btn-hover)), var(--btn-hover) 60%);
+  background: linear-gradient(180deg, var(--em-btn-hover-top), var(--em-btn-hover-bot) 60%);
 }
 .skin-emboss .btn:not(:disabled):active {
   background: var(--btn-press);
