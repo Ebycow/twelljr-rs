@@ -154,7 +154,7 @@
   - [x] クロスプラットフォーム（macOS / Windows / Linux）で低遅延に鳴らせるビープ音再生手段を導入する（`shell::beep`: macOS は `NSBeep`、Windows は `MessageBeep(MB_OK)`、Linux は `canberra-gtk-play -i bell`・なければ BEL。追加クレートなし）
   - [x] オプションメニュー「ミスの音設定」→「音を出す」「音を出さない」を追加し、`settings.miss_beep` と接続する
   - [x] ミス打鍵時（BackSpace 待ち中の誤打鍵含む）に `miss_beep` が有効なら音を鳴らす（苦手語句練習 `frmNigate` のミス・BackSpace 待ち中の誤打鍵も同じ。ミス制限を超えて中断する打鍵でも鳴る＝原版どおり）
-  - [x] (移植版で追加) 音の種類を選べるようにする（`settings.miss_sound`: Default (短い「ピッ」。既定)・OSの警告音・Dose・Anki・Mine・Sushi・Z・Etai。設定には id を書き、知らない id (前の版でなくした音) は Default で読む。OS の警告音以外は `sound.rs` で WAV を作り、macOS は `NSSound`、Windows は `PlaySound`、Linux は `paplay` / `aplay`、Web 版は Web Audio で鳴らす。Web 版に OS の警告音はなく「ピッ」で鳴らす。メニューで選ぶと一度鳴らす）
+  - [x] (移植版で追加) 音の種類を選べるようにする（`settings.miss_sound`: Default (短い「ピッ」。既定)・OSの警告音・Dose・Anki・Mine・Sushi・Z・Etai。設定には id を書き、知らない id (前の版でなくした音) は Default で読む。OS の警告音以外は `sound.rs` で WAV を作り、macOS は `NSSound`、Windows は `PlaySound`、Linux は `paplay` / `aplay`、Web 版は Web Audio で鳴らす。Web 版に OS の警告音はなく「ピッ」で鳴らす。メニューで選ぶと一度鳴らす。音高・音量は「音の設定」の窓で選ぶ）
 
 ### [B-07] フォント設定（ゴシック / 明朝 / UI Gothic 切替） (`mnuFont`)
 - 元解析: `../analysis/forms/forms.txt` (`mnuFont`, `mnuFontA(0..2)`), `../analysis/pseudo.txt` (L996-1035, L8363-8396)
@@ -392,7 +392,8 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
 - ファイルのドロップでリプレイ／記録詳細を開く
 - 単独 `F1` / `F3` / `F4` でのモード切替（C-05）
 - タイプ音（オプション →「タイプ音設定」。正しく打ったキーごとに短い音を鳴らす。既定は「鳴らさない」で、メカニカル・パンタグラフ・静音・タイプライター・ポップ・ウッド・ティックから選ぶ。`settings.type_sound`、音は `sound.rs` の `TypeSound` で作り、`shell::click` で鳴らす。ミスした打鍵はミスの音だけを鳴らし、ミスの音を出さない設定ならタイプ音を鳴らす。同じ音が続いても機械的に聞こえないよう、高さを少し変えた 4 通りを打つたびに替える。ミスの音とは別に鳴らすが、Windows の `PlaySound` は一度に一つしか鳴らせないので、ミスの音が鳴っている間はタイプ音を鳴らさない。苦手語句練習でも鳴る）
-- ラップの音（オプション →「ラップの音設定」。50 打ごとのラップを通過したとき（8 つ目は打ち終わり）に鳴らす。既定は「鳴らさない」で、チャイム・ベル・マリンバ・コイン・ピコン・キラキラ・タイプライター（マージンベル）から選ぶ。どのラップも同じ音で、高さは「とても低い」〜「とても高い」の 5 段階（半音 4 つずつ。既定は「ふつう」）から選ぶ。`settings.lap_sound` / `settings.lap_pitch`、音は `sound.rs` の `LapSound` / `LapPitch`、鳴らすのは `shell::lap`。苦手語句練習にはラップがないので鳴らない。Windows では、ラップの音が鳴っている間はタイプ音を鳴らさない）
+- ラップの音（オプション →「ラップの音設定」。50 打ごとのラップを通過したとき（8 つ目は打ち終わり）に鳴らす。既定は「鳴らさない」で、チャイム・ベル・マリンバ・コイン・ピコン・キラキラ・タイプライター（マージンベル）から選ぶ。どのラップも同じ音。`settings.lap_sound`、音は `sound.rs` の `LapSound`、鳴らすのは `shell::lap`。苦手語句練習にはラップがないので鳴らない。Windows では、ラップの音が鳴っている間はタイプ音を鳴らさない）
+- 音の設定（オプション →「音の設定...」。ミスの音・タイプ音・ラップの音の設定のサブメニューの最後にもある。`Win::Sound`、画面は `ui/src/screens/settings/Sound.tsx`）。音ごとに音の種類・音高・音量を選ぶ。音高・音量は 1〜5 の 5 段階（`sound.rs` の `Level`。3 が「ふつう」で作った音のまま。二つ合わせて `Tone`）。音高は 1 段で半音 3 つ（ラップの音は前の版と同じ 4 つ）、音量は 1 段でおよそ 6dB（倍率 0.25・0.5・1・1.6・2.5）。どちらも WAV を作るときに入れる（Windows の `PlaySound` は大きさを変えられないので、鳴らす側では変えない）。タイプ音の作り分けの高さはこの上にかかる。選び直すたびにその音を一度鳴らし、OK で保存する（`settings.miss_pitch` / `miss_volume` / `type_pitch` / `type_volume` / `lap_pitch` / `lap_volume`。`lap_pitch` は前の版の設定をそのまま読む）。ミスの音の「鳴らさない」は「音を出さない」(`miss_beep`) と同じ。OS の警告音は音高・音量を変えられない
 - 環境変数: `TWELLJR_OPEN`（起動時に画面を開く・確認用）、`TWELLJR_AUTOTYPE`（自動打鍵・確認用。Tauri 版）、`TWELLJR_FONT_GOTHIC` / `TWELLJR_FONT_PGOTHIC`（フォントの差し替え）
 - 実行ファイルの隣に `TWellJR-data` フォルダがあればそこにデータを置く（ポータブル）
 - 二重起動を防ぐロックファイル

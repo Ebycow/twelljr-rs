@@ -1,6 +1,6 @@
 //! OS との連携。Web 版は画面側に任せる ([`set_web_hooks`])。
 
-use crate::sound::{LapPitch, LapSound, MissSound, TypeSound};
+use crate::sound::{LapSound, MissSound, Tone, TypeSound};
 use std::path::Path;
 #[cfg(not(target_arch = "wasm32"))]
 use std::process::Command;
@@ -8,11 +8,12 @@ use std::process::Command;
 /// Web 版: 音を鳴らす・ファイルを開く (ダウンロードさせる) 処理。画面側 (twelljr-web) が起動時に渡す
 #[cfg(target_arch = "wasm32")]
 pub struct WebHooks {
-    pub beep: fn(MissSound),
-    /// タイプ音 (音, 作り分けの番号)
-    pub click: fn(TypeSound, usize),
-    /// ラップの音 (音, 高さ)
-    pub lap: fn(LapSound, LapPitch),
+    /// ミスの音 (音, 高さと大きさ)
+    pub beep: fn(MissSound, Tone),
+    /// タイプ音 (音, 高さと大きさ, 作り分けの番号)
+    pub click: fn(TypeSound, Tone, usize),
+    /// ラップの音 (音, 高さと大きさ)
+    pub lap: fn(LapSound, Tone),
     pub open: fn(&Path),
 }
 
@@ -82,46 +83,46 @@ fn reveal(p: &Path) {
     let _ = r;
 }
 
-/// ミスの音を鳴らす。待たずに戻る。前の音が鳴りきっていなければ止めて鳴らし直す。
-/// [`MissSound::Os`] は OS 標準の警告音 (原版の VB `Beep` = rtcBeep)、ほかは [`MissSound::wav`] の音
-pub fn beep(kind: MissSound) {
+/// ミスの音を高さと大きさ tone で鳴らす。待たずに戻る。前の音が鳴りきっていなければ止めて鳴らし直す。
+/// [`MissSound::Os`] は OS 標準の警告音 (原版の VB `Beep` = rtcBeep。高さも大きさも変えられない)、ほかは [`MissSound::wav`] の音
+pub fn beep(kind: MissSound, tone: Tone) {
     #[cfg(target_arch = "wasm32")]
     if let Some(h) = HOOKS.get() {
-        (h.beep)(kind.effective());
+        (h.beep)(kind.effective(), tone);
     }
     #[cfg(not(target_arch = "wasm32"))]
     match kind {
         MissSound::Os => os_beep(),
-        k => native::play(k),
+        k => native::play(k, tone),
     }
 }
 
 /// タイプ音を鳴らす。待たずに戻る。打つたびに作り分け ([`TypeSound::VARIANTS`]) を替える。
 /// ミスの音とは別に鳴らす (Windows だけは同時に一つしか鳴らせないので、ミスの音が鳴っている間は鳴らさない)
-pub fn click(kind: TypeSound) {
+pub fn click(kind: TypeSound, tone: Tone) {
     if kind == TypeSound::Off {
         return;
     }
     let v = next_variant();
     #[cfg(target_arch = "wasm32")]
     if let Some(h) = HOOKS.get() {
-        (h.click)(kind, v);
+        (h.click)(kind, tone, v);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    native::click(kind, v);
+    native::click(kind, tone, v);
 }
 
-/// ラップの音を高さ pitch で鳴らす。待たずに戻る
-pub fn lap(kind: LapSound, pitch: LapPitch) {
+/// ラップの音を高さと大きさ tone で鳴らす。待たずに戻る
+pub fn lap(kind: LapSound, tone: Tone) {
     if kind == LapSound::Off {
         return;
     }
     #[cfg(target_arch = "wasm32")]
     if let Some(h) = HOOKS.get() {
-        (h.lap)(kind, pitch);
+        (h.lap)(kind, tone);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    native::lap(kind, pitch);
+    native::lap(kind, tone);
 }
 
 /// 次の作り分けの番号。前と同じにならないよう、1〜3 つ先へ不規則に進める
@@ -176,54 +177,59 @@ fn os_beep() {
 /// 作った WAV を鳴らす (追加のクレートなしで、OS の API を直接呼ぶ)
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use super::{LapPitch, LapSound, MissSound, TypeSound};
-    use std::sync::OnceLock;
+    use super::{LapSound, MissSound, Tone, TypeSound};
 
-    /// 音ごとの WAV。一度だけ作る (Windows の PlaySound は鳴っている間このメモリを読む)
-    fn wav(k: MissSound) -> &'static [u8] {
-        static CACHE: [OnceLock<Vec<u8>>; MissSound::ALL.len()] = [const { OnceLock::new() }; MissSound::ALL.len()];
-        CACHE[index(k)].get_or_init(|| k.wav().unwrap_or_default())
+    /// 作った WAV。name (音の種類・高さ・大きさ・作り分け。Linux では一時ファイルの名前にも使う) ごとに一度だけ作り、
+    /// ずっと持っておく (Windows の PlaySound は鳴っている間このメモリを読む)。種類は全部で千ほどあるが、作るのは鳴らしたものだけ
+    fn cached(name: String, make: impl FnOnce() -> Option<Vec<u8>>) -> (String, &'static [u8]) {
+        use std::collections::HashMap;
+        use std::sync::Mutex;
+        static CACHE: Mutex<Option<HashMap<String, &'static [u8]>>> = Mutex::new(None);
+        let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let bytes = *c.get_or_insert_with(HashMap::new).entry(name.clone()).or_insert_with(|| Box::leak(make().unwrap_or_default().into_boxed_slice()));
+        (name, bytes)
     }
 
-    fn index(k: MissSound) -> usize {
-        MissSound::ALL.iter().position(|&x| x == k).unwrap_or(0)
+    /// 高さと大きさの名前 ("33" が「ふつう」)
+    fn tone_name(t: Tone) -> String {
+        format!("{}{}", t.pitch.index() + 1, t.volume.index() + 1)
+    }
+
+    fn wav(k: MissSound, t: Tone) -> (String, &'static [u8]) {
+        cached(format!("twelljr-miss-{}-{}.wav", k.id(), tone_name(t)), || k.wav(t))
     }
 
     /// タイプ音の作り分けごとの WAV
-    fn click_wav(k: TypeSound, v: usize) -> &'static [u8] {
-        static CACHE: [[OnceLock<Vec<u8>>; TypeSound::VARIANTS]; TypeSound::ALL.len()] = [const { [const { OnceLock::new() }; TypeSound::VARIANTS] }; TypeSound::ALL.len()];
-        let i = TypeSound::ALL.iter().position(|&x| x == k).unwrap_or(0);
-        CACHE[i][v % TypeSound::VARIANTS].get_or_init(|| k.wav(v).unwrap_or_default())
+    fn click_wav(k: TypeSound, t: Tone, v: usize) -> (String, &'static [u8]) {
+        let v = v % TypeSound::VARIANTS;
+        cached(format!("twelljr-type-{}-{}-{v}.wav", k.id(), tone_name(t)), || k.wav(t, v))
     }
 
-    /// ラップの音の高さごとの WAV
-    fn lap_wav(k: LapSound, p: LapPitch) -> &'static [u8] {
-        static CACHE: [[OnceLock<Vec<u8>>; LapPitch::ALL.len()]; LapSound::ALL.len()] = [const { [const { OnceLock::new() }; LapPitch::ALL.len()] }; LapSound::ALL.len()];
-        let i = LapSound::ALL.iter().position(|&x| x == k).unwrap_or(0);
-        CACHE[i][p.index()].get_or_init(|| k.wav(p).unwrap_or_default())
+    fn lap_wav(k: LapSound, t: Tone) -> (String, &'static [u8]) {
+        cached(format!("twelljr-lap-{}-{}.wav", k.id(), tone_name(t)), || k.wav(t))
     }
 
     /// macOS: NSSound で鳴らす。ミスの音・タイプ音・ラップの音は別に持つので、互いに止め合うことはない
     #[cfg(target_os = "macos")]
-    pub fn play(k: MissSound) {
+    pub fn play(k: MissSound, t: Tone) {
         static LAST: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
-        play_ns(wav(k), &LAST);
+        play_ns(wav(k, t).1, &LAST);
     }
 
     /// タイプ音は枠を 4 つ順に使い、重ねて鳴らす (速く打っても前の音の尾やキーが戻る音が切れない)
     #[cfg(target_os = "macos")]
-    pub fn click(k: TypeSound, v: usize) {
+    pub fn click(k: TypeSound, t: Tone, v: usize) {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static SLOTS: [std::sync::Mutex<usize>; 4] = [const { std::sync::Mutex::new(0) }; 4];
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let i = NEXT.fetch_add(1, Ordering::Relaxed) % SLOTS.len();
-        play_ns(click_wav(k, v), &SLOTS[i]);
+        play_ns(click_wav(k, t, v).1, &SLOTS[i]);
     }
 
     #[cfg(target_os = "macos")]
-    pub fn lap(k: LapSound, p: LapPitch) {
+    pub fn lap(k: LapSound, t: Tone) {
         static LAST: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
-        play_ns(lap_wav(k, p), &LAST);
+        play_ns(lap_wav(k, t).1, &LAST);
     }
 
     /// WAV を NSSound で鳴らす。last はその枠で鳴らしている NSSound (retain 済み。0 はなし)。次に鳴らすまで持っておき、鳴らすときに止めて手放す
@@ -284,21 +290,21 @@ mod native {
     }
 
     #[cfg(target_os = "windows")]
-    pub fn play(k: MissSound) {
-        play_win_hold(wav(k));
+    pub fn play(k: MissSound, t: Tone) {
+        play_win_hold(wav(k, t).1);
     }
 
     #[cfg(target_os = "windows")]
-    pub fn lap(k: LapSound, p: LapPitch) {
-        play_win_hold(lap_wav(k, p));
+    pub fn lap(k: LapSound, t: Tone) {
+        play_win_hold(lap_wav(k, t).1);
     }
 
     #[cfg(target_os = "windows")]
-    pub fn click(k: TypeSound, v: usize) {
+    pub fn click(k: TypeSound, t: Tone, v: usize) {
         if BUSY_UNTIL.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| std::time::Instant::now() < t) {
             return;
         }
-        play_win(click_wav(k, v));
+        play_win(click_wav(k, t, v).1);
     }
 
     /// Windows: PlaySound で鳴らす (SND_ASYNC は前の音を止めて鳴らす)
@@ -316,64 +322,67 @@ mod native {
         }
     }
 
-    /// Linux: 一時フォルダに WAV を書き、paplay (PulseAudio / PipeWire) か aplay (ALSA) で鳴らす
+    /// Linux: 一時フォルダに WAV を書き、paplay (PulseAudio / PipeWire) か aplay (ALSA) で鳴らす。書けなければ OS の警告音
     #[cfg(all(unix, not(target_os = "macos")))]
-    pub fn play(k: MissSound) {
-        use std::process::{Command, Stdio};
-        /// 起動してから書いたか (前の版が書いた古い音が残っていることがあるので、起動ごとに一度書き直す)
-        static WRITTEN: [OnceLock<bool>; MissSound::ALL.len()] = [const { OnceLock::new() }; MissSound::ALL.len()];
-        let path = std::env::temp_dir().join(format!("twelljr-miss-{}.wav", k.id()));
-        if !*WRITTEN[index(k)].get_or_init(|| std::fs::write(&path, wav(k)).is_ok()) {
-            return super::os_beep();
+    pub fn play(k: MissSound, t: Tone) {
+        let (name, bytes) = wav(k, t);
+        if !play_file(name, bytes) {
+            super::os_beep();
         }
-        std::thread::spawn(move || {
-            let run = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).arg(&path).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-            if !run("paplay", &[]) && !run("aplay", &["-q"]) {
-                super::os_beep();
-            }
-        });
     }
 
     /// Linux: タイプ音・ラップの音も一時フォルダに書いて paplay / aplay で鳴らす (鳴らせなければ何もしない)
     #[cfg(all(unix, not(target_os = "macos")))]
-    pub fn click(k: TypeSound, v: usize) {
-        static WRITTEN: [[OnceLock<bool>; TypeSound::VARIANTS]; TypeSound::ALL.len()] = [const { [const { OnceLock::new() }; TypeSound::VARIANTS] }; TypeSound::ALL.len()];
-        let i = TypeSound::ALL.iter().position(|&x| x == k).unwrap_or(0);
-        let v = v % TypeSound::VARIANTS;
-        play_file(&WRITTEN[i][v], format!("twelljr-type-{}-{v}.wav", k.id()), click_wav(k, v));
+    pub fn click(k: TypeSound, t: Tone, v: usize) {
+        let (name, bytes) = click_wav(k, t, v);
+        play_file(name, bytes);
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
-    pub fn lap(k: LapSound, p: LapPitch) {
-        static WRITTEN: [[OnceLock<bool>; LapPitch::ALL.len()]; LapSound::ALL.len()] = [const { [const { OnceLock::new() }; LapPitch::ALL.len()] }; LapSound::ALL.len()];
-        let i = LapSound::ALL.iter().position(|&x| x == k).unwrap_or(0);
-        play_file(&WRITTEN[i][p.index()], format!("twelljr-lap-{}-{}.wav", k.id(), p.id()), lap_wav(k, p));
+    pub fn lap(k: LapSound, t: Tone) {
+        let (name, bytes) = lap_wav(k, t);
+        play_file(name, bytes);
     }
 
-    /// 一時フォルダの name に bytes を (起動してから一度だけ) 書き、paplay / aplay で鳴らす
+    /// 一時フォルダの name に bytes を (起動してから一度だけ。前の版が書いた古い音が残っていることがあるので書き直す) 書き、
+    /// paplay / aplay で鳴らす。ミスの音は鳴らせなければ OS の警告音にする。書けなければ false
     #[cfg(all(unix, not(target_os = "macos")))]
-    fn play_file(written: &OnceLock<bool>, name: String, bytes: &[u8]) {
+    fn play_file(name: String, bytes: &[u8]) -> bool {
+        use std::collections::HashSet;
         use std::process::{Command, Stdio};
-        let path = std::env::temp_dir().join(name);
-        if !*written.get_or_init(|| std::fs::write(&path, bytes).is_ok()) {
-            return;
+        use std::sync::Mutex;
+        static WRITTEN: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+        let path = std::env::temp_dir().join(&name);
+        {
+            let mut w = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
+            let w = w.get_or_insert_with(HashSet::new);
+            if !w.contains(&name) {
+                if std::fs::write(&path, bytes).is_err() {
+                    return false;
+                }
+                w.insert(name.clone());
+            }
         }
+        let miss = name.starts_with("twelljr-miss-");
         std::thread::spawn(move || {
             let run = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).arg(&path).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-            let _ = run("paplay", &[]) || run("aplay", &["-q"]);
+            if !run("paplay", &[]) && !run("aplay", &["-q"]) && miss {
+                super::os_beep();
+            }
         });
+        true
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows", unix)))]
-    pub fn play(_: MissSound) {
+    pub fn play(_: MissSound, _: Tone) {
         super::os_beep();
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows", unix)))]
-    pub fn click(_: TypeSound, _: usize) {}
+    pub fn click(_: TypeSound, _: Tone, _: usize) {}
 
     #[cfg(not(any(target_os = "macos", target_os = "windows", unix)))]
-    pub fn lap(_: LapSound, _: LapPitch) {}
+    pub fn lap(_: LapSound, _: Tone) {}
 
     #[cfg(test)]
     mod tests {
@@ -389,14 +398,14 @@ mod native {
             }
             for k in MissSound::ALL.into_iter().filter(|&k| k != MissSound::Os) {
                 println!("{k:?}");
-                play(k);
+                play(k, Tone::NORMAL);
                 std::thread::sleep(std::time::Duration::from_millis(1600));
             }
             // タイプ音は 1 秒に 8 打ほどの速さで続けて鳴らす
             for k in TypeSound::ALL.into_iter().filter(|&k| k != TypeSound::Off) {
                 println!("{k:?}");
                 for i in 0..12 {
-                    click(k, i);
+                    click(k, Tone::NORMAL, i);
                     std::thread::sleep(std::time::Duration::from_millis(125));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(600));
@@ -404,8 +413,8 @@ mod native {
             // ラップの音は 5 段階の高さを低い順に
             for k in LapSound::ALL.into_iter().filter(|&k| k != LapSound::Off) {
                 println!("{k:?}");
-                for p in LapPitch::ALL {
-                    lap(k, p);
+                for pitch in crate::sound::Level::ALL {
+                    lap(k, Tone { pitch, ..Tone::NORMAL });
                     std::thread::sleep(std::time::Duration::from_millis(700));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(600));

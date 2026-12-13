@@ -15,6 +15,7 @@ import { Keika } from "./screens/settings/Keika";
 import { Miss } from "./screens/settings/Miss";
 import { NigaSettei } from "./screens/settings/NigaSettei";
 import { Romaji } from "./screens/settings/Romaji";
+import { Sound } from "./screens/settings/Sound";
 import { About } from "./screens/other/About";
 import { Reference } from "./screens/Reference";
 import { Heavy } from "./screens/Heavy";
@@ -97,6 +98,8 @@ function screen(label: string) {
       return <Settings key="settings" />;
     case "skin":
       return <SkinPicker key="skin" />;
+    case "sound":
+      return <Sound key="sound" />;
     case "sessions":
       return <Kidou key="sessions" />;
     default:
