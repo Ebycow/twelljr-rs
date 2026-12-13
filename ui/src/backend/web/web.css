@@ -6,6 +6,10 @@ html.web body {
   height: auto;
   min-height: 100%;
 }
+/* はみ出したらページ (html) ごとスクロールする。body でもスクロールすると、横のスクロールバーがページの下に付いて縦にもはみ出す */
+html.web body {
+  overflow: visible;
+}
 /* ページの背景: スキンの設定の「背景」(look.ts が --page-bg などを入れる) */
 html.web body {
   background: var(--page-bg, #d9dce1);
@@ -13,11 +17,13 @@ html.web body {
   background-attachment: fixed;
 }
 
+/* 画面が窓より広いとき (「ウインドウ縦幅に合わせる」) は左に寄せて、はみ出した左側もスクロールで見られるようにする (safe)。
+   そのとき出る横のスクロールバーの分 (--page-cut) だけ低くして、縦にはみ出さないようにする */
 .web-page {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--page-cut, 0px));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: safe center;
   padding: 24px 12px 12px;
   gap: 16px;
 }
