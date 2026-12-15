@@ -333,7 +333,7 @@ Rust のコア (`crates/twelljr-core`) を egui 版と共用し、画面を HTML
   - [ ] `[F11]` 経過時間メニュー（macOS では F11 が OS の「デスクトップを表示」に取られる。`Apps` キーと右クリックで出るかを Windows で確かめる）
   - [ ] スタート時にマウスをローマ字欄から退かす処理の実機確認（`setCursorPosition`）
   - [ ] Linux のメニューバーの高さ (`MENU_H`) と窓の大きさの確認
-- [x] **[F-02] 記録詳細 (`FormD`)**: `ui/src/screens/detail/`。集計は core の `detail::Data` をそのまま送り、グラフ (Picture2) は canvas、それ以外は twips の絶対配置。キー R / F1 / F3 / F4 / F5 / F6 / F7 / Enter・Space。表示の設定 (F1 / F3 / F4) は設定に残す
+- [x] **[F-02] 記録詳細 (`FormD`)**: `ui/src/screens/detail/`。集計は core の `detail::Data` をそのまま送り、グラフ (Picture2) は canvas、それ以外は twips の絶対配置。キー R / F1 / F3 / F4 / F5 / F6 / F7 / Enter・Space。移植版だけの F8 で右上の枠を e-typing 換算 (スコア = WPM × 正確率³、打鍵数は区切りのスペースを除く) に切り替える (`etyping.ts`)。表示の設定 (F1 / F3 / F4) は設定に残す
   - 別窓の共通の仕組みもここで作った: `twelljr-app` の `views.rs` が窓ごとに { look, body } を作り、`sync` のたびに前回と違えば "screen" イベントで送る (`screen_view` は開いたときの 1 回)。拡大率は別窓にも掛ける。ツールチップは `TipLayer`（スキンで見た目を変えられる）
   - [x] 実機で確認: 語句表示・グラフ・F4 安定度・F7 予想線・速度メーター・リプレイ（途中と終了後）・外部リプレイ（タイトル・ミスの赤・ロス/打）・クラシック / モダン・125%
   - [ ] 実機で未確認: クリック・ホバーでの強調（語句・遅いローマ字・20 打・グラフのカーソルとポップアップ・平均のダブルクリック）、ツールチップ、F5（100 位より下の記録が必要）、F6（補足データ）
