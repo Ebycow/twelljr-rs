@@ -2,6 +2,7 @@
 //
 // キー操作は Form_KeyDown (FormEvent15): R = リプレイ, F1 = 表示切替, F3 = 平均の単位, F4 = 安定度,
 // F5 = 100 位より下の順位を全完走記録から数える (proc_52B86C), F6 = 補足データ, F7 = 予想タイム切替。
+// F8 = 右上の枠を e-typing 換算 (スコア・レベル・WPM・正確率) に切り替える (移植版だけ。etyping.ts)。
 // Enter / Space で閉じる (FormD には Cancel ボタンも KeyCode 27 の処理もないので Esc では閉じない)。
 // 語句やローマ字のクリックによる強調は GW / BW / lblMojinarabi_MouseDown、
 // トップ/ワーストスピードの 20 打は lblRekidaiT/W・Label22/23、マウスが外れたら戻すのは Frame*_DragOver (MouseMove)。
@@ -12,6 +13,7 @@ import { box, LEN, tw } from "../../main/logic";
 import { closeWindow, Frame, localXY, level, levelClass, Num, TipLayer, useFit, useScreen, vbFixed, WLine } from "../common";
 import { Graph } from "./Graph";
 import { Meter } from "./Meter";
+import { etyping } from "./etyping";
 import { fg as ink } from "../../skins/ink";
 
 /** 文字の強調: pick = 黄色 (語句・遅いローマ字), white = 白 (20 打・グラフの位置) */
@@ -65,6 +67,8 @@ function Body({ v, d }: { v: DetailView; d: DetailData }) {
   const [ended, setEnded] = useState(false);
   const [f7, setF7] = useState(0);
   const [deep, setDeep] = useState<DeepRank | null>(null);
+  // F8: e-typing 換算。記録が替わってもそのまま
+  const [et, setEt] = useState(false);
 
   // 記録が替わったら表示の状態を戻す
   const key = `${v.title}|${d.time}|${d.misses}|${d.total_loss}`;
@@ -115,12 +119,12 @@ function Body({ v, d }: { v: DetailView; d: DetailData }) {
   };
 
   // キー (Form_KeyDown)
-  const st = { replaying, deep, f7, v, d };
+  const st = { replaying, deep, f7, et, v, d };
   const stRef = useRef(st);
   stRef.current = st;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      const { replaying, deep, f7, v, d } = stRef.current;
+      const { replaying, deep, f7, et, v, d } = stRef.current;
       const k = e.key;
       if (/^F\d+$/.test(k) || k === " ") e.preventDefault();
       if (e.repeat && (k === "Enter" || k === " ")) return;
@@ -134,7 +138,8 @@ function Body({ v, d }: { v: DetailView; d: DetailData }) {
       else if (k === "F7" && !replaying) {
         setF7((f7 + 1) % 3);
         setEnded(false);
-      } else if (k === "Enter" || k === " ") closeWindow();
+      } else if (k === "F8") setEt(!et);
+      else if (k === "Enter" || k === " ") closeWindow();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -190,7 +195,7 @@ function Body({ v, d }: { v: DetailView; d: DetailData }) {
       {v.view === 1 ? <Graph v={v} d={d} at={at} f7={f7} cursor={cursor} onHover={hover} /> : null}
       {v.view === 2 ? <Meter v={v} d={d} at={at} ended={ended} /> : null}
       <Speeds d={d} onClick={clickSpeed} />
-      <Summary v={v} d={d} at={at} deep={deep} f7={f7} />
+      <Summary v={v} d={d} at={at} deep={deep} f7={f7} et={et} />
       <button class="btn hot" style={box(6540, 5040, 870, 375)} tabIndex={-1} onClick={toggleReplay}>
         {replaying ? "ｷｬﾝｾﾙ" : "Replay"}
       </button>
@@ -347,8 +352,8 @@ function Speeds({ d, onClick }: { d: DetailData; onClick: (top: boolean) => void
   );
 }
 
-/** 右側: タイム・順位・レベル・ミス (Frame1(1))、凡例、タイムロス、予想タイム ([F7])、平均 ([F3]) */
-function Summary({ v, d, at, deep, f7 }: { v: DetailView; d: DetailData; at: ReplayAt; deep: DeepRank | null; f7: number }) {
+/** 右側: タイム・順位・レベル・ミス (Frame1(1)。[F8] で e-typing 換算)、凡例、タイムロス、予想タイム ([F7])、平均 ([F3]) */
+function Summary({ v, d, at, deep, f7, et }: { v: DetailView; d: DetailData; at: ReplayAt; deep: DeepRank | null; f7: number; et: boolean }) {
   let jun = "- 位";
   let tip: string | undefined;
   let wide = false;
@@ -369,21 +374,25 @@ function Summary({ v, d, at, deep, f7 }: { v: DetailView; d: DetailData; at: Rep
   const unitToggle = () => api.detailToggle("perKey");
   return (
     <>
-      <Frame l={7605} t={2340} w={1950} h={930}>
-        <Num b={box(180, 270, 705, 240)} v={(at ? at.e / 1000 : d.time).toFixed(3)} />
-        <div class="pg s9 navy2" style={box(945, 300, 180, 180)}>
-          秒
-        </div>
-        <div class="pg s9 navy2 right" style={junB} data-tip={tip}>
-          {jun}
-        </div>
-        <div class={`${levelClass(d.time)} s9 navy2 right`} style={lvB}>
-          {level(v.levels, d.time)}
-        </div>
-        <div class="pg s9 right red" style={box(885, 585, 855, 195)}>
-          ミス {d.misses} 回
-        </div>
-      </Frame>
+      {et ? (
+        <ETypingFrame d={d} />
+      ) : (
+        <Frame l={7605} t={2340} w={1950} h={930}>
+          <Num b={box(180, 270, 705, 240)} v={(at ? at.e / 1000 : d.time).toFixed(3)} />
+          <div class="pg s9 navy2" style={box(945, 300, 180, 180)}>
+            秒
+          </div>
+          <div class="pg s9 navy2 right" style={junB} data-tip={tip}>
+            {jun}
+          </div>
+          <div class={`${levelClass(d.time)} s9 navy2 right`} style={lvB}>
+            {level(v.levels, d.time)}
+          </div>
+          <div class="pg s9 right red" style={box(885, 585, 855, 195)}>
+            ミス {d.misses} 回
+          </div>
+        </Frame>
+      )}
 
       <div style={{ ...box(7635, 3435, 180, 195), background: "var(--d-fast)" }} />
       <div class="g s9" style={box(8100, 3435, 1260, 180)}>
@@ -425,5 +434,25 @@ function Summary({ v, d, at, deep, f7 }: { v: DetailView; d: DetailData; at: Rep
         {unit}
       </div>
     </>
+  );
+}
+
+/** [F8] e-typing 換算 (Frame1(1) の代わり)。1 段目にスコアとレベル、2 段目に WPM と正確率 */
+function ETypingFrame({ d }: { d: DetailData }) {
+  const e = etyping(d.ch, d.time, d.misses);
+  const tip = `e-typing 換算: WPM × 正確率³\n打鍵数 ${e.keys} (区切りのスペースを除く)・ミス ${d.misses} 回`;
+  return (
+    <Frame l={7605} t={2340} w={1950} h={930} caption="e-typing [F8]">
+      <Num b={box(180, 270, 525, 240)} v={`${e.score}`} tip={tip} />
+      <div class="pg s9 navy2 right" style={box(720, 300, 1020, 195)} data-tip={tip}>
+        {e.level}
+      </div>
+      <div class="pg s9 navy2" style={box(120, 585, 885, 195)}>
+        WPM {e.wpm.toFixed(1)}
+      </div>
+      <div class="pg s9 navy2 right" style={box(1005, 585, 735, 195)}>
+        {(Math.floor(e.accuracy * 10000) / 100).toFixed(2)}%
+      </div>
+    </Frame>
   );
 }
